@@ -1,4 +1,5 @@
 import { MONSTERS, defComp, difficulty, floorLevel, refStats, type MonsterDef } from '../data/monsters';
+import { S2_LINES } from '../data/s2skills';
 import { S2_CURVE, S2_SHAPE } from '../data/s2curve';
 import { SKILLS } from '../data/skills';
 import { JOBS } from '../data/jobs';
@@ -45,7 +46,7 @@ export interface Combatant {
   tags: Set<string>;
   alive: boolean;
   // 탐험 단위로 유지되는 1회성 효과
-  flags: { endureUsed?: boolean; immortalUsed?: boolean; reviveUsed?: boolean; miracleUsed?: boolean; bastionLeft?: number; phase2Done?: boolean; firstHitDone?: boolean; fled?: boolean };
+  flags: { s2adj?: boolean; endureUsed?: boolean; immortalUsed?: boolean; reviveUsed?: boolean; miracleUsed?: boolean; bastionLeft?: number; phase2Done?: boolean; firstHitDone?: boolean; fled?: boolean };
   mdef?: MonsterDef;
   char?: Character;
   row?: Row;
@@ -72,6 +73,8 @@ export function fromCharacter(ch: Character, partyMods: Modifier[]): Combatant {
 
 let monSeq = 0;
 /** 시즌 2: 몬스터는 1인 기준 (4인 파티 기준이던 시즌 1 수치를 줄인다). 밸런스 시뮬 src/cli/s2tune.ts */
+const S2_NO_GIMMICK = new Set<string>(['bulwark', 'rampage', 'mender']);
+const S2_BOSS_STATS: Stats = { hp: 7, mp: 0, atk: 1.3, mag: 1.3, def: 1, res: 1, agi: 1, crit: 5 };
 export const S2_MON = { hp: 0.11, dmg: 0.15 };
 export function fromMonster(def: MonsterDef, floor: number, tune?: number): Combatant {
   const ref = refStats(floorLevel(floor));
@@ -80,7 +83,9 @@ export function fromMonster(def: MonsterDef, floor: number, tune?: number): Comb
   // 보스 층 모양: r>1 이면 HP를 늘리고 피해를 줄인다 (직업 간 차이를 줄이려고 층마다 맞춤)
   const r = def.tags?.includes('boss') ? S2_SHAPE[floor] ?? 1 : 1;
   const d = { ...d0, hp: d0.hp * S2_MON.hp * k * r, dmg: (d0.dmg * S2_MON.dmg * k) / r };
-  const st = def.stats;
+  // 시즌 2 보스: 기믹·특수 스킬 없이 같은 꼴의 능력치 (단순하게, 직업 간 차이 없이)
+  const boss = def.tags?.includes('boss');
+  const st = boss ? S2_BOSS_STATS : def.stats;
   const base: Stats = {
     hp: st.hp * ref.hp * d.hp, mp: 0, atk: st.atk * ref.atk * d.dmg, mag: st.mag * ref.mag * d.dmg, def: st.def * ref.def, res: st.res * ref.res,
     agi: st.agi * ref.agi, crit: st.crit,
@@ -88,9 +93,10 @@ export function fromMonster(def: MonsterDef, floor: number, tune?: number): Comb
   const maxHp = Math.round(base.hp);
   return {
     id: `${def.id}#${monSeq++}`, name: def.name, side: 'enemy', base, extra: zeroExtras(), conditional: [],
-    hp: maxHp, maxHp, mp: 0, maxMp: 0, buffs: [], status: {}, taunt: 0, slots: def.skills, cds: {}, skillChance: def.skillChance,
-    attackScale: def.attackScale, evadeBase: def.evade ?? 0, tags: new Set(def.tags), alive: true, flags: {}, mdef: def,
-    passives: new Set(def.passives ?? []), lvl: floorLevel(floor), dmgComp: defComp(floor),
+    hp: maxHp, maxHp, mp: 0, maxMp: 0, buffs: [], status: {}, taunt: 0, slots: boss ? [] : def.skills, cds: {}, skillChance: boss ? 0 : def.skillChance,
+    attackScale: boss ? 'atk' : def.attackScale, evadeBase: def.evade ?? 0, tags: new Set(def.tags), alive: true, flags: {}, mdef: def,
+    // 시즌 2: 보스 기믹(결계·광폭·치유) 없이 단순하게 — 더 센 몬스터일 뿐
+    passives: new Set((def.passives ?? []).filter((p) => !S2_NO_GIMMICK.has(p))), lvl: floorLevel(floor), dmgComp: defComp(floor),
   };
 }
 
@@ -157,6 +163,15 @@ export const PVP_HEAL = 0.5;
 
 export function runBattle(ctx: BattleContext): boolean {
   const { rng, log } = ctx;
+  // 시즌 2: 혼자 보스와 싸울 때 직업·차수별 보스 세기 보정 (긴 싸움에서 회복 직업이 유리한 것을 맞춤, s2tune.ts boss)
+  const me = ctx.party.length === 1 && !ctx.pvp ? ctx.party[0].char : undefined;
+  if (me) {
+    const j = JOBS[me.jobId];
+    const f = S2_LINES[j.base]?.bossBal?.[j.tier - 1] ?? 1;
+    if (f !== 1) for (const e of ctx.enemies) if (e.tags.has('boss') && !e.flags.s2adj) {
+      e.flags.s2adj = true; e.maxHp = Math.round(e.maxHp * f); e.hp = Math.round(e.hp * f); e.base = { ...e.base, atk: e.base.atk * f, mag: e.base.mag * f };
+    }
+  }
   for (const e of ctx.enemies) {
     if (e.passives.has('bulwark')) log.push({ t: 'special', who: e.name, text: '수하들의 결계가 보스를 감싼다 (수하 1명당 보스 피해 -25%)' });
     if (e.passives.has('rampage')) log.push({ t: 'special', who: e.name, text: '시간이 갈수록 광폭해진다 (라운드마다 공격 +6%)' });
@@ -315,13 +330,7 @@ function endOfRound(ctx: BattleContext) {
 
 // ───────── 행동 선택 ─────────
 function act(ctx: BattleContext, c: Combatant, forced?: string) {
-  // 보스 페이즈 2
-  if (c.mdef?.phase2 && !c.flags.phase2Done && pctOf(c) <= 50) {
-    c.flags.phase2Done = true;
-    const v = c.mdef.phase2.atkMagPct;
-    c.buffs.push({ id: 'phase2', label: '광폭화', mods: [{ key: 'atk', kind: 'pct', value: v }, { key: 'mag', kind: 'pct', value: v }], turns: 999 });
-    ctx.log.push({ t: 'special', who: c.name, text: c.mdef.phase2.text });
-  }
+  // 시즌 2: 보스 페이즈 2 없음 (단순하게)
 
   // 침묵: 스킬 없이 일반 공격만
   if (c.status.silence) forced = 'attack';

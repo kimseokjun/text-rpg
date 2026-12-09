@@ -77,6 +77,8 @@ interface Line {
   apt: string;
   /** 직업 밸런스 배율, 차수(1~5차)별 (공·마·HP·방·저에 곱함). s2tune.ts job 으로 맞춘다 */
   bal: number[];
+  /** 보스 세기 보정, 차수별 (혼자 보스전에서 보스 HP·공격에 곱함). s2tune.ts boss 로 맞춘다 */
+  bossBal?: number[];
   /** 1~5차 직업 id */
   chain: [JobId, JobId, JobId, JobId, JobId];
   names: [string, string, string, string, string];
@@ -89,7 +91,7 @@ interface Line {
 
 export const S2_LINES: Record<BaseJob, Line> = {
   warrior: {
-    apt: 'A C S D B C C B', bal: [0.92, 0.99, 0.89, 1.31, 1.61],
+    apt: 'A C S D B C C B', bal: [0.87, 1.01, 0.85, 1.31, 1.54], bossBal: [0.98, 1.03, 0.99, 1.16, 1.13],
     chain: ['warrior', 'berserker', 'slaughterer', 'warlord', 'bloodGod'],
     names: ['전사', '검투사', '검성', '전쟁군주', '투신'],
     descs: [
@@ -109,7 +111,7 @@ export const S2_LINES: Record<BaseJob, Line> = {
     ],
   },
   mage: {
-    apt: 'B S D S C B B B', bal: [0.89, 1.01, 1.01, 1.03, 1.78],
+    apt: 'B S D S C B B B', bal: [0.83, 0.99, 1.01, 1.06, 1.77], bossBal: [1.03, 0.96, 0.91, 0.91, 0.97],
     chain: ['mage', 'elementalist', 'archmage', 'sage', 'starSage'],
     names: ['마법사', '원소술사', '대마법사', '현자', '성좌의 마도사'],
     descs: [
@@ -129,7 +131,7 @@ export const S2_LINES: Record<BaseJob, Line> = {
     ],
   },
   archer: {
-    apt: 'B C S D C C S A', bal: [0.9, 1.22, 1.11, 0.59, 1.01],
+    apt: 'B C S D C C S A', bal: [0.82, 1.27, 1.11, 0.55, 0.99], bossBal: [0.92, 1.01, 1.13, 1.07, 1.06],
     chain: ['archer', 'ranger', 'sharpshooter', 'windArcher', 'godslayer'],
     names: ['궁수', '레인저', '저격수', '바람의 사수', '천궁'],
     descs: [
@@ -149,7 +151,7 @@ export const S2_LINES: Record<BaseJob, Line> = {
     ],
   },
   priest: {
-    apt: 'A A A A B B C C', bal: [0.92, 0.87, 0.8, 0.99, 1.31],
+    apt: 'A A A A B B C C', bal: [0.89, 0.89, 0.76, 0.99, 1.31], bossBal: [1.49, 1.01, 1.02, 0.97, 0.94],
     chain: ['priest', 'paladin', 'crusader', 'templar', 'avatar'],
     names: ['성직자', '성기사', '성전사', '심판관', '대천사'],
     descs: [

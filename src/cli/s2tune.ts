@@ -87,6 +87,23 @@ if (mode === 'mon') {
   writeFileSync('src/data/s2curve.ts', `/** 시즌 2 층별 몬스터 배율 (1 = 기본). src/cli/s2tune.ts curve 가 만든다 (목표: 일반 층 ${Math.round(TARGET * 100)}%, 보스 층 ${Math.round(TARGET * 100) - 20}%) */\nexport const S2_CURVE: Record<number, number> = ${JSON.stringify(S2_CURVE).replace(/"/g, '').replace(/,/g, ', ')};\n\n/** 시즌 2 보스 층 모양 (보스 HP×r, 피해÷r). s2tune.ts shape 가 만든다 */\nexport const S2_SHAPE: Record<number, number> = ${JSON.stringify(S2_SHAPE).replace(/"/g, '').replace(/,/g, ', ')};\n`);
   console.log('src/data/s2curve.ts 저장');
   show();
+} else if (mode === 'boss') {
+  // 보스 층만: 차수별로 각 직업이 목표-20%p가 되게 보스 세기 보정(bossBal)
+  const tierOf = (f: number) => { const lv = floorLevel(f); return lv >= 90 ? 5 : lv >= 70 ? 4 : lv >= 50 ? 3 : lv >= 20 ? 2 : 1; };
+  const bosses: number[] = [];
+  for (let f = 1; f <= MAX_FLOOR; f++) if (zoneOf(f).boss.floor === f) bosses.push(f);
+  const t = TARGET - 0.2;
+  for (const b of BASES) {
+    S2_LINES[b].bossBal = [1, 1, 1, 1, 1];
+    for (let tt = 1; tt <= 5; tt++) {
+      const fs = bosses.filter((f) => tierOf(f) === tt);
+      if (!fs.length) continue;
+      let lo = 0.2, hi = 5;
+      for (let i = 0; i < 8; i++) { const mid = Math.sqrt(lo * hi); S2_LINES[b].bossBal![tt - 1] = mid; const r = fs.reduce((a, f) => a + rate(b, f), 0) / fs.length; if (r > t) lo = mid; else hi = mid; }
+      S2_LINES[b].bossBal![tt - 1] = +Math.sqrt(lo * hi).toFixed(2);
+    }
+    console.log(`${NAME[b]} bossBal = [${S2_LINES[b].bossBal!.join(', ')}]`);
+  }
 } else if (mode === 'shape') {
   // 보스 층마다: HP·피해 비율 r을 바꿔 보며 직업 간 차이가 가장 작은 r을 고르고, 평균은 목표-20%p로 다시 맞춘다
   const t = TARGET - 0.2;

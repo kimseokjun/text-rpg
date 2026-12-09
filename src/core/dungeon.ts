@@ -157,7 +157,8 @@ export class Expedition {
         enemies = Array.from({ length: n }, () => fromMonster(MONSTERS[this.rng.pick(dd.pool)], f, tune));
         if (w === waves) { elite = true; enemies[0] = fromMonster(MONSTERS[dd.elite], f, tune); }
       } else if (this.isBossFloor()) {
-        enemies = [fromMonster(MONSTERS[zone.boss.id], f), ...zone.boss.adds.map((id) => fromMonster(MONSTERS[id], f))];
+        // 시즌 2: 보스는 혼자 나온다 (단순하게)
+        enemies = [fromMonster(MONSTERS[zone.boss.id], f)];
       } else {
         const maxCount = Math.min(4, 1 + Math.ceil((f - zone.floors[0] + 1) / 2));
         const n = this.rng.int(f - zone.floors[0] < 2 ? 1 : 2, maxCount);

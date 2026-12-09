@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from itertools import product
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageColor, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTLINE = "#2a1e24"
@@ -106,41 +106,59 @@ def character(part, name, frame):
         image.poly(s, [(-6+narrow, 0), (-3, -3), (4, -3), (6-narrow, 1),
                        (5-narrow, 10-narrow), (-5+narrow, 10-narrow)], SKIN[1])
         limb(image, at(s, (5-narrow, 1)), hand, 2, SKIN)
-        image.poly(c, [(-9, 3), (-5, 0), (5, 0), (9, 3), (10, 8),
-                       (12, 10), (10, 12), (9, 15), (5, 17), (-4, 17),
-                       (-8, 15), (-10, 11), (-10, 6)], SKIN[1])
-        image.poly(c, [(-7, 5), (-4, 2), (5, 2), (8, 5), (9, 9),
-                       (10, 10), (8, 13), (5, 14), (-3, 14), (-4, 11)], SKIN[0], None)
-        image.line(c, [(-8, 12), (-5, 15), (3, 16), (7, 15)], SKIN[2])
-        image.box(c, (-7, 9, -5, 11), SKIN[2])
-        image.box(c, (-6, 9, -5, 9), SKIN[0])
+        image.poly(c, [(-9, 3), (-5, 0), (4, 0), (8, 3), (9, 7),
+                       (9, 9), (11, 10), (10, 12), (9, 12), (8, 14),
+                       (5, 16), (0, 17), (-5, 16), (-8, 14), (-10, 10),
+                       (-10, 6)], SKIN[1])
+        image.poly(c, [(-3, 4), (4, 2), (7, 4), (8, 8), (8, 10),
+                       (10, 10), (9, 11), (7, 11), (7, 13), (4, 14),
+                       (1, 14), (-2, 12), (-3, 9)], SKIN[0], None)
+        image.line(c, [(-7, 12), (-4, 14), (0, 15), (4, 15)], SKIN[2])
+        image.poly(c, [(-8, 8), (-6, 8), (-5, 10), (-6, 12), (-8, 11)], SKIN[0], None)
+        image.line(c, [(-7, 9), (-6, 10), (-7, 10)], SKIN[2])
+        image.box(c, (6, 11, 7, 11), SKIN[2])
     elif part == "face":
-        if name == "sharp":
-            image.line(c, [(1, 7), (4, 8), (6, 8)], OUTLINE)
-            image.line(c, [(8, 7), (9, 7)], OUTLINE)
-        elif name == "smile":
-            image.line(c, [(2, 9), (3, 8), (4, 9)], OUTLINE)
-            image.box(c, (8, 8, 8, 9), OUTLINE)
+        # The eye occupies a four-pixel cluster. The silver pixel is the catchlight.
+        if frame == 10 or name == "smile":
+            image.line(c, [(1, 10), (2, 9), (3, 9), (4, 10)], OUTLINE)
+            image.line(c, [(7, 9), (8, 8)], OUTLINE)
+            image.line(c, [(4, 12), (5, 13), (6, 13), (7, 12)], OUTLINE)
         else:
-            image.box(c, (3, 8, 4, 10), OUTLINE)
-            image.box(c, (8, 8, 8, 9), OUTLINE)
-        if name == "smile":
-            image.line(c, [(5, 12), (6, 13), (8, 12)], OUTLINE)
-        else:
-            image.box(c, (6, 12, 7, 12), OUTLINE)
+            if name == "sharp":
+                image.line(c, [(0, 7), (3, 8), (5, 8)], OUTLINE)
+            else:
+                image.line(c, [(0, 7), (2, 6), (4, 7)], "#69535b")
+            image.poly(c, [(1, 9), (2, 8), (4, 8), (5, 9), (4, 11), (2, 11)], OUTLINE, None)
+            image.box(c, (3, 9, 3, 9), "#e2d9ce")
+            image.box(c, (3, 10, 4, 10), "#69535b")
+            image.line(c, [(8, 8), (8, 9)], OUTLINE)
+            image.box(c, (5, 13, 6, 13), OUTLINE)
     elif part == "hair":
         if name == "short":
-            shape = [(-11, 9), (-12, 4), (-9, 1), (-10, -1), (-5, -1),
-                     (-1, -3), (5, -2), (9, 0), (11, 4), (9, 6),
-                     (6, 3), (4, 6), (0, 4), (-2, 8), (-5, 7), (-7, 11)]
+            shape = [(-11, 11), (-12, 8), (-14, 7), (-12, 4), (-13, 2),
+                     (-10, 1), (-11, -2), (-7, -2), (-5, -5), (-2, -4),
+                     (0, -6), (3, -5), (5, -5), (7, -3), (10, -2),
+                     (11, 1), (13, 3), (11, 4), (11, 6), (8, 5),
+                     (7, 3), (5, 6), (2, 5), (1, 7), (-1, 6),
+                     (-2, 9), (-4, 10), (-5, 7), (-6, 8), (-7, 12),
+                     (-9, 13), (-9, 10)]
         else:
-            shape = [(-11, 10), (-12, 4), (-9, 0), (-4, -3), (4, -3),
-                     (9, -1), (11, 4), (10, 7), (6, 7), (5, 6), (2, 7),
-                     (-2, 7), (-3, 6), (-6, 8), (-7, 12), (-10, 13)]
+            shape = [(-12, 13), (-13, 9), (-14, 7), (-13, 3), (-11, 1),
+                     (-11, -1), (-8, -2), (-6, -4), (-2, -5), (3, -5),
+                     (6, -4), (9, -3), (11, 0), (12, 3), (11, 6),
+                     (9, 7), (8, 5), (7, 6), (5, 5), (4, 6), (2, 5),
+                     (1, 6), (-1, 5), (-2, 7), (-4, 8), (-5, 11),
+                     (-7, 12), (-7, 9), (-8, 10), (-9, 14)]
         image.poly(c, shape, mid)
-        image.poly(c, [(-9, 3), (-5, 0), (2, -2), (7, 0), (8, 2),
-                       (2, 1), (-3, 2), (-7, 5)], light, None)
-        image.line(c, [(-10, 5), (-10, 8), (-8, 10), (-6, 7)], dark)
+        image.poly(c, [(-12, 7), (-10, 4), (-9, 5), (-7, 4), (-8, 8),
+                       (-8, 11), (-9, 9), (-11, 10)], dark, None)
+        image.poly(c, [(-7, 0), (-4, -3), (-2, -3), (0, -4), (4, -4),
+                       (7, -2), (3, -2), (1, -1), (-2, -1), (-4, 1),
+                       (-6, 1), (-8, 3), (-9, 3)], light, None)
+        image.line(c, [(4, -1), (6, 0), (7, 2), (9, 3)], dark)
+        image.line(c, [(-4, 2), (-3, 3), (-4, 6)], dark)
+        image.line(c, [(-1, 3), (1, 2), (3, 2)], light)
+        image.line(c, [(10, 1), (10, 2)], light)
     elif part == "hairBack":
         tail = p.sway
         if name == "ponytail":
@@ -162,35 +180,54 @@ def character(part, name, frame):
         else:
             image.line(c, [(-11, 6), (-11, 13), (-10+tail, 18)], light)
             image.line(c, [(-9, 9), (-9, 14), (-7+tail, 18)], dark)
+            if name == "long":
+                image.line(c, [(-11+tail, 17), (-11+tail, 21), (-13+tail, 24)], light)
+                image.line(c, [(-8+tail, 20), (-7+tail, 23), (-6+tail, 25)], dark)
+            else:
+                image.line(c, [(-10+tail, 17), (-8+tail, 19), (-7+tail, 18)], light)
     elif part == "top":
         hem = 11 if name == "tunic" else 13
-        image.poly(s, [(-8, 0), (-4, -2), (4, -2), (8, 0), (9, 4),
-                       (6, 5), (7, hem), (-6, hem), (-6, 5), (-9, 4)], mid)
-        image.poly(s, [(-7, 1), (-4, -1), (1, 1), (-1, 5), (-6, 4)], light, None)
-        image.poly(s, [(4, 1), (7, 1), (8, 3), (5, 5), (6, hem-1),
-                       (2, hem-1), (3, 5)], dark, None)
+        image.poly(s, [(-9, 0), (-5, -2), (-2, -2), (0, -1), (4, -2),
+                       (8, -1), (10, 2), (9, 5), (6, 5), (7, hem-2),
+                       (8, hem), (2, hem+1), (0, hem), (-4, hem+1),
+                       (-7, hem), (-6, 5), (-9, 5), (-10, 3)], mid)
+        image.poly(s, [(-8, 0), (-5, -1), (-4, 0), (-6, 2), (-7, 4),
+                       (-9, 3)], light, None)
+        image.poly(s, [(5, 0), (7, 0), (9, 2), (8, 4), (5, 4),
+                       (5, 7), (6, hem-1), (3, hem), (2, hem-2), (3, 5)], dark, None)
+        image.line(s, [(-8, 3), (-6, 4)], dark)
+        image.line(s, [(7, 2), (8, 3)], light)
         if name == "robe":
-            image.line(s, [(-3, 0), (1, 4), (0, 11)], light)
-            image.line(s, [(4, 1), (2, 4), (2, 11)], light)
+            image.line(s, [(-4, 0), (-2, 3), (0, 4), (2, 3), (5, 0)], light)
+            image.poly(s, [(-1, 4), (1, 4), (1, 10), (2, 12), (0, 13), (-1, 11)], light, None)
+            image.line(s, [(-4, 7), (-5, 11), (-3, 12)], dark)
+            image.box(s, (-2, 5, 2, 6), OUTLINE)
+            image.box(s, (0, 5, 1, 5), light)
         else:
-            image.line(s, [(-3, 0), (0, 2), (3, 0)], OUTLINE)
-            image.line(s, [(-5, 8), (5, 8)], dark, 2)
-            image.box(s, (0, 7, 2, 8), light)
+            image.line(s, [(-4, 0), (-2, 2), (0, 3), (2, 2), (4, 0)], OUTLINE)
+            image.line(s, [(-6, 2), (-4, 3), (-3, 5), (-1, 6), (1, 8)], light)
+            image.line(s, [(-5, 8), (5, 8)], OUTLINE, 2)
+            image.box(s, (0, 7, 3, 9), light, dark)
+            image.line(s, [(-5, 10), (-3, 11), (-2, 10)], dark)
     elif part == "bottom":
         if name == "pants":
             limb(image, at(h, (-3, 0)), at(rear, (0, -4)), 3, GRAY)
             limb(image, at(h, (3, 0)), at(front, (0, -4)), 3, GRAY)
+            image.line(front, [(-1, -6), (0, -5), (1, -5)], dark)
         else:
             swing = p.sway // 2
             image.poly(h, [(-6, -2), (5, -2), (8, 5), (3, 6),
                            (-6+swing, 6), (-9+swing, 4)], mid)
             image.line(h, [(-4, 0), (-5+swing, 4)], light)
             image.line(h, [(4, 0), (6, 4), (0, 5)], dark)
+            image.line(h, [(-1, 2), (-1, 4), (-2, 5)], dark)
+            image.line(h, [(-5+swing, 3), (-5+swing, 4), (-3+swing, 4)], light)
     elif part == "shoes":
         for foot in (rear, front):
             image.poly(foot, [(-3, -5), (2, -5), (3, -3), (5, -2),
                               (5, 0), (-3, 0), (-4, -1)], mid)
             image.line(foot, [(-2, -4), (1, -4), (2, -3)], light)
+            image.box(foot, (1, -2, 3, -2), light)
             image.line(foot, [(-2, -1), (4, -1)], dark)
     elif part == "cape":
         sweep = p.sway
@@ -199,6 +236,8 @@ def character(part, name, frame):
         image.poly(s, [(-6, 0), (-8, 5), (-12+sweep, 14), (-15+sweep, 15),
                        (-13+sweep, 9)], light, None)
         image.line(s, [(-4, 2), (-5, 8), (-6+sweep, 14), (-9+sweep, 16)], dark)
+        image.line(s, [(-12+sweep, 15), (-11+sweep, 16), (-8+sweep, 16)], light)
+        image.line(s, [(-14+sweep, 12), (-13+sweep, 10)], dark)
     elif part == "head":
         image.poly(c, [(-13, 11), (-13, 5), (-11, 0), (-7, -4), (0, -5),
                        (6, -4), (10, -1), (12, 4), (9, 5), (7, 2),
@@ -206,6 +245,9 @@ def character(part, name, frame):
                        (-9, 17)], mid)
         image.line(c, [(-11, 6), (-9, 1), (-6, -2), (0, -4), (5, -3)], light)
         image.line(c, [(-10, 11), (-9, 14), (-7, 16)], dark)
+        image.line(c, [(-11, 11), (-10, 14), (-8, 16)], light)
+        image.line(c, [(2, -2), (6, -1), (8, 1)], dark)
+        image.box(c, (-9, 13, -8, 14), mid)
     elif part == "weapon":
         weapon(image, name, hand, p.direction, frame)
     elif part == "sub":
@@ -215,6 +257,8 @@ def character(part, name, frame):
                           (2, 5), (0, 6), (-3, 3), (-4, 0)], BLUE, STEEL[1])
         image.line(guard, [(0, -2), (0, 2)], GOLD)
         image.line(guard, [(-2, 0), (2, 0)], GOLD)
+        image.box(guard, (-3, -3, -3, -3), GOLD)
+        image.box(guard, (3, -3, 3, -3), GOLD)
     return image.image
 
 
@@ -242,7 +286,8 @@ def weapon(image, name, hand, direction, frame, metal=STEEL, accent=GOLD):
     if name == "sword1":
         image.poly(hand, [point(2, -2), point(tip-3, -2), point(tip),
                           point(tip-3, 2), point(2, 2)], metal[1])
-        image.line(hand, [point(4), point(tip-2)], metal[0])
+        image.line(hand, [point(4, -1), point(tip-2, -1)], metal[0])
+        image.line(hand, [point(5, 1), point(tip-3, 1)], metal[2])
         image.line(hand, [point(-4), point(3)], OUTLINE, 3)
         image.line(hand, [point(-3), point(2)], metal[2])
         image.line(hand, [point(2, -3), point(2, 3)], OUTLINE, 3)
@@ -264,11 +309,17 @@ def weapon(image, name, hand, direction, frame, metal=STEEL, accent=GOLD):
     image.draw.rectangle([at(hand, (-1, 0)), at(hand, (0, 0))], fill=(0, 0, 0, 0))
 
 
-def composite(parts, frame):
+def composite(parts, frame, dyes=None):
     result = Image.new("RGBA", (48, 48), "#1c1117")
     for layer in LAYERS:
         if layer in parts:
-            result.alpha_composite(character(layer, parts[layer], frame))
+            sprite = character(layer, parts[layer], frame)
+            if dyes and layer in dyes:
+                replacements = {ImageColor.getcolor(gray, "RGBA"): ImageColor.getcolor(color, "RGBA")
+                                for gray, color in zip(GRAY, dyes[layer])}
+                pixels = (sprite.getpixel((x, y)) for y in range(sprite.height) for x in range(sprite.width))
+                sprite.putdata([replacements.get(pixel, pixel) for pixel in pixels])
+            result.alpha_composite(sprite)
     return result
 
 
@@ -293,7 +344,11 @@ def slime(frame):
     image.poly(center, [(-width+2, -5), (-5, -4), (4, -2), (width-2, -4),
                        (width-3, -2), (6, -1), (-8, -1), (-width+3, -2)],
                "#285957", None)
-    image.line(center, [(-8, -height+5), (-4, -height+2), (1, -height+2)], "#a8e4c3", 2)
+    image.poly(center, [(-10, -height+6), (-6, -height+3), (-3, -height+2),
+                        (1, -height+2), (1, -height+3), (-4, -height+4),
+                        (-8, -height+7)], "#a8e4c3", None)
+    image.box(center, (-10, -height+8, -9, -height+8), "#a8e4c3")
+    image.box(center, (-8, -3, -6, -3), "#285957")
     image.box(center, (1, -height//2-2, 2, -height//2), OUTLINE)
     image.box(center, (8, -height//2-2, 9, -height//2), OUTLINE)
     image.line(center, [(4, -height//2+1), (6, -height//2+2), (7, -height//2+1)], OUTLINE)
@@ -327,6 +382,8 @@ def skeleton(frame):
                        (9, 7), (7, 10), (5, 11), (-4, 10), (-7, 8)], BONE[0], None)
     image.poly(skull, [(-1, 6), (4, 7), (4, 10), (1, 11), (-2, 9)], OUTLINE)
     image.box(skull, (7, 7, 8, 9), OUTLINE)
+    image.box(skull, (2, 8, 2, 8), GOLD)
+    image.line(skull, [(-7, 4), (-6, 6), (-7, 7)], BONE[2])
     image.line(skull, [(-2, 13), (2, 14), (6, 13)], OUTLINE)
     image.box(skull, (1, 12, 1, 13), BONE[2])
     # Use the same weapon geometry with the monster's own hand position.
@@ -366,11 +423,14 @@ def bone_knight(frame):
     image.poly(head, [(-4, 11), (5, 12), (5, 16), (1, 18), (-4, 16)], OUTLINE)
     image.box(head, (10, 12, 12, 15), OUTLINE)
     image.box(head, (1, 14, 3, 14), BONE[1])
+    image.line(head, [(-10, 12), (-8, 14), (-9, 16)], BONE[1])
     image.line(head, [(-4, 22), (1, 23), (8, 22)], OUTLINE)
     image.poly(head, [(-16, 14), (-18, 7), (-16, 1), (-12, -4), (-7, -6),
                       (4, -7), (11, -5), (16, 0), (17, 7), (14, 9),
                       (6, 6), (-4, 6), (-10, 9), (-12, 16)], STEEL[2])
     image.line(head, [(-14, 6), (-11, 1), (-6, -3), (4, -4), (10, -2)], STEEL[1], 2)
+    image.poly(head, [(-3, -4), (1, -4), (4, -1), (1, 3), (-1, 2)], STEEL[1])
+    image.line(head, [(0, -2), (1, -1), (0, 0)], BONE[0])
     image.poly(head, [(-11, 0), (-16, -3), (-20, -11), (-17, -10),
                       (-11, -6), (-7, -5)], BONE[1])
     image.poly(head, [(9, -4), (14, -7), (18, -12), (18, -7), (16, -2), (13, 0)], BONE[1])
@@ -428,6 +488,13 @@ def preview(path):
     label = 18
     frames = (0, 2, 8)
     styles = (("short", None), ("bang", "bob"), ("bang", "ponytail"))
+    hair_colors = (("#c4a584", "#805c50", "#483642"),
+                   ("#88aaad", "#496a7e", "#353e59"),
+                   ("#d5a78c", "#985660", "#614153"))
+    tunic = ("#adbd9f", "#6b856c", "#485853")
+    robe = ("#acafcd", "#696b99", "#484965")
+    leather = ("#a28977", "#68584e", "#423b3a")
+    cape = ("#a37486", "#78465f", "#513347")
     sheet = Image.new("RGB", (gutter * 3 + cell * 6, gutter * 2 + (cell + label) * 6), "#251820")
     draw = ImageDraw.Draw(sheet)
     for column, body in enumerate(("a", "b")):
@@ -440,9 +507,16 @@ def preview(path):
                          weapon="sword1" if top == "tunic" else "staff1")
             if back:
                 parts["hairBack"] = back
+            if row in (0, 5):
+                parts["cape"] = "basic"
+            if row == 0:
+                parts["sub"] = "shield1"
+            dyes = {"hair": hair_colors[row // 2], "hairBack": hair_colors[row // 2],
+                    "top": tunic if top == "tunic" else robe,
+                    "shoes": leather, "bottom": leather, "cape": cape}
             for offset, (frame, action) in enumerate(zip(frames, ("idle", "run", "atk"))):
                 left = x + offset * cell
-                tile = composite(parts, frame).resize((cell, cell), Image.Resampling.NEAREST)
+                tile = composite(parts, frame, dyes).resize((cell, cell), Image.Resampling.NEAREST)
                 sheet.paste(tile, (left, y + label))
                 draw.text((left + 8, y + 2),
                           f"{body.upper()} / {back or hair} / {top} / {action}", fill=GOLD)

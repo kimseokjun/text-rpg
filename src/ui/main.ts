@@ -46,7 +46,7 @@ import { townScene } from './art';
 import { charSprite, avatarSprite, AVATAR_HAIRS, AVATAR_PARTS, AVATAR_SKINS, PART_KO } from './pixel';
 import { equipKind, equipSprite, itemSprite, monsterSprite, petSprite } from './sprites';
 
-type Screen = 'title' | 'town' | 'party' | 'guild' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'temple' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'multi' | 'codex' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun';
+type Screen = 'title' | 'town' | 'party' | 'guild' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'temple' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'multi' | 'codex' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun' | 'feedback';
 
 let S: G.GameState | null = null;
 let screen: Screen = 'title';
@@ -421,6 +421,7 @@ const SIGN_ICON: Record<string, () => string> = {
   avatar: () => avatarSprite(G.avatarOf(S!).look, { size: 34 }),
   plaza: () => '<span class="trophy" aria-hidden="true">⛲</span>',
   ach: () => '<span class="trophy" aria-hidden="true">🏆</span>',
+  feedback: () => '<span class="trophy" aria-hidden="true">📝</span>',
   guild: () => charSprite('warrior', '길드', 2, { size: 34 }),
   rank: () => equipSprite('accessory', 7, { size: 34 }),
   cards: () => cardHtml('c01', { size: 26, awaken: 0 }),
@@ -487,6 +488,7 @@ function viewTown() {
     ['shop', '잡화점', `물약 ${Object.values(s.potions).reduce((a, b) => a + b, 0)}개 보유`],
     ['storage', '창고', `${mailbox.length ? `📮 우편 ${mailbox.length}개 · ` : ''}장비 ${allEquips().length}개 · 재료 보기`],
     ...(CLOUD ? [['rank', '명예의 전당', '무한 탑 · 전투력 · 레이드 순위'] as [string, string, string]] : []),
+    ...(CLOUD ? [['feedback', '개선 요청', '버그 · 밸런스 · 불편한 점 보내기'] as [string, string, string]] : []),
     ...(CLOUD && Cloud.isAdmin ? [['admin', '관리자', '회원 · 활동 로그 · 채팅 · 지급'] as [string, string, string]] : []),
   ];
   // 자주 가는 곳 4개는 크게, 나머지는 아이콘 줄로 (화면 간소화)
@@ -2157,9 +2159,45 @@ function viewCodex() {
   </div>`;
 }
 
+// ───────── 개선 요청 ─────────
+const FB_CAT: [Cloud.FeedbackCat, string][] = [['bug', '버그'], ['balance', '밸런스'], ['ui', '화면·불편'], ['idea', '아이디어'], ['etc', '기타']];
+const FB_STATUS: Record<Cloud.FeedbackStatus, string> = { new: '접수', seen: '확인', done: '반영', rejected: '보류' };
+let fbList: Cloud.Feedback[] = [], adFb: Cloud.Feedback[] = [], fbLoaded = 0, fbBusy = false, fbCat: Cloud.FeedbackCat = 'bug';
+async function fbLoad(all = false) { fbList = await Cloud.loadFeedback(all); fbLoaded = Date.now(); if (screen === 'feedback' || screen === 'admin') render(); }
+const fbRow = (f: Cloud.Feedback, admin: boolean) => `<div class="fbrow"><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">
+    <span class="tag">${FB_CAT.find(([k]) => k === f.category)?.[1] ?? f.category}</span><span class="tag fb-${f.status}">${FB_STATUS[f.status]}</span>
+    ${admin ? `<b class="small">${esc(f.username)}</b>` : ''}<span class="small mute">${ymd(f.created_at)}</span>
+    ${admin ? `<select data-change="fbStatus" data-id="${f.id}" style="margin-left:auto">${(Object.keys(FB_STATUS) as Cloud.FeedbackStatus[]).map((k) => `<option value="${k}" ${f.status === k ? 'selected' : ''}>${FB_STATUS[k]}</option>`).join('')}</select>` : ''}</div>
+    <p class="fbbody">${esc(f.body)}</p>${f.reply ? `<p class="small fbreply">↳ ${esc(f.reply)}</p>` : ''}</div>`;
+function viewFeedback() {
+  if (!CLOUD || !Cloud.session) return `<div class="wrap">${backBtn()}<h2>개선 요청</h2><p class="mute">로그인하면 보낼 수 있어요.</p></div>`;
+  if (!fbLoaded) setTimeout(() => fbLoad(false), 0);
+  return `<div class="wrap">${backBtn()}
+    <h2>개선 요청</h2>
+    <p class="small mute">버그, 밸런스, 불편한 점, 아이디어를 보내주세요. 모아서 확인하고 반영할게요. (하루 5건)</p>
+    <form class="panel fbform" data-form="feedback">
+      <div class="seg mini" role="group" aria-label="종류">${FB_CAT.map(([k, n]) => `<button type="button" class="${fbCat === k ? 'on' : ''}" data-a="fbCat" data-v="${k}" aria-pressed="${fbCat === k}">${n}</button>`).join('')}</div>
+      <textarea name="body" maxlength="1000" rows="5" required minlength="2" placeholder="어디서 무엇이 어떻게 됐는지 적어주세요 (예: 20층 보스에서 ○○ 스킬이 안 나가요)"></textarea>
+      <div class="row" style="justify-content:flex-end"><button class="btn" type="submit" ${fbBusy ? 'disabled' : ''}>${fbBusy ? '보내는 중…' : '보내기'}</button></div>
+    </form>
+    <h3>내가 보낸 요청</h3>
+    <div class="fblist">${fbList.map((f) => fbRow(f, false)).join('') || '<p class="small mute">아직 보낸 요청이 없어요.</p>'}</div>
+  </div>`;
+}
+async function submitFeedback(f: HTMLFormElement) {
+  const body = String(new FormData(f).get('body') ?? '').trim();
+  if (body.length < 2) { toast('두 글자 이상 적어주세요', true); return; }
+  fbBusy = true; render();
+  const err = await Cloud.sendFeedback(fbCat, body);
+  fbBusy = false;
+  if (err) { toast(err, true); render(); return; }
+  toast('개선 요청을 보냈어요. 고마워요!');
+  await fbLoad(false);
+}
+
 // ───────── 관리자 대시보드 ─────────
 const KIND_NAME: Record<string, string> = { mail: '우편 보내기', raid4: '4인 레이드', cardOpen: '카드 팩', cardAwaken: '카드 각성', autoRefresh: '자동 교체', autoEnh: '자동 강화', login: '접속', signup: '회원가입', run: '던전', tower: '무한 탑', raid: '레이드', daily: '일일 던전', worldboss: '월드보스', multi: '멀티 던전', hire: '용병 고용', upgradeGuild: '길드 강화', advance: '전직', enhance: '강화', buyEquip: '장비 구매', buyDeal: '상점 구매', train: '훈련', reroll: '특성 재설정', refine: '제련', craft: '세트 제작', buyEgg: '펫 알', petSellLow: '펫 정리', claimQuest: '목표 보상', dailySweep: '소탕', buyStones: '강화석 구매', buyPack: '카드 팩 구매', admin_gift: '관리자 지급', duel: '친구 결투' };
-let adTab: 'over' | 'users' | 'log' | 'chat' = 'over';
+let adTab: 'over' | 'users' | 'log' | 'chat' | 'fb' = 'over';
 let adStats: any = null, adUsers: Cloud.AdminUser[] = [], adEvents: Cloud.EventRow[] = [], adChats: (Cloud.ChatMsg & { channel: string })[] = [];
 let adSel: string | null = null, adSave: any = null, adSelEvents: Cloud.EventRow[] = [];
 let adSort: 'seen' | 'joined' | 'power' | 'floor' = 'seen', adQ = '', adKind = '';
@@ -2174,6 +2212,7 @@ async function adLoad(tab = adTab, force = false) {
     if (tab === 'users' || tab === 'over') adUsers = await Cloud.adminUsers();
     if (tab === 'log') adEvents = await Cloud.adminEvents({ kind: adKind || undefined, limit: 300 });
     if (tab === 'chat') adChats = await Cloud.adminChats(200);
+    if (tab === 'fb') adFb = await Cloud.loadFeedback(true, 300);
   } catch (e) { adErr = `불러오기 실패: ${(e as Error).message}`; toast(adErr, true); adLoading = false; if (screen === 'admin') render(); return; }
   adErr = ''; adAt[tab] = Date.now(); adLoading = false;
   if (screen === 'admin') render();
@@ -2249,7 +2288,7 @@ function adProfile(sel: Cloud.AdminUser) {
 function viewAdmin() {
   if (!Cloud.isAdmin) return `<div class="wrap">${backBtn()}<h2>관리자</h2><p class="mute">관리자만 볼 수 있어요.</p></div>`;
   if (!adAt[adTab] && !adLoading) setTimeout(() => adLoad(adTab), 0);
-  const tabs: [typeof adTab, string][] = [['over', '개요'], ['users', `회원 ${adUsers.length || ''}`], ['log', '활동 로그'], ['chat', '채팅']];
+  const tabs: [typeof adTab, string][] = [['over', '개요'], ['users', `회원 ${adUsers.length || ''}`], ['log', '활동 로그'], ['chat', '채팅'], ['fb', '개선 요청']];
   let body = '';
   if (adTab === 'over') {
     const st = adStats;
@@ -2273,6 +2312,9 @@ function viewAdmin() {
       <div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0"><input id="adQ" placeholder="아이디 검색" value="${esc(adQ)}" style="flex:1;min-width:140px"><div class="seg mini" role="group" aria-label="정렬">${([['seen', '최근 접속'], ['joined', '가입순'], ['power', '전투력'], ['floor', '진행']] as const).map(([k, n]) => `<button class="${adSort === k ? 'on' : ''}" data-a="adSort" data-v="${k}">${n}</button>`).join('')}</div></div>
       <div class="rtbl"><table class="adtbl"><thead><tr><th>아이디</th><th>마지막 접속</th><th>가입</th><th>접속</th><th>진행</th><th>전투력</th><th>탑</th></tr></thead><tbody>
       ${list.map((u) => `<tr data-a="adUser" data-v="${u.id}" class="${u.id === adSel ? 'on' : ''}"><td><span class="dot ${Cloud.online[u.id] ? 'on' : ''}"></span> <b>${esc(u.username)}</b>${u.is_admin ? ' 👑' : ''}${u.muted ? ' 🔇' : ''}</td><td>${ago(u.last_seen)}</td><td>${ymd(u.created_at).slice(5, 10)}</td><td>${u.login_count}</td><td>${u.max_floor ? esc(floorName(u.max_floor)) : '-'}</td><td>${fmt(u.power ?? 0)}</td><td>${u.tower_best}</td></tr>`).join('')}</tbody></table></div>`;
+  } else if (adTab === 'fb') {
+    const n = adFb.filter((f) => f.status === 'new').length;
+    body = `<p class="small mute">새 요청 ${n}건 · 전체 ${adFb.length}건 (최근 300건)</p><div class="fblist">${adFb.map((f) => fbRow(f, true)).join('') || '<p class="small mute">요청 없음</p>'}</div>`;
   } else if (adTab === 'log') {
     body = `<div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0"><select id="adKind" data-ad="kind"><option value="">전체 행동</option>${Object.entries(KIND_NAME).map(([k, n]) => `<option value="${k}" ${adKind === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><span class="small mute">최근 ${adEvents.length}건</span></div>
       <div class="adlog big">${adEvents.map(evRow).join('') || '<p class="small mute">기록 없음</p>'}</div>`;
@@ -3234,7 +3276,7 @@ function renderNow() {
   }
   const body = !S || screen === 'title' ? viewTitle()
     : screen === 'town' ? viewTown() : screen === 'party' ? viewParty() : screen === 'guild' ? viewGuild() : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
-    : screen === 'shop' ? viewShop() : screen === 'storage' ? viewStorage() : screen === 'training' ? viewTraining() : screen === 'temple' ? viewTemple() : screen === 'gate' ? viewGate() : screen === 'tower' ? viewTower() : screen === 'codex' ? viewCodex() : screen === 'admin' ? viewAdmin() : screen === 'notice' ? viewNotice() : screen === 'cards' ? viewCards() : screen === 'rank' ? viewRank() : screen === 'world' ? viewWorld() : screen === 'multi' ? viewMulti() : screen === 'carddun' ? viewCardDun() : screen === 'duel' ? viewDuel() : screen === 'profile' ? viewProfile() : screen === 'raid4' ? viewRaid4() : viewResult();
+    : screen === 'shop' ? viewShop() : screen === 'storage' ? viewStorage() : screen === 'training' ? viewTraining() : screen === 'temple' ? viewTemple() : screen === 'gate' ? viewGate() : screen === 'tower' ? viewTower() : screen === 'codex' ? viewCodex() : screen === 'admin' ? viewAdmin() : screen === 'notice' ? viewNotice() : screen === 'cards' ? viewCards() : screen === 'rank' ? viewRank() : screen === 'world' ? viewWorld() : screen === 'multi' ? viewMulti() : screen === 'carddun' ? viewCardDun() : screen === 'duel' ? viewDuel() : screen === 'profile' ? viewProfile() : screen === 'raid4' ? viewRaid4() : screen === 'feedback' ? viewFeedback() : viewResult();
   app.innerHTML = (screen === 'title' ? '' : topbar()) + body;
   if (screen === 'raid4' && r4?.phase === 'battle' && r4.st) r4Mount();
   if (screen === 'plaza') plazaMount();
@@ -3364,6 +3406,7 @@ app.addEventListener('click', (ev) => {
     case 'presetSave': presetOver = null; commit(G.savePreset(s!, +d.i!)); break;
     case 'presetAskSave': presetOver = +d.i!; render(); break;
     case 'presetCancel': presetOver = null; render(); break;
+    case 'fbCat': fbCat = d.v as Cloud.FeedbackCat; render(); break;
     case 'presetMenu': presetOver = null; presetMenu = presetMenu === +d.i! ? null : +d.i!; render(); break;
     case 'presetDel': presetOver = null; presetMenu = null; commit(G.deletePreset(s!, +d.i!)); break;
     case 'presetRename': { const cur = G.presetList(s!)[+d.i!]; const n = window.prompt('프리셋 이름 (10자까지)', cur?.name ?? ''); if (n !== null) commit(G.renamePreset(s!, +d.i!, n)); break; }
@@ -3584,6 +3627,7 @@ app.addEventListener('submit', (ev) => {
   const f = ev.target as HTMLElement;
   if (f.dataset.form === 'auth') { ev.preventDefault(); if (!authBusy) submitAuth(); }
   if (f.dataset.form === 'chat') { ev.preventDefault(); submitChat(); }
+  if (f.dataset.form === 'feedback') { ev.preventDefault(); if (!fbBusy) submitFeedback(f as HTMLFormElement); }
   if (f.dataset.form === 'notice') {
     ev.preventDefault();
     const fd = new FormData(f as HTMLFormElement);
@@ -3632,6 +3676,7 @@ app.addEventListener('change', (ev) => {
   if (sel.dataset?.m === 'floor') { mFloor = Number(sel.value); return; }
   if (sel.dataset?.av === 'beard' && S) { commit(G.setAvatarLook(S, 'beard', (sel as unknown as HTMLInputElement).checked)); return; }
   if (sel.dataset?.change === 'r4Abyss' && r4?.host && sel.value && R4[sel.value]) { r4.diff = sel.value as R4Diff; r4.ch.send('diff', { diff: r4.diff }); r4Track(); render(); return; }
+  if (sel.dataset?.change === 'fbStatus') { const id = Number(sel.dataset.id); void Cloud.setFeedback(id, { status: sel.value as Cloud.FeedbackStatus }).then((e) => { if (e) toast(e, true); else { const f = adFb.find((x) => x.id === id); if (f) f.status = sel.value as Cloud.FeedbackStatus; } }); return; }
   if (sel.dataset?.change === 'setTarget' && S) { commit(G.setTarget(S, sel.dataset.uid!, sel.value as TargetPref)); return; }
   if (sel.dataset?.change === 'rosterSort') { rosterSort = sel.value as RosterSort; try { localStorage.setItem('rpg-sort', rosterSort); } catch { /* 저장 불가 */ } render(); return; }
   if (sel.dataset?.change === 'potTier') { potTab.tier = Number(sel.value); potTab.uid = ''; render(); return; }

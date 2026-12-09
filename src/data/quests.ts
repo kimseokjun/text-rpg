@@ -4,7 +4,7 @@ export interface QuestReward { gold?: number; stones?: number; blessings?: numbe
 export interface Quest { id: string; title: string; hint: string; done: (v: QuestView) => boolean; reward: QuestReward }
 const f = (n: number) => (v: QuestView) => v.maxFloor >= n;
 export const QUESTS: Quest[] = [
-  { id: 'party4', title: '파티를 4명으로 채우기', hint: '모험가 길드에서 용병을 모집하고, 파티 편성에서 출전시키세요.', done: (v) => v.partySize >= 4, reward: { gold: 500 } },
+  { id: 'equip1', title: '장비 하나를 +1까지 강화', hint: '대장간 → 강화. 시작 무기부터 키워보세요.', done: (v) => v.maxEnh >= 1, reward: { gold: 500 } },
   { id: 'f3', title: '마왕숲 3층 클리어', hint: '모험 → 던전 → 마왕숲에서 출발하세요.', done: f(3), reward: { gold: 600, stones: 3 } },
   { id: 'enh3', title: '장비 하나를 +3까지 강화', hint: '대장간 → 강화. 강화석은 던전에서 모여요.', done: (v) => v.maxEnh >= 3, reward: { stones: 5 } },
   { id: 'pot', title: '잡화점에서 물약 사기', hint: '던전 입구에서 최대 3종까지 마시고 출발할 수 있어요.', done: (v) => v.potions > 0, reward: { gold: 1000 } },
@@ -13,7 +13,7 @@ export const QUESTS: Quest[] = [
   { id: 'refine', title: '제련 한 번 해보기', hint: '대장간 → 제련. 옵션 3칸을 다시 새기고, 좋은 옵션은 잠글 수 있어요.', done: (v) => (v.cnt.refine ?? 0) >= 1, reward: { refineStones: 3 } },
   { id: 'adv1', title: '첫 전직 (Lv.20)', hint: '캐릭터 카드를 눌러 전직하세요. 훈련소에서 골드로 레벨을 올릴 수도 있어요.', done: (v) => v.maxTier >= 2, reward: { gold: 5000 } },
   { id: 'daily', title: '일일 던전 한 번 돌기', hint: '모험 → 일일 던전. 한 번 깬 단계는 소탕할 수 있어요.', done: (v) => (v.cnt.daily ?? 0) >= 1, reward: { stones: 10 } },
-  { id: 'pet', title: '펫 알 부화시키기', hint: '펫 우리에서 알을 사세요. 펫은 파티 전체를 강하게 해줘요.', done: (v) => v.pets > 0, reward: { gold: 5000 } },
+  { id: 'pet', title: '펫 알 부화시키기', hint: '펫 우리에서 알을 사세요. 펫이 함께 다니며 나를 강하게 해줘요.', done: (v) => v.pets > 0, reward: { gold: 5000 } },
   { id: 'f20', title: '마왕숲 20층 보스 처치', hint: '보스마다 기믹이 달라요. 공격 대상(보스/잡몹 우선)을 활용하세요.', done: f(20), reward: { gold: 10000, blessings: 3 } },
   { id: 'enh10', title: '장비 하나를 +10까지 강화', hint: '높은 강화는 실패할 수 있어요. 축복 주문서로 확률을 올리세요.', done: (v) => v.maxEnh >= 10, reward: { blessings: 3, stones: 20 } },
   { id: 'f30', title: '마왕숲 30층 보스 처치', hint: '마법 피해가 많은 보스는 마저와 방패 거북 펫이 효과적이에요.', done: f(30), reward: { gold: 20000, refineStones: 5 } },

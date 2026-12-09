@@ -113,7 +113,8 @@ export interface GameState {
   stoneStock: number;                        // 오늘 남은 강화석 판매량
 }
 
-export const PARTY_MAX = 4;
+/** 시즌 2: 캐릭터 1명만 출전한다 */
+export const PARTY_MAX = 1;
 
 export const STONE_STOCK = 20;
 
@@ -124,9 +125,9 @@ export function newGame(heroName: string): GameState {
   hero.equipment.armor = { uid: 'start_a', baseId: 'a_cloth1', rarity: 1, enhance: 0, failStack: 0, options: [] };
   return {
     v: SAVE_VERSION, heroName: hero.name, gold: 400, stones: 2, blessings: 0, refineStones: 0, pets: [], activePet: null, shards: 0, cores: 0, scales: 0, coreMerged: true, daily: { date: '', used: {}, cleared: {} }, raid: { week: 0, date: '', used: 0, dmg: {}, claimed: {}, everKilled: {}, best: 0 },
-    roster: [hero], party: [hero.uid], board: rollBoard(rng, 1, 1, [hero]), boardLocks: [false, false, false, false, false], guildLevel: 1,
+    roster: [hero], party: [hero.uid], board: [], boardLocks: [], guildLevel: 1,
     inventory: [], potions: { p_str: 1 }, maxFloor: 0, bossesKilled: [],
-    settings: { ...DEFAULT_SETTINGS }, news: ['마을 지하 묘지에서 마물이 올라오기 시작했다. 길드에서 동료를 모아 던전으로 향하자.'],
+    settings: { ...DEFAULT_SETTINGS }, news: ['마을 지하 묘지에서 마물이 올라오기 시작했다. 장비를 챙겨 홀로 던전으로 향하자.'],
     seed: Math.floor(rng.next() * 1e9), day: 1, deals: [], stoneStock: STONE_STOCK,
   };
 }
@@ -147,93 +148,6 @@ export type Result = { ok: true; msg?: string } | { ok: false; msg: string };
 const fail = (msg: string): Result => ({ ok: false, msg });
 
 // ───────── 길드 ─────────
-export function refreshSlot(s: GameState, i: number): Result {
-  const cost = refreshSlotCost(leadLevel(s));
-  if (s.gold < cost) return fail('골드가 부족합니다');
-  s.gold -= cost;
-  s.board[i] = rollCandidate(rngOf(s), leadLevel(s), s.guildLevel, s.roster);
-  return { ok: true };
-}
-
-export function toggleLock(s: GameState, i: number) {
-  s.boardLocks[i] = !s.boardLocks[i];
-}
-
-/** 잠기지 않은 칸만 한 번에 교체 */
-export const refreshAllCost = (s: GameState) => refreshSlotCost(leadLevel(s)) * s.board.filter((_, i) => !s.boardLocks[i]).length;
-export function refreshAll(s: GameState): Result {
-  const n = s.board.filter((_, i) => !s.boardLocks[i]).length;
-  if (!n) return fail('모든 칸이 잠겨 있어요');
-  const cost = refreshAllCost(s);
-  if (s.gold < cost) return fail('골드가 부족합니다');
-  s.gold -= cost;
-  const r = rngOf(s);
-  s.board = s.board.map((c, i) => (s.boardLocks[i] ? c : rollCandidate(r, leadLevel(s), s.guildLevel, s.roster)));
-  return { ok: true, msg: `${n}칸 교체` };
-}
-
-/** 자동 교체: 잠기지 않은 칸 중에 minGrade 이상이 나올 때까지 전체 교체 (최대 maxTries번, 골드 한도). 찾으면 그 칸을 잠금 */
-export function autoRefresh(s: GameState, minGrade: Grade, maxTries: number): Result & { tries?: number; spent?: number; found?: string } {
-  const hit = () => s.board.findIndex((c, i) => !s.boardLocks[i] && c && MERC_BY_ID[c.mercId].grade >= minGrade);
-  if (hit() >= 0) return fail('이미 원하는 등급 지원자가 있어요. 먼저 고용하거나 잠가주세요');
-  if (s.boardLocks.every(Boolean)) return fail('모든 칸이 잠겨 있어요');
-  let tries = 0, spent = 0;
-  while (tries < maxTries) {
-    const cost = refreshAllCost(s);
-    if (s.gold < cost) break;
-    s.gold -= cost; spent += cost; tries++;
-    const r = rngOf(s);
-    s.board = s.board.map((c, i) => (s.boardLocks[i] ? c : rollCandidate(r, leadLevel(s), s.guildLevel, s.roster)));
-    const i = hit();
-    if (i >= 0) {
-      s.boardLocks[i] = true;
-      const m = MERC_BY_ID[s.board[i]!.mercId];
-      return { ok: true, tries, spent, found: m.name, msg: `${tries}번 만에 ${GRADE_NAME[m.grade]} ${m.name} 등장! (${spent.toLocaleString('ko-KR')}G 사용 · 자동 잠금)` };
-    }
-  }
-  return { ok: true, tries, spent, msg: tries ? `${tries}번 돌렸지만 못 찾았어요 (${spent.toLocaleString('ko-KR')}G 사용)${s.gold < refreshAllCost(s) ? ' · 골드 부족' : ''}` : '골드가 부족합니다' };
-}
-
-export function hireSlot(s: GameState, i: number): Result {
-  const cand = s.board[i];
-  if (!cand) return fail('빈 자리입니다');
-  const r = doHire(cand, s.roster, s.gold, s.guildLevel, rngOf(s));
-  if (!r.ok) return fail(r.reason);
-  s.gold -= r.cost!;
-  if (r.kind === 'hired') {
-    s.roster.push(r.character);
-    if (r.character.mercId) { s.codex ??= []; if (!s.codex.includes(r.character.mercId)) s.codex.push(r.character.mercId); }
-    if (s.party.length < PARTY_MAX) s.party.push(r.character.uid);
-    news(s, `${r.character.name}을(를) 고용했다.`);
-  } else news(s, r.message);
-  // 고용한 칸에는 바로 새 지원자 (무료), 잠금 해제
-  s.board[i] = rollCandidate(rngOf(s), leadLevel(s), s.guildLevel, s.roster);
-  s.boardLocks[i] = false;
-  return { ok: true, msg: r.kind === 'hired' ? `${r.character.name} 합류!` : r.message };
-}
-
-export function dismiss(s: GameState, uid: string): Result {
-  const c = byUid(s, uid);
-  if (!c) return fail('단원을 찾을 수 없습니다');
-  if (s.roster.length <= 1) return fail('마지막 단원은 방출할 수 없습니다');
-  for (const e of Object.values(c.equipment)) if (e) s.inventory.push(e);
-  s.roster = s.roster.filter((x) => x.uid !== uid);
-  s.party = s.party.filter((x) => x !== uid);
-  news(s, `${c.name}이(가) 길드를 떠났다.`);
-  return { ok: true };
-}
-
-export function togglePartyMember(s: GameState, uid: string): Result {
-  if (s.party.includes(uid)) {
-    if (s.party.length === 1) return fail('최소 1명은 출전해야 합니다');
-    s.party = s.party.filter((x) => x !== uid);
-    return { ok: true };
-  }
-  if (s.party.length >= PARTY_MAX) return fail(`파티는 최대 ${PARTY_MAX}명입니다`);
-  s.party.push(uid);
-  return { ok: true };
-}
-
 // ───────── 일일 던전 ─────────
 export function dailyState(s: GameState) {
   const today = kstDate();
@@ -477,15 +391,6 @@ export function setTarget(s: GameState, uid: string, t: TargetPref): Result {
 }
 
 export const guildUpgradeCost = (lv: number) => 1500 * lv * lv;
-export function upgradeGuild(s: GameState): Result {
-  const cost = guildUpgradeCost(s.guildLevel);
-  if (s.gold < cost) return fail('골드가 부족합니다');
-  s.gold -= cost;
-  s.guildLevel++;
-  news(s, `길드가 ${s.guildLevel}레벨이 되었다. 보유 인원 ${rosterLimit(s.guildLevel)}명.`);
-  return { ok: true };
-}
-
 export function advance(s: GameState, uid: string, to: JobId): Result {
   const c = byUid(s, uid);
   if (!c || !canAdvance(c)) return fail('전직 조건이 안 됩니다');
@@ -792,20 +697,6 @@ export function train(s: GameState, uid: string): Result {
   return { ok: true, msg: `${c.name} Lv.${c.level} 달성!` };
 }
 
-/** 신전: 특성 하나 재설정 (고유 특성은 불가) */
-export const rerollTraitCost = (c: Character) => Math.round(300 * c.grade * (1 + c.level / 10));
-export function rerollTrait(s: GameState, uid: string, idx: number): Result {
-  const c = byUid(s, uid);
-  if (!c || !c.traitIds[idx]) return fail('특성을 찾을 수 없습니다');
-  const cost = rerollTraitCost(c);
-  if (s.gold < cost) return fail('골드가 부족합니다');
-  const pool = COMMON_TRAITS.filter((t) => !c.traitIds.includes(t));
-  s.gold -= cost;
-  const old = c.traitIds[idx];
-  c.traitIds[idx] = rngOf(s).pick(pool);
-  return { ok: true, msg: `${old} → ${c.traitIds[idx]}` };
-}
-
 /** 재련: 희귀 이상 장비의 추가 옵션 다시 굴리기 */
 /** 제련소: 고정하지 않은 옵션 칸(최대 3칸)을 다시 새김 */
 export const refineCost = (e: Equip) => ({
@@ -1082,8 +973,15 @@ export function migrate(raw: any): GameState | null {
   s.codex ??= []; for (const c of s.roster) if (c.mercId && !s.codex.includes(c.mercId)) s.codex.push(c.mercId);
   // 재화 통합: 어둠의 파편 → 군단장의 핵 (옛 핵 1개 = 새 핵 10개, 파편 1개 = 핵 1개)
   if (!s.coreMerged) { s.cores = s.cores * 10 + s.shards; s.shards = 0; s.coreMerged = true; } s.scales ??= 0; s.daily ??= { date: '', used: {}, cleared: {} }; s.raid ??= { week: 0, date: '', used: 0, dmg: {}, claimed: {}, everKilled: {}, best: 0 };
-  s.boardLocks ??= s.board.map(() => false);
   if (!s.deals) s.deals = []; ensureShopDay(s); s.news ??= []; s.bossesKilled ??= [];
+  // 시즌 2: 캐릭터 1명. 다른 단원의 장비는 창고로 옮기고 단원은 정리한다
+  const me = s.roster.find((c) => c.isHero) ?? s.roster[0];
+  if (me && s.roster.length > 1) {
+    for (const c of s.roster) if (c !== me) for (const e of Object.values(c.equipment)) if (e) s.inventory.push(e);
+    s.roster = [me];
+  }
+  if (me) s.party = [me.uid];
+  s.board = []; s.boardLocks = []; delete s.guest; delete (s as any).presets; delete (s as any).presetActive;
   for (const c of s.roster) syncSkillSlots(c);
   if (s.title && !TITLE_BY_ID[s.title]) delete s.title;
   // 잠재 「치명타 확률」 줄 → 치명타 피해 (11/25)
@@ -1361,29 +1259,11 @@ export function claimChest(s: GameState, i: number): Result {
 }
 
 // ───────── 친구 용병 (하루 1명, 던전·일일 던전에 동행) ─────────
-export const GUEST_GIFT = 30000;
-export const guestToday = (s: GameState) => (s.guest?.date === kstDate() ? s.guest : null);
 /** 파티가 4명 미만이면 오늘 빌린 친구 용병을 붙임 */
+/** 출전 캐릭터 (시즌 2: 캐릭터 1명) */
 export function withGuest(s: GameState): Character[] {
-  const p = partyChars(s), g = guestToday(s);
-  if (!g?.on || p.length >= PARTY_MAX) return p;
-  return [...p, JSON.parse(JSON.stringify(g.char)) as Character];
+  return partyChars(s);
 }
-export function setGuest(s: GameState, owner: string, ownerName: string, c: Character): Result {
-  if (guestToday(s)) return fail('오늘은 이미 친구 용병을 빌렸어요 (오전 4시에 초기화)');
-  const copy = JSON.parse(JSON.stringify(c)) as Character;
-  copy.uid = `guest_${c.uid}`; copy.name = `${c.name}(${ownerName})`; copy.isHero = false;
-  syncSkillSlots(copy);
-  s.guest = { date: kstDate(), owner, ownerName, char: copy, on: true };
-  return { ok: true, msg: `${ownerName}의 ${c.name}이(가) 오늘 하루 동행해요 (파티 빈자리에 자동 합류)` };
-}
-export function toggleGuest(s: GameState): Result {
-  const g = guestToday(s);
-  if (!g) return fail('오늘 빌린 친구 용병이 없어요');
-  g.on = !g.on;
-  return { ok: true, msg: g.on ? '친구 용병 동행' : '친구 용병 쉬는 중' };
-}
-
 // ───────── 방치 보상 (자리를 비운 동안 용병단이 파견 사냥) ─────────
 export const IDLE_CAP_H = 12;
 /** 시간당 보상: 마왕숲 최고 층(최대 50층) 기준 */
@@ -1497,63 +1377,6 @@ export function achReadyCount(s: GameState) {
 export interface Preset { name: string; party: string[]; tac: Record<string, { row?: Row; target?: TargetPref }>; pet: string | null; deck: string[]; title?: string; /** 단원 uid → 칸 → 장비 uid */ gear?: Record<string, Partial<Record<EquipSlot, string>>> }
 export const PRESET_N = 5;
 export const presetList = (s: GameState) => Array.from({ length: PRESET_N }, (_, i) => s.presets?.[i] ?? null);
-export function savePreset(s: GameState, i: number): Result {
-  if (i < 0 || i >= PRESET_N) return fail('없는 칸이에요');
-  const list = presetList(s);
-  const tac: Preset['tac'] = {};
-  const gear: NonNullable<Preset['gear']> = {};
-  for (const c of partyChars(s)) {
-    tac[c.uid] = { row: c.row, target: c.target };
-    gear[c.uid] = Object.fromEntries(Object.entries(c.equipment).filter(([, e]) => e).map(([k, e]) => [k, e!.uid]));
-  }
-  list[i] = { name: list[i]?.name ?? `프리셋 ${i + 1}`, party: [...s.party], tac, pet: s.activePet, deck: [...(s.deck ?? [])], title: s.title, gear };
-  s.presets = list;
-  s.presetActive = i;
-  return { ok: true, msg: `「${list[i]!.name}」에 지금 편성을 저장했어요` };
-}
-export function loadPreset(s: GameState, i: number): Result {
-  const p = presetList(s)[i];
-  if (!p) return fail('비어 있는 프리셋이에요');
-  const miss: string[] = [];
-  const party = p.party.filter((u) => s.roster.some((c) => c.uid === u));
-  if (!party.length) return fail('저장된 단원이 모두 없어요');
-  if (party.length < p.party.length) miss.push(`단원 ${p.party.length - party.length}명`);
-  s.party = party.slice(0, PARTY_MAX);
-  s.presetActive = i;
-  for (const c of partyChars(s)) { const tc = p.tac[c.uid]; if (tc) { c.row = tc.row; c.target = tc.target; } }
-  // 장비: 가방에 있으면 끼우고, 다른 단원이 끼고 있으면 벗겨서 옮김 (저장 때 빈 칸은 그대로)
-  let moved = 0, gone = 0, cant = 0;
-  for (const c of partyChars(s)) {
-    for (const [slot, eu] of Object.entries(p.gear?.[c.uid] ?? {}) as [EquipSlot, string][]) {
-      const f = findEquip(s, eu);
-      if (!f) { gone++; continue; }
-      if (f.owner === c && c.equipment[slot] === f.e) continue;
-      if (f.owner && f.owner !== c) moved++;
-      if (!equipTo(s, eu, c.uid, slot).ok) cant++;
-    }
-  }
-  if (gone) miss.push(`장비 ${gone}개`);
-  if (cant) miss.push(`못 끼는 장비 ${cant}개`);
-  if (p.pet) { if (s.pets.some((x) => x.uid === p.pet)) s.activePet = p.pet; else miss.push('펫'); }
-  const deck = p.deck.filter((id) => s.cards?.[id]);
-  if (deck.length < p.deck.length) miss.push(`카드 ${p.deck.length - deck.length}장`);
-  s.deck = deck;
-  if (p.title && unlockedTitles(s).includes(p.title)) s.title = p.title; else if (!p.title) s.title = undefined;
-  return { ok: true, msg: `「${p.name}」 불러옴${moved ? ` · 다른 단원에게서 가져온 장비 ${moved}개` : ''}${miss.length ? ` (건너뜀: ${miss.join(', ')})` : ''}` };
-}
-export function renamePreset(s: GameState, i: number, name: string): Result {
-  const list = presetList(s);
-  if (!list[i]) return fail('먼저 저장해 주세요');
-  const n = name.trim().slice(0, 10);
-  if (!n) return fail('이름을 입력해 주세요');
-  list[i]!.name = n; s.presets = list;
-  return { ok: true };
-}
-export function deletePreset(s: GameState, i: number): Result {
-  const list = presetList(s); list[i] = null; s.presets = list;
-  return { ok: true, msg: '프리셋을 지웠어요' };
-}
-
 // ───────── 이용권: 전직 초기화 · 횟수 +1 ─────────
 export type TicketId = 'jobReset' | 'daily' | 'raid' | 'r4' | 'wb';
 export const TICKETS: Record<TicketId, { name: string; icon: string; desc: string; price: number; perDay: number }> = {

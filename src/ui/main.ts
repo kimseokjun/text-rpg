@@ -47,7 +47,7 @@ import { townScene } from './art';
 import { charSprite, avatarSprite, AVATAR_HAIRS, AVATAR_PARTS, AVATAR_SKINS, PART_KO } from './pixel';
 import { equipKind, equipSprite, itemSprite, monsterSprite, petSprite } from './sprites';
 
-type Screen = 'title' | 'town' | 'party' | 'guild' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'temple' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'multi' | 'codex' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun' | 'feedback';
+type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'multi' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun' | 'feedback';
 
 let S: G.GameState | null = null;
 let screen: Screen = 'title';
@@ -274,7 +274,7 @@ function topbar() {
   return `<header class="top"><div class="wrap">
     <h1>지하묘지의 용병단</h1>
     <div class="res">
-      <span>파티 전투력 <b>${fmt(G.statePower(S))}</b></span>
+      <span>전투력 <b>${fmt(G.statePower(S))}</b></span>
       <span class="g">골드 <b>${fmt(S.gold)}</b></span>
       <span>강화석 <b>${S.stones}</b></span>
       <span>축복 <b>${S.blessings}</b></span>
@@ -311,11 +311,10 @@ const traitTag = (id: string, focusable = true) => {
 
 /** 마을 건물 묶음: 건물 안 탭으로 이동 */
 const HUBS: { id: string; name: string; tabs: [string, string][] }[] = [
-  { id: 'guild', name: '모험가 길드', tabs: [['guild', '용병 모집'], ['codex', '용병 도감'], ['training', '훈련소'], ['temple', '신전']] },
   { id: 'smith', name: '대장간', tabs: [['smith', '강화'], ['refinery', '제련'], ['forge', '제작']] },
   { id: 'adv', name: '모험', tabs: [['gate', '던전'], ['tower', '무한 탑'], ['daily', '일일'], ['carddun', '카드 던전'], ['raid', '레이드']] },
 ];
-if (CLOUD) HUBS[2].tabs.push(['raid4', '4인 레이드'], ['world', '월드보스'], ['duel', '결투']);
+if (CLOUD) HUBS[1].tabs.push(['raid4', '4인 레이드'], ['world', '월드보스'], ['duel', '결투']);
 const hubOf = (sc: string) => HUBS.find((h) => h.tabs.some(([t]) => t === sc));
 const hubTabs = () => {
   const h = hubOf(screen);
@@ -473,18 +472,18 @@ function todoPanel() {
 }
 function viewTown() {
   const s = S!;
-  const party = G.partyChars(s);
+  const me = G.hero(s);
   const zone = s.maxFloor ? zoneOf(Math.max(1, Math.min(MAX_FLOOR, s.maxFloor))).name : '미답';
   const raidTxt = s.maxFloor >= 50 ? `탑 ${G.towerState(s).best}층 · 레이드 ${G.raidLeft(s)}/${RAID_LIMIT}` : '';
   const dailyLeft = DAILIES.filter((d) => G.dailyOpen(s, d)).reduce((a, d) => a + G.dailyLeft(s, d.id), 0);
   const signs: [string, string, string, string?][] = [
     ['gate', '모험', `${s.maxFloor ? `최고 ${esc(floorName(s.maxFloor))}` : '마왕숲 1층부터'} · 일일 ${dailyLeft}회${raidTxt ? ` · ${raidTxt}` : ''}`, 'gate'],
-    ['guild', '모험가 길드', `모집·훈련소·신전 · 단원 ${s.roster.length}/${rosterLimit(s.guildLevel)}`],
+    ['training', '훈련소', `골드로 레벨 올리기 · Lv.${me?.level ?? 1}`],
     ['smith', '대장간', `강화·제련·제작 · 강화석 ${s.stones} · 제련석 ${s.refineStones} · 룬석 ${s.runes ?? 0}`],
     ['cards', '카드 보관함', `신비 카드 ${Object.keys(s.cards ?? {}).length}/${CARDS.length}${s.cardPacks ? ` · 팩 ${s.cardPacks}개` : ''}`],
     ['pets', '펫 우리', G.activePet(s) ? `${PET_BY_ID[G.activePet(s)!.kind].name} 동행 · ${s.pets.length}마리` : `펫 알 ${fmt(EGG_PRICE)}G`],
     ['plaza', '마을 광장', CLOUD && Cloud.session ? (pz ? `${pzCount}명 광장에 있어요` : '용병단장으로 걸어 다니며 다른 사람들과 만나요') : '로그인하면 들어갈 수 있어요'],
-    ['avatar', '용병단장', '내 모습 꾸미기 · 망토·오라·날개'],
+    ['avatar', '꾸미기', '내 모습 꾸미기 · 망토·오라·날개'],
     ['ach', '업적', (() => { const n = G.achReadyCount(s); return `점수 ${achPoints(s)}${n ? ` · 🎁 받을 보상 ${n}` : ''}${s.title ? ` · 「${esc(TITLE_BY_ID[s.title]?.name ?? '')}」` : ''}`; })()],
     ['shop', '잡화점', `물약 ${Object.values(s.potions).reduce((a, b) => a + b, 0)}개 보유`],
     ['storage', '창고', `${mailbox.length ? `📮 우편 ${mailbox.length}개 · ` : ''}장비 ${allEquips().length}개 · 재료 보기`],
@@ -493,10 +492,8 @@ function viewTown() {
     ...(CLOUD && Cloud.isAdmin ? [['admin', '관리자', '회원 · 활동 로그 · 채팅 · 지급'] as [string, string, string]] : []),
   ];
   // 자주 가는 곳 4개는 크게, 나머지는 아이콘 줄로 (화면 간소화)
-  const MAIN = ['gate', 'guild', 'smith', 'shop'];
-  const adv = G.advanceable(s).length;
+  const MAIN = ['gate', 'smith', 'shop', 'training'];
   const badge: Record<string, string> = {
-    guild: adv ? `<em class="sbadge">⚡ 전직 ${adv}</em>` : '',
     ach: G.achReadyCount(s) ? '<em class="sdot"></em>' : '',
     storage: mailbox.length ? '<em class="sdot"></em>' : '',
     cards: s.cardPacks ? '<em class="sdot"></em>' : '',
@@ -510,14 +507,12 @@ function viewTown() {
     ${todoPanel()}
     <nav class="signs main4">${mains.map(([to, n, d, c]) => `<button class="sign ${c ?? ''}" data-a="go" data-to="${to}"><span class="sico">${SIGN_ICON[to]?.() ?? ''}</span><b>${n}</b><span>${d}</span>${badge[to] ?? ''}</button>`).join('')}</nav>
     <nav class="minis">${minis.map(([to, n, d]) => `<button class="mini" data-a="go" data-to="${to}" title="${d}"><span class="sico">${SIGN_ICON[to]?.() ?? ''}</span><span>${n}</span>${badge[to] ?? ''}</button>`).join('')}<button class="mini" data-a="openSave" title="저장 관리"><span class="sico">💾</span><span>저장</span></button></nav>
-    <section class="grid partyline"><div class="row"><h2>출전 파티</h2><span class="mute">${party.length}/${G.PARTY_MAX} · 전투력 <b class="cp">${fmt(G.statePower(s))}</b></span><button class="btn sm" data-a="go" data-to="party" style="margin-left:auto">파티 편성</button></div>
-      <div class="pfaces">${party.map((c) => `<button class="pface" data-a="openChar" data-uid="${esc(c.uid)}" title="${esc(c.name)} · ${esc(JOBS[c.jobId].name)} Lv.${c.level}">${avatar(c, 44)}<span>${esc(c.name)}</span>${canAdvance(c) ? '<em class="sdot"></em>' : ''}</button>`).join('')}</div>
-    </section>
+    ${me ? `<section class="grid partyline"><div class="row"><h2>내 캐릭터</h2><span class="mute">${esc(JOBS[me.jobId].name)} Lv.${me.level} · 전투력 <b class="cp">${fmt(G.statePower(s))}</b></span>${canAdvance(me) ? '<em class="sbadge">⚡ 전직 가능</em>' : ''}<button class="btn sm" data-a="openChar" data-uid="${esc(me.uid)}" style="margin-left:auto">캐릭터</button></div>
+      <div class="pfaces"><button class="pface" data-a="openChar" data-uid="${esc(me.uid)}" title="${esc(me.name)}">${avatar(me, 44)}<span>${esc(me.name)}</span></button></div>
+    </section>` : ''}
     <details class="panel news"><summary><h3>마을 소식</h3></summary><ul class="news">${s.news.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></details>
   </div>`;
 }
-
-const JOB_FILTERS: [PartyFilter, string][] = [['all', '전체'], ['warrior', '전사'], ['mage', '마법사'], ['archer', '궁수'], ['priest', '성직자']];
 
 /** 전열/후열 + 공격 대상 선택 (파티 편성·던전 입구 공용) */
 function tacticsCtl(c: Character) {
@@ -527,193 +522,8 @@ function tacticsCtl(c: Character) {
       <div class="seg mini" role="group" aria-label="공격 대상">${(['auto', 'boss', 'adds'] as const).map((t) => `<button class="${tg === t ? 'on' : ''}" data-a="setTarget" data-uid="${esc(c.uid)}" data-v="${t}" aria-pressed="${tg === t}">${TARGET_NAME[t]}</button>`).join('')}</div>
     </div>`;
 }
-function pcard(c: Character, inParty: boolean, full: boolean) {
-  const s = S!;
-  // 카드를 누르면 상세. 파티 카드는 열 토글·공격 대상·빼기(✕), 대기 카드는 넣기(+)만
-  const row = rowOf(c), tg = c.target ?? 'auto';
-  const ctl = inParty ? `<div class="pctl">
-      <button class="btn ghost sm" data-a="setRow" data-uid="${esc(c.uid)}" data-v="${row === 'front' ? 'back' : 'front'}" title="눌러서 ${row === 'front' ? '후열' : '전열'}로">${row === 'front' ? '전열' : '후열'} ⇄</button>
-      <select data-change="setTarget" data-uid="${esc(c.uid)}" aria-label="공격 대상">${(['auto', 'boss', 'adds'] as const).map((t) => `<option value="${t}" ${tg === t ? 'selected' : ''}>${TARGET_NAME[t]}</option>`).join('')}</select></div>` : '';
-  const act = inParty
-    ? `<button class="pcx" data-a="partyOut" data-uid="${esc(c.uid)}" ${s.party.length <= 1 ? 'disabled' : ''} aria-label="${esc(c.name)} 빼기" title="빼기">✕</button>`
-    : `<button class="pcx add" data-a="partyIn" data-uid="${esc(c.uid)}" ${full ? 'disabled' : ''} aria-label="${esc(c.name)} 넣기" title="넣기">+</button>`;
-  return `<div class="pcard slim ${inParty ? `inparty row-${row}` : ''} ${canAdvance(c) ? 'canadv' : ''}" data-a="openChar" data-uid="${esc(c.uid)}" role="button" tabindex="0">
-    <div class="ico">${avatar(c)}</div>
-    <div class="cinfo"><div class="cname">${esc(c.name)} ${stars(c.grade)}${awkTag(c)}${canAdvance(c) ? ' <span class="tag up">⚡</span>' : ''}</div>
-      <div class="small mute">${esc(JOBS[c.jobId].name)} · Lv.${c.level} · <span class="cp">${fmt(charPower(c))}</span></div>${ctl}</div>
-    ${act}
-  </div>`;
-}
-
 // ───────── 친구 용병 빌리기 ─────────
-let guestPick: { id: string; name: string; chars: Character[] } | null = null;
-let guestBusy = false;
-async function guestLoad(id: string) {
-  guestBusy = true; render();
-  const t = await Cloud.duelTarget(id);
-  guestBusy = false;
-  if (typeof t === 'string') { toast(t, true); render(); return; }
-  const roster = (t.roster ?? []) as Character[];
-  const party = roster.filter((c) => (t.party ?? []).includes(c.uid));
-  guestPick = { id, name: t.username, chars: (party.length ? party : roster).sort((a, b) => charPower(b) - charPower(a)).slice(0, 4) };
-  render();
-}
-async function guestTake(uid: string) {
-  const s = S!;
-  const g = guestPick;
-  const c = g?.chars.find((x) => x.uid === uid);
-  if (!g || !c) return;
-  const r = G.setGuest(s, g.id, g.name, c);
-  guestPick = null;
-  if (!r.ok) { commit(r); return; }
-  Cloud.sendMail(g.id, { kind: 'gift', lend: true, gold: G.GUEST_GIFT, text: `${Cloud.username}님이 ${c.name}을(를) 빌려간 사례금` });
-  Cloud.logEvent('guest', `${g.name}의 ${c.name} 빌림`);
-  commit(r);
-}
-function guestPanel() {
-  if (!CLOUD || !Cloud.session) return '';
-  const s = S!;
-  const g = G.guestToday(s);
-  const full = G.partyChars(s).length >= G.PARTY_MAX;
-  if (g) {
-    const c = g.char;
-    return `<div class="panel guest"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div class="row" style="gap:8px;align-items:center"><span class="ico">${avatar(c, 40)}</span>
-      <div><b>🤝 친구 용병 · ${esc(c.name)}</b><div class="small mute">${esc(JOBS[c.jobId].name)} · Lv.${c.level} · 전투력 ${fmt(charPower(c))} · 오늘 오전 4시까지</div>
-      <div class="small ${full ? '' : 'okt'}">${!g.on ? '쉬는 중' : full ? '파티가 꽉 차서 이번엔 같이 못 가요 (빈자리가 있으면 자동 합류)' : '던전·일일 던전에 자동 합류해요'}</div></div></div>
-      <button class="btn ghost sm" data-a="guestToggle">${g.on ? '쉬게 하기' : '같이 가기'}</button></div></div>`;
-  }
-  if (guestPick) {
-    return `<div class="panel guest"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(guestPick.name)}의 단원 중 1명 <span class="small mute">오늘 하루 동행 · 친구에게 사례금 ${fmt(G.GUEST_GIFT)}G가 가요 (내 골드는 안 들어요)</span></h3><button class="btn ghost sm" data-a="guestCancel">취소</button></div>
-      <div class="dpicks" style="margin-top:8px">${guestPick.chars.map((c) => `<button class="dpick" data-a="guestPick" data-uid="${esc(c.uid)}"><span class="ico">${avatar(c, 30)}</span><span><b class="small">${esc(c.name)}</b><span class="small mute"> ${esc(JOBS[c.jobId]?.name ?? '')} · <span class="cp">${fmt(charPower(c))}</span></span></span></button>`).join('')}</div></div>`;
-  }
-  const fr = friends.filter((f) => f.status === 'accepted');
-  return `<div class="panel guest"><h3 style="margin-top:0">🤝 친구 용병 빌리기 <span class="small mute">하루 1명 · 파티 빈자리에 합류해서 던전·일일 던전을 같이 가요</span></h3>
-    ${fr.length ? `<div class="row" style="gap:6px;flex-wrap:wrap">${fr.map((f) => `<button class="btn ghost sm" data-a="guestFriend" data-v="${esc(f.other)}" ${guestBusy ? 'disabled' : ''}>${esc(f.username)} <span class="small mute">${fmt(f.power)}</span></button>`).join('')}</div>` : '<p class="small mute">친구를 추가하면 빌릴 수 있어요.</p>'}</div>`;
-}
-
 // ───────── 편성 프리셋 ─────────
-let presetOver: number | null = null;
-let presetMenu: number | null = null;
-function presetBar(full: boolean) {
-  const s = S!;
-  const list = G.presetList(s);
-  const gearSame = (p: G.Preset) => !p.gear || G.partyChars(s).every((c) => Object.entries(p.gear![c.uid] ?? {}).every(([k, u]) => c.equipment[k as EquipSlot]?.uid === u));
-  const match = (p: G.Preset) => p.party.join() === s.party.join() && gearSame(p) && p.pet === s.activePet && p.deck.join() === (s.deck ?? []).join() && (p.title ?? '') === (s.title ?? '');
-  // 내용이 같은 프리셋이 여러 개여도 「사용 중」은 하나만: 마지막으로 불러오거나 저장한 칸, 없으면 맞는 것 중 첫 칸
-  const activeIdx = (() => { const a = s.presetActive; if (a !== undefined && list[a] && match(list[a]!)) return a; return list.findIndex((p) => !!p && match(p)); })();
-  const same = (p: G.Preset) => list.indexOf(p) === activeIdx;
-  if (!full) {
-    const filled = list.map((p, i) => [p, i] as const).filter(([p]) => p);
-    if (!filled.length) return '';
-    return `<div class="presets mini"><span class="small mute">프리셋</span>${filled.map(([p, i]) => `<button class="btn ghost sm ${same(p!) ? 'on' : ''}" data-a="presetLoad" data-i="${i}" title="${esc(presetSum(p!))}">${esc(p!.name)}</button>`).join('')}</div>`;
-  }
-  // 칩 한 줄: 누르면 불러오기, ⋯로 저장·이름·삭제, 빈 칸은 「+ 저장」 하나
-  const firstEmpty = list.findIndex((p) => !p);
-  const chips = list.map((p, i) => p ? `<span class="pchip ${same(p) ? 'on' : ''}"><button class="pcname" data-a="presetLoad" data-i="${i}" title="${esc(presetSum(p))}">${same(p) ? '✓ ' : ''}${esc(p.name)}</button><button class="pcmore" data-a="presetMenu" data-i="${i}" aria-label="${esc(p.name)} 관리">⋯</button></span>` : '').join('');
-  const menu = presetMenu !== null && list[presetMenu] ? `<div class="pcmenu"><span class="small mute">${esc(list[presetMenu]!.name)} · ${esc(presetSum(list[presetMenu]!))}</span>
-      ${presetOver === presetMenu ? `<button class="btn sm" data-a="presetSave" data-i="${presetMenu}">덮어쓰기 확인</button><button class="btn ghost sm" data-a="presetCancel">취소</button>`
-        : `<button class="btn ghost sm" data-a="presetAskSave" data-i="${presetMenu}">지금 편성으로 저장</button><button class="btn ghost sm" data-a="presetRename" data-i="${presetMenu}">이름</button><button class="btn ghost sm" data-a="presetDel" data-i="${presetMenu}">삭제</button>`}</div>` : '';
-  return `<div class="presets chiprow"><span class="small mute">프리셋</span>${chips}${firstEmpty >= 0 ? `<button class="btn ghost sm" data-a="presetSave" data-i="${firstEmpty}" title="파티·장비·전열/후열·공격 대상·펫·카드 덱·칭호를 저장">+ 지금 편성 저장</button>` : ''}</div>${menu}`;
-}
-function presetSum(p: G.Preset) {
-  const s = S!;
-  const names = p.party.map((u) => s.roster.find((c) => c.uid === u)?.name).filter(Boolean) as string[];
-  const pet = p.pet ? s.pets.find((x) => x.uid === p.pet) : null;
-  const gearN = p.gear ? Object.values(p.gear).reduce((a, g) => a + Object.keys(g).length, 0) : -1;
-  return [names.join(', ') || '단원 없음', gearN < 0 ? '장비 미저장(다시 저장하면 포함)' : `장비 ${gearN}개`, pet ? PET_BY_ID[pet.kind].name : '', p.deck.length ? `카드 ${p.deck.length}장` : '', p.title && TITLE_BY_ID[p.title] ? `「${TITLE_BY_ID[p.title].name}」` : ''].filter(Boolean).join(' · ');
-}
-
-function viewParty() {
-  const s = S!;
-  const party = G.partyChars(s);
-  const full = party.length >= G.PARTY_MAX;
-  const ordered = [...party].sort((a, b) => (rowOf(a) === rowOf(b) ? 0 : rowOf(a) === 'front' ? -1 : 1));
-  const slots = Array.from({ length: G.PARTY_MAX }, (_, i) => ordered[i] ? pcard(ordered[i], true, full) : `<div class="pcard emptyslot"><span class="mute">빈 자리 · 아래에서 넣기</span></div>`).join('');
-  const nFront = party.filter((c) => rowOf(c) === 'front').length;
-  const bench = s.roster.filter((c) => !s.party.includes(c.uid))
-    .filter((c) => partyFilter === 'all' || JOBS[c.jobId].base === partyFilter);
-  const benchSorted = sortRoster(bench);
-  const healer = hasHealer(party);
-  return `<div class="wrap">${backBtn()}
-    <div class="row" style="justify-content:space-between"><h2>파티 편성</h2>
-      <span>전투력 <b class="cp">${fmt(G.statePower(s))}</b> · ${party.length}/${G.PARTY_MAX}명</span></div>
-    ${healer ? '' : '<p class="small" style="color:var(--gold)">성직자 계열이 없어요. 보스는 회복 없이 매우 어렵습니다.</p>'}
-    <div class="row" style="margin:4px 0 10px;gap:8px;align-items:center"><details class="help"><summary title="도움말">?</summary><p class="small mute">전열 ${nFront}명 · 후열 ${party.length - nFront}명 — 전열은 방어·마저 +5%에 적이 주로 노리고, 후열은 공격·마력 +5%에 덜 맞아요. 공격 대상: 자동(체력 낮은 적), 보스 우선, 잡몹 우선.<br>새 용병으로 바꿀 땐 장비 해제 → 자동 장착 순서로 누르면 편해요.<br>카드를 누르면 장비·스킬·전직을 관리할 수 있어요.</p></details>
-      <span class="small mute">전열 ${nFront} · 후열 ${party.length - nFront}</span>
-      <span style="margin-left:auto" class="row"><button class="btn sm" data-a="autoEquipParty">자동 장착</button><button class="btn ghost sm" data-a="unequipParty">장비 해제</button></span></div>
-    ${presetBar(true)}
-    <div class="slots">${slots}</div>
-    ${guestPanel()}
-    <div class="row" style="margin-top:22px;justify-content:space-between"><h3 style="margin:0">대기 중인 단원 ${s.roster.length - party.length}명</h3>${sortBar()}</div>
-    <div class="tabs" role="group" aria-label="직업 필터" style="margin:8px 0">${JOB_FILTERS.map(([v, n]) => `<button class="${partyFilter === v ? 'on' : ''}" data-a="partyFilter" data-v="${v}">${n}</button>`).join('')}</div>
-    <div class="bench">${benchSorted.map((c) => pcard(c, false, full)).join('') || '<p class="mute">대기 중인 단원이 없습니다. 길드에서 고용해 보세요.</p>'}</div>
-  </div>`;
-}
-
-const LOCK_SVG = (on: boolean) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"/><path d="${on ? 'M8 11V7a4 4 0 0 1 8 0v4' : 'M8 11V7a4 4 0 0 1 7.5-2'}" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
-
-/** 교체 대상 중 영웅 등급 이상 */
-function rareTargets(which: { kind: 'one'; i: number } | { kind: 'all' }) {
-  const s = S!;
-  const idx = which.kind === 'one' ? [which.i] : s.board.map((_, i) => i).filter((i) => !s.boardLocks[i]);
-  return idx.map((i) => s.board[i]).filter(Boolean).map((c) => MERC_BY_ID[c!.mercId]).filter((d) => d.grade >= 4);
-}
-
-function boardConfirmBox() {
-  if (!boardConfirm) return '';
-  const list = rareTargets(boardConfirm);
-  return `<div class="confirm" role="alertdialog" aria-label="교체 확인" style="margin-bottom:12px">
-    <p><b>영웅 등급 이상입니다. 교체하시겠습니까?</b></p>
-    <p class="small mute">${list.map((d) => `${esc(d.name)} (${GRADE_NAME[d.grade]})`).join(', ')}이(가) 사라져요. 남기고 싶으면 취소하고 자물쇠로 잠가 두세요.</p>
-    <div class="row"><button class="btn danger" data-a="confirmRefresh">교체하기</button><button class="btn ghost" data-a="cancelRefresh">취소</button></div>
-  </div>`;
-}
-
-function doRefresh(which: { kind: 'one'; i: number } | { kind: 'all' }) {
-  boardConfirm = null;
-  commit(which.kind === 'one' ? G.refreshSlot(S!, which.i) : G.refreshAll(S!));
-}
-
-let autoGrade: 4 | 5 = 4, autoTries = 50;
-function viewGuild() {
-  const s = S!;
-  const lead = G.leadLevel(s);
-  const board = s.board.map((c, i) => {
-    if (!c) return `<div class="bcard empty"><span>빈 자리</span><button class="btn ghost sm" data-a="refresh" data-i="${i}">새 지원자 · ${refreshSlotCost(lead)}G</button></div>`;
-    const d = MERC_BY_ID[c.mercId];
-    const owned = s.roster.find((r) => r.mercId === d.id);
-    const tr = [...d.traits, ...(d.unique ? [d.unique] : [])].map((t) => traitTag(t)).join('') || '<span class="small mute">특성 없음</span>';
-    const locked = s.boardLocks[i];
-    return `<div class="bcard gr${d.grade} ${locked ? 'locked' : ''}">
-      <div class="row" style="gap:8px;align-items:flex-start"><div class="ico">${charSprite(d.job, d.name, 1, { size: 44 })}</div><div style="flex:1"><div class="cname">${esc(d.name)}</div>${stars(d.grade)} <span class="small mute">${GRADE_NAME[d.grade]}</span></div>
-        <button class="lockbtn ${locked ? 'on' : ''}" data-a="lock" data-i="${i}" aria-pressed="${locked}" aria-label="${locked ? '잠금 해제' : '잠금'}" title="${locked ? '잠금 해제' : '잠그면 전체 교체에서 빠져요'}">${LOCK_SVG(locked)}</button></div>
-      <div class="small">${JOBS[d.job].name} · Lv.${owned ? owned.level : c.level}</div>
-      <div class="tags">${tr}</div>
-      <div class="desc">${esc(d.desc)}${d.unique ? `<br><span class="small">${esc(TRAITS[d.unique].desc)}</span>` : ''}</div>
-      ${owned ? `<div class="owned">이미 보유 · ${owned.awakening < 5 ? `고용 시 각성 ${owned.awakening}→${owned.awakening + 1}` : (owned.transcend ?? 0) < MAX_TRANSCEND ? `초월 ${(owned.transcend ?? 0) + 1}단계 재료 ${owned.transShard ?? 0}/${TRANSCEND_NEED[owned.transcend ?? 0]}` : '최대 초월'}</div>` : ''}
-      <div class="row" style="justify-content:space-between"><span class="price">${fmt(c.price)}G</span></div>
-      <div class="row"><button class="btn sm" data-a="hire" data-i="${i}" ${owned && owned.awakening >= 5 && (owned.transcend ?? 0) >= MAX_TRANSCEND ? 'disabled' : ''}>${owned ? (owned.awakening >= 5 ? '초월' : '각성') : '고용'}</button><button class="btn ghost sm" data-a="refresh" data-i="${i}" ${locked ? 'disabled title="잠금 중"' : ''}>${refreshSlotCost(lead)}G 교체</button></div>
-    </div>`;
-  }).join('');
-  const roster = sortRoster(s.roster).map((c) => charCard(c, { inParty: s.party.includes(c.uid) })).join('');
-  return `<div class="wrap">${backBtn()}
-    <div class="row" style="justify-content:space-between"><h2>모험가 길드 <span class="mute small">Lv.${s.guildLevel}</span></h2>
-      <button class="btn ghost sm" data-a="upgradeGuild">길드 확장 · ${fmt(G.guildUpgradeCost(s.guildLevel))}G</button></div>
-    <div class="row" style="justify-content:space-between;margin:6px 0 10px;gap:8px">
-      <details class="help"><summary title="도움말">?</summary><p class="small mute">지원자는 골드로만 바뀌어요. 자물쇠를 잠근 칸은 전체 교체에서 빠지고, 같은 용병을 다시 고용하면 각성하고, 각성 5단계 뒤에는 초월해요 (최대 5단계, 단계당 모든 능력치 +4% · 필요한 같은 용병 1·2·2·3·3명).</p></details>
-      <button class="btn sm" data-a="refreshAll" ${s.boardLocks.every(Boolean) ? 'disabled' : ''}>전체 교체 ${s.board.filter((_, i) => !s.boardLocks[i]).length}칸 · ${fmt(G.refreshAllCost(s))}G</button></div>
-    <details class="panel autorf"${autoOpen ? ' open' : ''} data-autorf><summary><b class="small">자동 교체</b> <span class="small mute">${autoGrade === 5 ? '전설' : '영웅 이상'} · ${autoTries}회</span></summary><div class="autorfb">
-      <div class="seg mini" role="group" aria-label="목표 등급">${([[4, '영웅 이상'], [5, '전설']] as const).map(([g, n]) => `<button class="${autoGrade === g ? 'on' : ''}" data-a="autoGrade" data-v="${g}">${n}</button>`).join('')}</div>
-      <div class="seg mini" role="group" aria-label="최대 횟수">${[20, 50, 100, 300].map((n) => `<button class="${autoTries === n ? 'on' : ''}" data-a="autoTries" data-v="${n}">${n}회</button>`).join('')}</div>
-      <button class="btn sm" data-a="autoRefresh" ${s.boardLocks.every(Boolean) ? 'disabled' : ''}>나올 때까지 돌리기</button>
-      <span class="small mute">최대 ${fmt(G.refreshAllCost(s) * autoTries)}G · 나오면 멈추고 그 칸을 잠가요</span></div></details>
-    ${boardConfirmBox()}
-    <div class="board">${board}</div>
-    <div class="row" style="margin-top:22px;justify-content:space-between;flex-wrap:wrap;gap:8px"><h2 style="margin:0">단원 ${s.roster.length}/${rosterLimit(s.guildLevel)}</h2><span class="row" style="gap:8px;flex-wrap:wrap">${sortBar()}<button class="btn sm" data-a="go" data-to="party">파티 편성 ${s.party.length}/${G.PARTY_MAX}</button></span></div>
-    <div class="cards" style="margin-top:10px">${roster}</div>
-  </div>`;
-}
-
 function allEquips() {
   const s = S!;
   const out: { e: Equip; owner?: Character }[] = [];
@@ -823,7 +633,7 @@ function bagList(mode: 'smith' | 'storage' | 'refine') {
 
 function viewSmith() {
   const s = S!;
-  const tabs: [GroupView, string][] = [['party', `출전 파티 ${s.party.length}`], ['all', `전체 단원 ${s.roster.length}`], ['bag', `가방 ${s.inventory.length}`]];
+  const tabs: [GroupView, string][] = [['party', '내 캐릭터'], ['bag', `가방 ${s.inventory.length}`]];
   const body = smithView === 'bag' ? bagList('smith')
     : (smithView === 'party' ? G.partyChars(s) : orderedRoster(s)).map((c) => equipGroup(c, 'smith')).join('');
   return `<div class="wrap">${backBtn()}
@@ -1160,7 +970,7 @@ function potTablePanel() {
 
 function viewRefinery() {
   const s = S!;
-  const tabs: [GroupView, string][] = [['party', `출전 파티 ${s.party.length}`], ['all', `전체 단원 ${s.roster.length}`], ['bag', `가방 ${s.inventory.length}`]];
+  const tabs: [GroupView, string][] = [['party', '내 캐릭터'], ['bag', `가방 ${s.inventory.length}`]];
   const body = refineView === 'bag' ? bagList('refine')
     : (refineView === 'party' ? G.partyChars(s) : orderedRoster(s)).map((c) => equipGroup(c, 'refine')).join('');
   return `<div class="wrap">${backBtn()}
@@ -1240,24 +1050,6 @@ function viewTraining() {
     <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><h2>훈련소</h2>${sortBar()}</div>
     <p class="mute">골드를 내고 단원을 한 레벨씩 훈련시켜요. 직업 레벨 상한까지 올릴 수 있어요.</p>
     <div class="bench">${rows || '<p class="mute">훈련할 단원이 없습니다.</p>'}</div>
-  </div>`;
-}
-
-function viewTemple() {
-  const s = S!;
-  const list = orderedRoster(s).filter((c) => c.traitIds.length);
-  const rows = list.map((c) => {
-    const cost = G.rerollTraitCost(c);
-    return `<div class="pcard"><div class="ico">${avatar(c)}</div>
-      <div class="cinfo"><div class="cname">${esc(c.name)} ${stars(c.grade)}</div>
-        <div class="small mute">${esc(JOBS[c.jobId].name)} · Lv.${c.level} · 재설정 ${fmt(cost)}G</div>
-        <div class="slist" style="margin-top:6px">${c.traitIds.map((t, i) => `<div class="sitem"><span class="t">${traitTag(t)}</span><button class="btn ghost sm" data-a="reroll" data-uid="${esc(c.uid)}" data-i="${i}">다시 받기</button></div>`).join('')}
-        ${c.uniqueTraitId ? `<div class="sitem"><span class="t">${traitTag(c.uniqueTraitId)}</span><span class="small mute">고유 특성은 바꿀 수 없어요</span></div>` : ''}</div></div></div>`;
-  }).join('');
-  return `<div class="wrap">${backBtn()}
-    <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><h2>신전</h2>${sortBar()}</div>
-    <p class="mute">골드를 바치고 특성 하나를 무작위로 다시 받아요. 지금 가진 특성과 겹치지 않는 것 중에서 나와요.</p>
-    <div class="bench">${rows || '<p class="mute">특성을 가진 단원이 없습니다.</p>'}</div>
   </div>`;
 }
 
@@ -1367,7 +1159,7 @@ function viewRaid() {
       </div>
       <div class="panel">
         <h3>도전 <span class="small mute">오늘 ${G.raidLeft(s)}/${RAID_LIMIT} · 오전 4시 초기화</span> ${G.raidLeft(s) < RAID_LIMIT ? ticketBtn('raid', '+1') : ''}</h3>
-        <p class="small">파티 전투력 ${fmt(G.statePower(s))} · 펫 ${G.activePet(s) ? esc(PET_BY_ID[G.activePet(s)!.kind].name) : '없음'}</p>
+        <p class="small">전투력 ${fmt(G.statePower(s))} · 펫 ${G.activePet(s) ? esc(PET_BY_ID[G.activePet(s)!.kind].name) : '없음'}</p>
         <h3 style="margin-top:10px">버프 물약 <span class="small mute">최대 ${MAX_POTIONS}종</span></h3>
         <div class="pots">${owned.map((p) => `<button class="pot ${gatePotions.includes(p.id) ? 'on' : ''}" data-a="pickPotion" data-id="${p.id}"><span class="row" style="gap:4px">${potionIcon(p.id, 24)}${esc(p.name)}</span><span class="small mute">×${s.potions[p.id]}</span></button>`).join('') || '<p class="small mute">물약이 없어요.</p>'}</div>
         <button class="btn" style="margin-top:10px;width:100%" data-a="raidGo" ${open && G.raidLeft(s) > 0 && left > 0 ? '' : 'disabled'}>${left > 0 ? `${RAID_DIFF_NAME[raidDiff]} 도전` : '이번 주 처치 완료'}</button>
@@ -1405,7 +1197,7 @@ async function loadRanks(force = false) {
   if (screen === 'rank') render();
 }
 function viewRank() {
-  const kinds: [Cloud.RankKind, string][] = [['tower_best', '무한 탑'], ['power', '파티 전투력'], ['raid_best', '이번 주 레이드']];
+  const kinds: [Cloud.RankKind, string][] = [['tower_best', '무한 탑'], ['power', '전투력'], ['raid_best', '이번 주 레이드']];
   if (!rankData || rankData.kind !== rankKind) setTimeout(() => loadRanks(), 0);
   const val = (r: Cloud.RankRow) => rankKind === 'tower_best' ? `${r.tower_best}층` : rankKind === 'power' ? fmt(r.power) : fmt(r.raid_best);
   const rows = rankData && rankData.kind === rankKind ? rankData.top.map((r, i) => `<li class="${r.username === Cloud.username ? 'me' : ''}"><span class="rk ${i < 3 ? `top${i + 1}` : ''}">${i + 1}</span><b>${esc(r.username)}</b><span class="rv">${val(r)}</span></li>`).join('') : '';
@@ -1413,7 +1205,7 @@ function viewRank() {
   return `<div class="wrap">${backBtn()}
     <h2>명예의 전당</h2>
     <div class="tabs" role="group" aria-label="랭킹 종류">${kinds.map(([k, n]) => `<button class="${rankKind === k ? 'on' : ''}" data-a="rankKind" data-v="${k}">${n}</button>`).join('')}</div>
-    <p class="small mute">${rankKind === 'tower_best' ? '무한 탑 최고 돌파 층' : rankKind === 'power' ? '출전 파티 전투력 (저장할 때 갱신)' : `이번 주(${raidForm().name}) 한 번 도전에서 넣은 최고 피해`} · 내 순위 <b>${mine ? `${mine}위` : '기록 없음'}</b>
+    <p class="small mute">${rankKind === 'tower_best' ? '무한 탑 최고 돌파 층' : rankKind === 'power' ? '출전 전투력 (저장할 때 갱신)' : `이번 주(${raidForm().name}) 한 번 도전에서 넣은 최고 피해`} · 내 순위 <b>${mine ? `${mine}위` : '기록 없음'}</b>
       <button class="btn ghost sm" data-a="rankRefresh" ${rankLoading ? 'disabled' : ''}>${rankLoading ? '불러오는 중…' : '새로고침'}</button></p>
     <ol class="ranklist">${rows || `<p class="mute">${rankLoading ? '불러오는 중…' : '아직 기록이 없어요.'}</p>`}</ol>
   </div>`;
@@ -1799,7 +1591,7 @@ function viewDuel() {
     <h2>친구 결투 ⚔️</h2>
     <p class="small mute">내가 고른 단원과 친구의 출전 파티(전투력 높은 순)가 맞붙어요. 펫·카드 효과 포함, 친구가 접속해 있지 않아도 돼요. 결투에선 피해 60% · 회복 50%, 60라운드가 지나면 남은 HP가 많은 쪽이 이겨요. 보상 없이 전적만 남아요.</p>
     ${duelLast ? `<div class="panel dres ${duelLast.win ? 'w' : 'l'}"><b>${duelLast.win ? '🏆 승리!' : '💀 패배…'}</b> vs ${esc(duelLast.foe)} · ${duelLast.size}:${duelLast.size} · 남은 HP ${duelLast.hp[0]}% 대 ${duelLast.hp[1]}%</div>` : ''}
-    ${presetBar(false)}
+    
     <div class="tabs" role="group" aria-label="인원">${[2, 3, 4].map((n) => `<button class="${duelSize === n ? 'on' : ''}" data-a="duelSize" data-v="${n}">${n}:${n}</button>`).join('')}</div>
     <div class="panel"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><h3 style="margin:0">내 단원 <span class="small mute">${duelPick.length}/${duelSize}명 선택</span></h3>${sortBar()}</div><div style="height:8px"></div><div class="dpicks">${pick}</div></div>
     <div class="panel"><h3 style="margin-top:0">도전할 친구</h3>
@@ -1880,7 +1672,7 @@ function viewProfile() {
   return `<div class="wrap"><div class="back"><button class="btn ghost sm" data-a="go" data-to="${profBack}">← 돌아가기</button></div>
     ${t.avatar ? `<div class="profav">${avatarFigure(t.avatar, t.username, 96)}</div>` : ''}<h2>${titleTag(t.title)}${esc(t.username)}의 용병단</h2>
     <div class="sum" style="margin:10px 0">
-      <div><span class="small mute">파티 전투력</span><b class="cp">${fmt(power)}</b></div>
+      <div><span class="small mute">전투력</span><b class="cp">${fmt(power)}</b></div>
       <div><span class="small mute">최고 층</span><b class="sm">${t.maxFloor ? esc(floorName(t.maxFloor)) : '-'}</b></div>
       <div><span class="small mute">무한 탑</span><b>${t.tower?.best ?? 0}층</b></div>
       <div><span class="small mute">길드</span><b>Lv.${t.guildLevel ?? 1}</b></div>
@@ -2132,34 +1924,6 @@ async function finishMulti() {
 }
 
 let codexGrade: Grade | 0 = 0;
-function viewCodex() {
-  const s = S!;
-  const seen = new Set(s.codex ?? []);
-  const have = new Set(s.roster.map((c) => c.mercId).filter(Boolean));
-  const w = gradeWeights(s.guildLevel);
-  const tot = Object.values(w).reduce((a, b) => a + b, 0);
-  const list = MERCENARIES.filter((m) => !codexGrade || m.grade === codexGrade).sort((a, b) => b.grade - a.grade);
-  const byGrade = ([5, 4, 3, 2, 1] as Grade[]).map((g) => ({ g, n: MERCENARIES.filter((m) => m.grade === g).length, got: MERCENARIES.filter((m) => m.grade === g && seen.has(m.id)).length }));
-  const cards = list.map((m) => {
-    const st = have.has(m.id) ? 'have' : seen.has(m.id) ? 'seen' : 'none';
-    const tr = [...m.traits, ...(m.unique ? [m.unique] : [])];
-    return `<div class="codex r${m.grade}b ${st}">
-      <div class="row" style="gap:10px;align-items:center"><div class="ico">${charSprite(m.job, m.name, 1, { size: 44 })}</div>
-        <div style="flex:1;min-width:0"><b class="g${m.grade}">${esc(m.name)}</b> ${stars(m.grade)}<div class="small mute">${GRADE_NAME[m.grade]} ${esc(JOBS[m.job].name)} · ${esc(m.desc)}</div></div>
-        <span class="tag ${st === 'none' ? 'mute' : ''}">${st === 'have' ? '보유 중' : st === 'seen' ? '만난 적 있음' : '미발견'}</span></div>
-      <div class="tags" style="margin-top:6px">${tr.map((t) => traitTag(t, false)).join('')}</div>
-      ${m.unique ? `<div class="small" style="margin-top:4px"><b class="g5">고유 · ${esc(m.unique)}</b> <span class="mute">${esc(TRAITS[m.unique]?.desc ?? '')}</span></div>` : ''}
-    </div>`;
-  }).join('');
-  return `<div class="wrap">${backBtn()}
-    <h2>용병 도감</h2>
-    <p class="mute">길드 모집판에 나타날 수 있는 모든 용병이에요. 같은 용병이 또 나오면 고용 대신 <b>각성</b>(별 추가)에 쓸 수 있어요. 길드 레벨이 오르면 높은 등급이 더 자주 나와요.</p>
-    <div class="sum" style="margin:10px 0">${byGrade.map((x) => `<div><span class="small g${x.g}">${GRADE_NAME[x.g]} · 모집 확률 ${((w[x.g] / tot) * 100).toFixed(1)}%</span><b>${x.got}/${x.n}</b></div>`).join('')}</div>
-    <div class="tabs" role="group" aria-label="등급">${([0, 5, 4, 3, 2, 1] as (Grade | 0)[]).map((g) => `<button class="${codexGrade === g ? 'on' : ''}" data-a="codexGrade" data-v="${g}">${g ? GRADE_NAME[g as Grade] : '전체'}</button>`).join('')}</div>
-    <div class="codexgrid">${cards}</div>
-  </div>`;
-}
-
 // ───────── 개선 요청 ─────────
 const FB_CAT: [Cloud.FeedbackCat, string][] = [['ui', '화면·불편'], ['balance', '밸런스'], ['bug', '버그'], ['idea', '아이디어'], ['etc', '기타']];
 const FB_STATUS: Record<Cloud.FeedbackStatus, string> = { new: '접수', seen: '확인', done: '반영', rejected: '보류' };
@@ -2438,7 +2202,7 @@ function viewTower() {
   return `<div class="wrap">${backBtn()}
     <h2>무한 탑</h2>
     <p class="mute">끝없이 이어지는 탑이에요. 층마다 <b>기믹이 고정</b>되어 있어서 미리 보고 세팅을 맞출 수 있어요. 10층마다 보스가 나와요. 이기면 파티가 완전히 회복되고 다음 층으로 계속 올라가요. 져도 잃는 건 없고, <b>처음 돌파한 층</b>만 보상을 줘요. 입장 제한도 없어요.</p>
-    <div class="sum" style="margin:12px 0"><div><span class="small mute">최고 기록</span><b>${best}층</b></div><div><span class="small mute">파티 전투력</span><b>${fmt(power)}</b></div><div><span class="small mute">군단장의 핵</span><b>${fmt(s.cores)}</b></div></div>
+    <div class="sum" style="margin:12px 0"><div><span class="small mute">최고 기록</span><b>${best}층</b></div><div><span class="small mute">전투력</span><b>${fmt(power)}</b></div><div><span class="small mute">군단장의 핵</span><b>${fmt(s.cores)}</b></div></div>
     <div class="panel"><h3 style="margin-top:0">다가오는 층</h3><div class="tlist">${rows}</div>
       <p class="small mute" style="margin:8px 0 0">25층마다 펫 알 보상이 있어요. 전투 리포트의 패배 분석을 보고 공격 대상·전열·장비를 바꿔가며 오르세요.</p>
       <button class="btn" data-a="towerGo" style="margin-top:10px">${next}층부터 도전</button></div>
@@ -2506,12 +2270,11 @@ function viewGate() {
   const best = Math.min(s.maxFloor, rB) - rA + 1;
   return `<div class="wrap"><div class="back row" style="gap:8px"><button class="btn ghost sm" data-a="go" data-to="town">← 마을로</button><button class="btn ghost sm" data-a="pickRegion" data-v="">← 지역 선택</button></div>${hubTabs()}
     <h2>${esc(region.name)}</h2>
-    ${(() => { const g = G.guestToday(s); return g?.on && party.length < G.PARTY_MAX ? `<p class="small okt" style="margin:0 0 6px">🤝 친구 용병 ${esc(g.char.name)}이(가) 빈자리에 합류해요</p>` : ''; })()}
     <p class="mute">${esc(region.desc)}. 클리어한 최고 층: <b>${best > 0 ? `${best}층 (${esc(zoneOf(Math.min(s.maxFloor, rB)).name)})` : '없음'}</b></p>
     <p class="small mute" style="margin-top:-6px">최고 기록보다 5층 이상 아래 층은 골드·경험치가 75%, 10층 이상 아래는 50%만 들어와요. 강화석·장비 드롭은 그대로예요.</p>
     <div class="cols" style="margin-top:12px">
       <section class="grid">
-        ${presetBar(false)}<h3>파티 <span class="small mute">전열/후열 · 공격 대상</span></h3><div class="cards">${[...party].sort((a, b) => (rowOf(a) === rowOf(b) ? 0 : rowOf(a) === 'front' ? -1 : 1)).map((c) => `<div class="gmem row-${rowOf(c)}">${charCard(c, { inParty: true })}${tacticsCtl(c)}</div>`).join('')}</div>
+        <h3>파티 <span class="small mute">전열/후열 · 공격 대상</span></h3><div class="cards">${[...party].sort((a, b) => (rowOf(a) === rowOf(b) ? 0 : rowOf(a) === 'front' ? -1 : 1)).map((c) => `<div class="gmem row-${rowOf(c)}">${charCard(c, { inParty: true })}${tacticsCtl(c)}</div>`).join('')}</div>
         <h3>동행 펫</h3>
         ${G.activePet(s) ? `<p class="small row" style="gap:8px">${petSprite(G.activePet(s)!.kind, G.activePet(s)!.grade, { size: 40 })}<b class="g${G.activePet(s)!.grade}">${esc(PET_BY_ID[G.activePet(s)!.kind].name)}</b> ${'★'.repeat(G.activePet(s)!.stars)} · ${esc(petEffectText(G.activePet(s)!))} <button class="btn ghost sm" data-a="go" data-to="pets">바꾸기</button></p>` : '<p class="small mute">펫이 없어요. 펫 우리에서 알을 사서 부화시켜 보세요. <button class="btn ghost sm" data-a="go" data-to="pets">펫 우리</button></p>'}
         <h3>버프 물약 <span class="small mute">최대 ${MAX_POTIONS}종, 입장할 때 마심</span></h3>
@@ -2528,7 +2291,7 @@ function viewGate() {
             const f = rA + i, lv = powerLevel(power, f, healer), locked = f > maxStart;
             return `<button class="fl ${lv} ${f === st.startFloor ? 'on' : ''} ${zoneOf(f).boss.floor === f ? 'boss' : ''}" data-a="pickFloor" data-v="${f}" ${locked ? 'disabled' : ''} aria-pressed="${f === st.startFloor}"><b>${L(f)}층${zoneOf(f).boss.floor === f ? ' 보스' : ''}</b><span>${fmt(floorPower(f))}</span></button>`;
           }).join('')}</div>
-          <p class="small ${powerLevel(power, st.startFloor, healer)}t">파티 전투력 ${fmt(power)} · ${L(st.startFloor)}층 권장 ${fmt(floorPower(st.startFloor))} · ${{ ok: '충분', close: '조금 부족', low: '많이 부족' }[powerLevel(power, st.startFloor, healer)]}</p>
+          <p class="small ${powerLevel(power, st.startFloor, healer)}t">전투력 ${fmt(power)} · ${L(st.startFloor)}층 권장 ${fmt(floorPower(st.startFloor))} · ${{ ok: '충분', close: '조금 부족', low: '많이 부족' }[powerLevel(power, st.startFloor, healer)]}</p>
           ${healer ? '' : `<p class="small" style="color:var(--gold)">회복 담당이 없어 전투력을 ${Math.round(noHealerFactor(st.startFloor) * 100)}%로 쳐서 판정해요${st.startFloor >= 25 ? ' (이 깊이부터는 회복 없이 거의 불가능)' : ''}.</p>`}
           <details class="gfold" ${gateInfo ? 'open' : ''} data-fold="gateInfo"><summary>층 정보 · 공략 · 드롭</summary>
           <p class="small mute">권장 = 그 층 하나를 체력 가득한 상태로 80% 깨는 수준. 아래로 연속 진행하면 체력이 이어지니 여유를 두세요.</p>
@@ -2999,7 +2762,7 @@ function viewCardDun() {
   return `<div class="wrap">${backBtn()}
     <h2>카드 던전</h2>
     <p class="mute">난이도를 골라 <b>10층</b>(5층 정예 · 10층 보스, 3층부터 무작위 기믹)을 돌파해요. 기준 층은 내 최고 층에 맞춰 정해져요 (쉬움 50% · 보통 80% · 어려움 100%, 최대 70층). 출전 파티로 혼자 들어가고, 전멸해도 손실은 없어요.<br>보상은 <b>신비 카드 팩</b> 위주예요. 몬스터는 골드·경험치만 줘요. <b>하루 ${CARD_DUN_LIMIT}회</b>, 입장할 때 차감 (한국 시간 오전 4시 초기화).</p>
-    <div class="sum" style="margin:12px 0"><div><span class="small mute">오늘 남은 횟수</span><b>${left} / ${CARD_DUN_LIMIT}</b></div><div><span class="small mute">파티 전투력</span><b>${fmt(G.statePower(s))}</b></div><div><span class="small mute">카드 팩</span><b>${fmt(s.cardPacks ?? 0)}</b></div></div>
+    <div class="sum" style="margin:12px 0"><div><span class="small mute">오늘 남은 횟수</span><b>${left} / ${CARD_DUN_LIMIT}</b></div><div><span class="small mute">전투력</span><b>${fmt(G.statePower(s))}</b></div><div><span class="small mute">카드 팩</span><b>${fmt(s.cardPacks ?? 0)}</b></div></div>
     <div class="panel"><div class="tlist">${rows}</div></div>
   </div>`;
 }
@@ -3204,16 +2967,6 @@ function viewCharModal(uid: string) {
     ${adv}
     ${JOBS[c.jobId].tier > 1 ? `<div class="sec"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="small mute">🔄 전직 초기화권(보유 ${G.ticketCount(S!, 'jobReset')}): 1차 직업으로 돌아가 다른 갈래로 다시 전직 · 레벨·장비 유지</span>${G.ticketCount(S!, 'jobReset') ? (confirmJobReset === c.uid ? `<span class="row" style="gap:6px"><button class="btn danger sm" data-a="jobReset" data-uid="${esc(c.uid)}">정말 초기화</button><button class="btn ghost sm" data-a="jobResetNo">취소</button></span>` : `<button class="btn ghost sm" data-a="jobResetAsk" data-uid="${esc(c.uid)}">전직 초기화</button>`) : '<button class="btn ghost sm" data-a="go" data-to="shop">상점에서 구매</button>'}</div></div>` : ''}
     <div class="sec"><h3>특성</h3>${traits}</div>`}
-    <div class="row" style="margin-top:16px">
-      <button class="btn ${inParty ? 'ghost' : ''}" data-a="toggleParty" data-uid="${esc(uid)}">${inParty ? '파티에서 빼기' : '파티에 넣기'}</button>
-      ${confirmDismiss === uid
-        ? '' : `<button class="btn danger sm" data-a="askDismiss" data-uid="${esc(uid)}">방출</button>`}
-    </div>
-    ${confirmDismiss === uid ? `<div class="confirm" role="alertdialog" aria-label="방출 확인">
-      <p><b>${esc(c.name)}</b>을(를) 정말 방출할까요?</p>${c.isHero ? '<p class="small" style="color:var(--gold)">주인공은 길드에서 다시 고용할 수 없어요.</p>' : ''}
-      <p class="small mute">레벨 ${c.level}${c.awakening ? `, 각성 ${c.awakening}단계` : ''}는 사라지고 되돌릴 수 없어요. 끼고 있던 장비는 가방으로 돌아옵니다.</p>
-      <div class="row"><button class="btn danger" data-a="dismiss" data-uid="${esc(uid)}">방출하기</button><button class="btn ghost" data-a="cancelDismiss">취소</button></div>
-    </div>` : ''}
   </div></div>`;
 }
 function condText(cond?: { type: string; [k: string]: any }) {
@@ -3297,8 +3050,8 @@ function renderNow() {
     return;
   }
   const body = !S || screen === 'title' ? viewTitle()
-    : screen === 'town' ? viewTown() : screen === 'party' ? viewParty() : screen === 'guild' ? viewGuild() : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
-    : screen === 'shop' ? viewShop() : screen === 'storage' ? viewStorage() : screen === 'training' ? viewTraining() : screen === 'temple' ? viewTemple() : screen === 'gate' ? viewGate() : screen === 'tower' ? viewTower() : screen === 'codex' ? viewCodex() : screen === 'admin' ? viewAdmin() : screen === 'notice' ? viewNotice() : screen === 'cards' ? viewCards() : screen === 'rank' ? viewRank() : screen === 'world' ? viewWorld() : screen === 'multi' ? viewMulti() : screen === 'carddun' ? viewCardDun() : screen === 'duel' ? viewDuel() : screen === 'profile' ? viewProfile() : screen === 'raid4' ? viewRaid4() : screen === 'feedback' ? viewFeedback() : viewResult();
+    : screen === 'town' ? viewTown() : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
+    : screen === 'shop' ? viewShop() : screen === 'storage' ? viewStorage() : screen === 'training' ? viewTraining() : screen === 'gate' ? viewGate() : screen === 'tower' ? viewTower() : screen === 'admin' ? viewAdmin() : screen === 'notice' ? viewNotice() : screen === 'cards' ? viewCards() : screen === 'rank' ? viewRank() : screen === 'world' ? viewWorld() : screen === 'multi' ? viewMulti() : screen === 'carddun' ? viewCardDun() : screen === 'duel' ? viewDuel() : screen === 'profile' ? viewProfile() : screen === 'raid4' ? viewRaid4() : screen === 'feedback' ? viewFeedback() : viewResult();
   app.innerHTML = (screen === 'title' ? '' : topbar()) + body;
   if (screen === 'raid4' && r4?.phase === 'battle' && r4.st) r4Mount();
   if (screen === 'plaza') plazaMount();
@@ -3311,7 +3064,7 @@ function renderNow() {
   renderUpdate();
 }
 
-/** 전투력 변동 알림: 마을 화면에서 파티 전투력이 바뀌면 +/− 표시 */
+/** 전투력 변동 알림: 마을 화면에서 전투력이 바뀌면 +/− 표시 */
 let pwRef: { s: unknown; v: number } | null = null;
 let pwPop: { from: number; to: number } | null = null;
 let pwTimer = 0;
@@ -3373,23 +3126,8 @@ app.addEventListener('click', (ev) => {
     case 'charSlot': charSlot = charSlot === d.v ? null : d.v as EquipSlot; renderModal(); break;
     case 'openSave': modal = { kind: 'save' }; renderModal(); break;
     case 'closeModal': modal = null; render(); break;
-    case 'refresh': case 'refreshAll': {
-      const which = d.a === 'refresh' ? { kind: 'one' as const, i: Number(d.i) } : { kind: 'all' as const };
-      if (rareTargets(which).length) { boardConfirm = which; render(); document.querySelector('.confirm')?.scrollIntoView({ block: 'nearest' }); }
-      else doRefresh(which);
-      break;
-    }
-    case 'confirmRefresh': if (boardConfirm) doRefresh(boardConfirm); break;
-    case 'cancelRefresh': boardConfirm = null; render(); break;
-    case 'lock': G.toggleLock(s!, Number(d.i)); boardConfirm = null; commit(); break;
-    case 'hire': commit(G.hireSlot(s!, Number(d.i))); break;
-    case 'upgradeGuild': commit(G.upgradeGuild(s!)); break;
-    case 'toggleParty': commit(G.togglePartyMember(s!, d.uid!)); break;
     case 'setRow': commit(G.setRow(s!, d.uid!, d.v as Row)); break;
     case 'setTarget': commit(G.setTarget(s!, d.uid!, d.v as TargetPref)); break;
-    case 'askDismiss': confirmDismiss = d.uid!; renderModal(); document.querySelector('.confirm')?.scrollIntoView({ block: 'nearest' }); break;
-    case 'cancelDismiss': confirmDismiss = null; renderModal(); break;
-    case 'dismiss': confirmDismiss = null; modal = null; commit(G.dismiss(s!, d.uid!)); break;
     case 'advance': commit(G.advance(s!, d.uid!, d.job as any)); break;
     case 'skillUp': G.moveSkill(s!, d.uid!, Number(d.i), -1); commit(); break;
     case 'skillDown': G.moveSkill(s!, d.uid!, Number(d.i), 1); commit(); break;
@@ -3418,22 +3156,14 @@ app.addEventListener('click', (ev) => {
     case 'buyDeal': commit(G.buyDeal(s!, Number(d.i))); break;
     case 'buyStones': commit(G.buyStones(s!, Number(d.n))); break;
     case 'train': commit(G.train(s!, d.uid!)); break;
-    case 'reroll': commit(G.rerollTrait(s!, d.uid!, Number(d.i))); break;
     case 'refine': commit(G.refine(s!, d.e!)); break;
     case 'craft': commit(G.craftSet(s!, d.id!)); break;
     case 'forgeSet': forgeSet = d.v!; render(); break;
     case 'forgeJob': forgeJob = d.v as BaseJob; render(); break;
     case 'buyEgg': commit(G.buyEggs(s!, Number(d.n ?? 1))); break;
-    case 'presetLoad': presetOver = null; { const r = G.loadPreset(s!, +d.i!); if (r.ok && screen === 'duel') duelDefault(); commit(r); } break;
-    case 'presetSave': presetOver = null; commit(G.savePreset(s!, +d.i!)); break;
-    case 'presetAskSave': presetOver = +d.i!; render(); break;
-    case 'presetCancel': presetOver = null; render(); break;
     case 'fbCat': fbCat = d.v as Cloud.FeedbackCat; render(); break;
     case 'balCopy': { const t = adBal?.text ?? ''; void navigator.clipboard?.writeText(t).then(() => toast('밸런스 통계를 복사했어요'), () => { window.prompt('복사해서 붙여넣으세요', t); }); break; }
     case 'fbCopy': { const t = fbCopyText(adFb.filter((f) => f.status === 'new')); void navigator.clipboard?.writeText(t).then(() => toast('새 요청을 복사했어요'), () => { window.prompt('복사해서 붙여넣으세요', t); }); break; }
-    case 'presetMenu': presetOver = null; presetMenu = presetMenu === +d.i! ? null : +d.i!; render(); break;
-    case 'presetDel': presetOver = null; presetMenu = null; commit(G.deletePreset(s!, +d.i!)); break;
-    case 'presetRename': { const cur = G.presetList(s!)[+d.i!]; const n = window.prompt('프리셋 이름 (10자까지)', cur?.name ?? ''); if (n !== null) commit(G.renamePreset(s!, +d.i!, n)); break; }
     case 'potTable': {
       potTab.open = true; potTab.uid = d.e ?? '';
       const e = d.e ? G.findEquip(s!, d.e)?.e ?? null : null;
@@ -3469,9 +3199,6 @@ app.addEventListener('click', (ev) => {
     case 'petSell': petSel = null; commit(G.sellPet(s!, d.id!)); break;
     case 'refineAdd': commit(G.refineAdd(s!, d.e!)); break;
     case 'refineView': refineView = d.v as GroupView; render(); break;
-    case 'partyIn': commit(G.togglePartyMember(s!, d.uid!)); break;
-    case 'partyOut': commit(G.togglePartyMember(s!, d.uid!)); break;
-    case 'partyFilter': partyFilter = d.v as PartyFilter; render(); break;
     case 'bulkR': { const r = Number(d.r) as Rarity; if (bulkR.has(r)) bulkR.delete(r); else bulkR.add(r); render(); break; }
     case 'bulkKeep': bulkKeepEnh = (el as HTMLInputElement).checked; render(); break;
     case 'bulkSell': case 'bulkDis': {
@@ -3531,9 +3258,6 @@ app.addEventListener('click', (ev) => {
     case 'noticeCancel': noticeEdit = null; render(); break;
     case 'noticeEditBtn': noticeEdit = { ...notices.find((n) => n.id === Number(d.v)) }; render(); window.scrollTo(0, 0); break;
     case 'noticeDel': if (confirmDel === d.v) { Cloud.deleteNotice(Number(d.v)).then(() => { confirmDel = ''; toast('삭제했어요'); loadNoticesNow(); }); } else { confirmDel = d.v!; toast('한 번 더 누르면 삭제돼요'); } break;
-    case 'autoGrade': autoGrade = Number(d.v) as 4 | 5; render(); break;
-    case 'autoTries': autoTries = Number(d.v); render(); break;
-    case 'autoRefresh': boardConfirm = null; curAction = 'autoRefresh'; commit(G.autoRefresh(s!, autoGrade, autoTries)); break;
     case 'autoEnh': curAction = 'autoEnh'; commit(G.autoEnhance(s!, d.e!, Number(d.v), useBlessing)); if (s && s.blessings === 0) useBlessing = false; break;
     case 'cardTab': cardTab = d.v as typeof cardTab; cardSel = null; cardZoom = null; deckOpts = null; render(); break;
     case 'cardSetF': cardSet = d.v!; render(); break;
@@ -3572,10 +3296,6 @@ app.addEventListener('click', (ev) => {
     case 'mailClaim': claimMails([Number(d.v)]); break;
     case 'mailClaimAll': claimMails(mailbox.map((m) => m.id)); break;
     case 'idleClaim': commit(G.claimIdle(s!)); break;
-    case 'guestToggle': commit(G.toggleGuest(s!)); break;
-    case 'guestFriend': guestLoad(d.v!); break;
-    case 'guestPick': guestTake(d.uid!); break;
-    case 'guestCancel': guestPick = null; render(); break;
     case 'chest': commit(G.claimChest(s!, Number(d.v))); break;
     case 'deckAuto': {
       if (d.v === 'close') { deckOpts = null; render(); break; }

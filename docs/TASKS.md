@@ -35,5 +35,6 @@
 | 시즌 2 픽셀 캐릭터 규격·샘플 요청 목록 | Claude Code | `docs/ART_SPEC.md` 8장, `docs/TASKS.md`, `docs/HANDOFF.md` | 완료 | `claude/season2-pixel-spec` (#31) |
 | 시즌 2 픽셀 샘플 제작·업로드 (부위 22 + 몬스터 3) | Codex | `public/sprites/px/` (그림 파일만) | 완료 | `codex/px-1` (#32) |
 | 시즌 2 픽셀 아바타 조합·염색 렌더러 + 커마 실험실(px.html, 배포 안 됨) | Claude Code | `src/ui/pxAvatar.ts`, `src/ui/pxLab.ts`, `px.html`, `docs/ART_SPEC.md` 8-7 상태 | 검토 대기 | `claude/season2-avatar` (#33) |
+| 시즌 2 본작업 (2단계: 용병 제거부터, 오픈 날까지 main 병합 안 함) | Claude Code | `src/state/game.ts`, `src/ui/main.ts`, `src/data/*` | 진행 중 | `claude/season2` |
 
 Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브랜치를 기록한다. 두 AI가 동시에 작업할 때는 각자의 행을 갱신한다.

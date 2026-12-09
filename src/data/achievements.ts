@@ -67,12 +67,8 @@ export const ACHS: AchDef[] = [
   { id: 'goblin', cat: 'battle', name: '보물 고블린 사냥', unit: '마리', goals: [1, 10, 50], titles: { 2: 'goldHunter' }, get: (s) => c(s, 'goblin') },
   { id: 'chamber', cat: 'battle', name: '마왕방 돌파', unit: '', goals: [1, 2], get: (s) => (s.bossesKilled.includes('shadowKing') ? 1 : 0) + (s.bossesKilled.includes('lucifel') ? 1 : 0) },
   // 성장
-  { id: 'power', cat: 'growth', name: '파티 전투력', unit: '', goals: [50000, 200000, 500000, 1000000, 2000000], titles: { 4: 'mercKing' }, get: (s) => partyPower(s.party.map((u) => s.roster.find((r) => r.uid === u)).filter(Boolean) as Character[]) },
-  { id: 'charPow', cat: 'growth', name: '최강의 단원', unit: '', goals: [20000, 80000, 200000, 500000], get: (s) => Math.max(0, ...s.roster.map((r) => charPower(r))) },
+  { id: 'power', cat: 'growth', name: '전투력', unit: '', goals: [50000, 200000, 500000, 1000000, 2000000], titles: { 4: 'mercKing' }, get: (s) => partyPower(s.party.map((u) => s.roster.find((r) => r.uid === u)).filter(Boolean) as Character[]) },
   { id: 'level', cat: 'growth', name: '최고 레벨', unit: 'Lv', goals: [30, 50, 80, 100], get: (s) => Math.max(0, ...s.roster.map((r) => r.level)) },
-  { id: 'legend', cat: 'growth', name: '전설 용병', unit: '명', goals: [1, 3, 5, 10], get: (s) => s.roster.filter((r) => r.grade === 5).length },
-  { id: 'awaken', cat: 'growth', name: '각성 5단계', unit: '명', goals: [1, 3, 5], get: (s) => s.roster.filter((r) => r.awakening >= 5).length },
-  { id: 'transcend', cat: 'growth', name: '초월 5단계', unit: '명', goals: [1, 3], titles: { 0: 'transcender' }, get: (s) => s.roster.filter((r) => (r.transcend ?? 0) >= 5).length },
   // 장비
   { id: 'enhance', cat: 'gear', name: '강화 장인', unit: '강', goals: [10, 12, 15], titles: { 2: 'forgeMaster' }, get: (s) => Math.max(0, ...allEq(s).map((e) => e.enhance)) },
   { id: 'enhTry', cat: 'gear', name: '망치질', unit: '회', goals: [50, 500, 2000], get: (s) => c(s, 'enh') },
@@ -85,13 +81,11 @@ export const ACHS: AchDef[] = [
   { id: 'petKind', cat: 'collect', name: '펫 종류', unit: '종', goals: [3, 6, PET_KINDS.length], get: (s) => new Set(s.pets.map((p) => p.kind)).size },
   { id: 'petEvo', cat: 'collect', name: '펫 진화', unit: '마리', goals: [1, 3], titles: { 0: 'beastLord' }, get: (s) => s.pets.filter((p) => p.evo).length },
   { id: 'cards', cat: 'collect', name: '신비 카드', unit: '종', goals: [10, 50, 100, CARDS.length], titles: { 3: 'cardMaster' }, get: (s) => Object.keys(s.cards ?? {}).length },
-  { id: 'codex', cat: 'collect', name: '용병 도감', unit: '명', goals: [10, 30, 50], get: (s) => s.codex?.length ?? 0 },
   // 함께
   { id: 'duelWin', cat: 'social', name: '결투 승리', unit: '회', goals: [1, 10, 50], titles: { 2: 'duelist' }, get: (s) => c(s, 'duelWin') },
   { id: 'r4', cat: 'social', name: '4인 레이드', unit: '회', goals: [1, 10, 50], get: (s) => c(s, 'raid4') },
   { id: 'r4hell', cat: 'social', name: '지옥 레이드 처치', unit: '회', goals: [1, 10], titles: { 0: 'hellConq' }, get: (s) => c(s, 'r4win_hell') },
   { id: 'abyss', cat: 'social', name: '4인 레이드 심연', unit: '단계', goals: [1, 3, 5, 10], titles: { 2: 'abyssWalker', 3: 'abyssLord' }, get: (s) => s.r4Abyss ?? 0 },
-  { id: 'lend', cat: 'social', name: '친구에게 단원 빌려주기', unit: '회', goals: [1, 10, 50], titles: { 2: 'loyal' }, get: (s) => c(s, 'lent') },
   { id: 'multi', cat: 'social', name: '카드 던전', unit: '회', goals: [10, 50, 200], get: (s) => c(s, 'multi') + c(s, 'cardDun') },
   // 일상
   { id: 'fishDex', cat: 'life', name: '낚시 도감', unit: '종', goals: [4, 8, 12], titles: { 2: 'angler' }, get: (s) => Object.keys(s.fish?.caught ?? {}).length },

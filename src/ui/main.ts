@@ -526,18 +526,19 @@ function tacticsCtl(c: Character) {
 }
 function pcard(c: Character, inParty: boolean, full: boolean) {
   const s = S!;
-  const traits = [...c.traitIds, ...(c.uniqueTraitId ? [c.uniqueTraitId] : [])].map((t) => traitTag(t)).join('');
+  // 카드를 누르면 상세. 파티 카드는 열 토글·공격 대상·빼기(✕), 대기 카드는 넣기(+)만
+  const row = rowOf(c), tg = c.target ?? 'auto';
+  const ctl = inParty ? `<div class="pctl">
+      <button class="btn ghost sm" data-a="setRow" data-uid="${esc(c.uid)}" data-v="${row === 'front' ? 'back' : 'front'}" title="눌러서 ${row === 'front' ? '후열' : '전열'}로">${row === 'front' ? '전열' : '후열'} ⇄</button>
+      <select data-change="setTarget" data-uid="${esc(c.uid)}" aria-label="공격 대상">${(['auto', 'boss', 'adds'] as const).map((t) => `<option value="${t}" ${tg === t ? 'selected' : ''}>${TARGET_NAME[t]}</option>`).join('')}</select></div>` : '';
   const act = inParty
-    ? `<button class="btn ghost sm" data-a="partyOut" data-uid="${esc(c.uid)}" ${s.party.length <= 1 ? 'disabled' : ''}>빼기</button>`
-    : `<button class="btn sm" data-a="partyIn" data-uid="${esc(c.uid)}" ${full ? 'disabled' : ''}>넣기</button>`;
-  const row = rowOf(c);
-  const tactics = inParty ? tacticsCtl(c) : '';
-  return `<div class="pcard ${inParty ? 'inparty' : ''} ${inParty ? `row-${row}` : ''}">
+    ? `<button class="pcx" data-a="partyOut" data-uid="${esc(c.uid)}" ${s.party.length <= 1 ? 'disabled' : ''} aria-label="${esc(c.name)} 빼기" title="빼기">✕</button>`
+    : `<button class="pcx add" data-a="partyIn" data-uid="${esc(c.uid)}" ${full ? 'disabled' : ''} aria-label="${esc(c.name)} 넣기" title="넣기">+</button>`;
+  return `<div class="pcard slim ${inParty ? `inparty row-${row}` : ''} ${canAdvance(c) ? 'canadv' : ''}" data-a="openChar" data-uid="${esc(c.uid)}" role="button" tabindex="0">
     <div class="ico">${avatar(c)}</div>
-    <div class="cinfo"><div class="cname">${esc(c.name)} ${stars(c.grade)}${awkTag(c)}</div>
-      <div class="small mute">${esc(JOBS[c.jobId].name)} · Lv.${c.level} · <span class="cp">전투력 ${fmt(charPower(c))}</span></div>
-      ${traits ? `<div class="tags">${traits}</div>` : ''}${tactics}</div>
-    <div class="pact">${act}<button class="btn ghost sm" data-a="openChar" data-uid="${esc(c.uid)}">상세</button></div>
+    <div class="cinfo"><div class="cname">${esc(c.name)} ${stars(c.grade)}${awkTag(c)}${canAdvance(c) ? ' <span class="tag up">⚡</span>' : ''}</div>
+      <div class="small mute">${esc(JOBS[c.jobId].name)} · Lv.${c.level} · <span class="cp">${fmt(charPower(c))}</span></div>${ctl}</div>
+    ${act}
   </div>`;
 }
 
@@ -589,6 +590,7 @@ function guestPanel() {
 
 // ───────── 편성 프리셋 ─────────
 let presetOver: number | null = null;
+let presetMenu: number | null = null;
 function presetBar(full: boolean) {
   const s = S!;
   const list = G.presetList(s);
@@ -602,12 +604,13 @@ function presetBar(full: boolean) {
     if (!filled.length) return '';
     return `<div class="presets mini"><span class="small mute">프리셋</span>${filled.map(([p, i]) => `<button class="btn ghost sm ${same(p!) ? 'on' : ''}" data-a="presetLoad" data-i="${i}" title="${esc(presetSum(p!))}">${esc(p!.name)}</button>`).join('')}</div>`;
   }
-  return `<div class="presets"><div class="row" style="justify-content:space-between"><b>편성 프리셋</b><span class="small mute">파티·장비·전열/후열·공격 대상·펫·카드 덱·칭호</span></div>
-    <div class="pslots">${list.map((p, i) => p ? `<div class="pslot ${same(p) ? 'on' : ''}">
-        <button class="pname" data-a="presetLoad" data-i="${i}"><b>${esc(p.name)}</b>${same(p) ? ' <span class="tag">사용 중</span>' : ''}<span class="small mute">${esc(presetSum(p))}</span></button>
-        <div class="row pact2">${presetOver === i ? `<button class="btn sm" data-a="presetSave" data-i="${i}">덮어쓰기 확인</button><button class="btn ghost sm" data-a="presetCancel">취소</button>`
-          : `<button class="btn ghost sm" data-a="presetAskSave" data-i="${i}">저장</button><button class="btn ghost sm" data-a="presetRename" data-i="${i}">이름</button><button class="btn ghost sm" data-a="presetDel" data-i="${i}" aria-label="지우기">✕</button>`}</div></div>`
-      : `<div class="pslot empty"><span class="small mute">${i + 1}번 · 비어 있음</span><button class="btn sm" data-a="presetSave" data-i="${i}">지금 편성 저장</button></div>`).join('')}</div></div>`;
+  // 칩 한 줄: 누르면 불러오기, ⋯로 저장·이름·삭제, 빈 칸은 「+ 저장」 하나
+  const firstEmpty = list.findIndex((p) => !p);
+  const chips = list.map((p, i) => p ? `<span class="pchip ${same(p) ? 'on' : ''}"><button class="pcname" data-a="presetLoad" data-i="${i}" title="${esc(presetSum(p))}">${same(p) ? '✓ ' : ''}${esc(p.name)}</button><button class="pcmore" data-a="presetMenu" data-i="${i}" aria-label="${esc(p.name)} 관리">⋯</button></span>` : '').join('');
+  const menu = presetMenu !== null && list[presetMenu] ? `<div class="pcmenu"><span class="small mute">${esc(list[presetMenu]!.name)} · ${esc(presetSum(list[presetMenu]!))}</span>
+      ${presetOver === presetMenu ? `<button class="btn sm" data-a="presetSave" data-i="${presetMenu}">덮어쓰기 확인</button><button class="btn ghost sm" data-a="presetCancel">취소</button>`
+        : `<button class="btn ghost sm" data-a="presetAskSave" data-i="${presetMenu}">지금 편성으로 저장</button><button class="btn ghost sm" data-a="presetRename" data-i="${presetMenu}">이름</button><button class="btn ghost sm" data-a="presetDel" data-i="${presetMenu}">삭제</button>`}</div>` : '';
+  return `<div class="presets chiprow"><span class="small mute">프리셋</span>${chips}${firstEmpty >= 0 ? `<button class="btn ghost sm" data-a="presetSave" data-i="${firstEmpty}" title="파티·장비·전열/후열·공격 대상·펫·카드 덱·칭호를 저장">+ 지금 편성 저장</button>` : ''}</div>${menu}`;
 }
 function presetSum(p: G.Preset) {
   const s = S!;
@@ -631,9 +634,10 @@ function viewParty() {
   return `<div class="wrap">${backBtn()}
     <div class="row" style="justify-content:space-between"><h2>파티 편성</h2>
       <span>전투력 <b class="cp">${fmt(G.statePower(s))}</b> · ${party.length}/${G.PARTY_MAX}명</span></div>
-    <p class="small ${healer ? 'mute' : ''}" style="${healer ? '' : 'color:var(--gold)'}">${healer ? '회복 담당이 있어요.' : '성직자 계열이 없어요. 보스는 회복 없이 매우 어렵습니다.'}</p>
-    <div class="row" style="margin-bottom:10px"><button class="btn sm" data-a="autoEquipParty">파티 자동 장착</button><button class="btn ghost sm" data-a="unequipParty">파티 장비 전체 해제</button><span class="small mute">새 용병으로 바꿀 땐 해제 → 자동 장착 순서로 누르면 편해요</span></div>
-    <p class="small mute" style="margin:4px 0 8px">전열 ${nFront}명 · 후열 ${party.length - nFront}명 — 전열은 방어·마저 +5%에 적이 주로 노리고, 후열은 공격·마력 +5%에 덜 맞아요. 공격 대상: 자동(체력 낮은 적), 보스 우선, 잡몹 우선.</p>
+    ${healer ? '' : '<p class="small" style="color:var(--gold)">성직자 계열이 없어요. 보스는 회복 없이 매우 어렵습니다.</p>'}
+    <div class="row" style="margin:4px 0 10px;gap:8px;align-items:center"><details class="help"><summary title="도움말">?</summary><p class="small mute">전열 ${nFront}명 · 후열 ${party.length - nFront}명 — 전열은 방어·마저 +5%에 적이 주로 노리고, 후열은 공격·마력 +5%에 덜 맞아요. 공격 대상: 자동(체력 낮은 적), 보스 우선, 잡몹 우선.<br>새 용병으로 바꿀 땐 장비 해제 → 자동 장착 순서로 누르면 편해요.<br>카드를 누르면 장비·스킬·전직을 관리할 수 있어요.</p></details>
+      <span class="small mute">전열 ${nFront} · 후열 ${party.length - nFront}</span>
+      <span style="margin-left:auto" class="row"><button class="btn sm" data-a="autoEquipParty">자동 장착</button><button class="btn ghost sm" data-a="unequipParty">장비 해제</button></span></div>
     ${presetBar(true)}
     <div class="slots">${slots}</div>
     ${guestPanel()}
@@ -3085,7 +3089,7 @@ function viewCharModal(uid: string) {
       ${e ? equipIcon(e, 40) : `<span class="emp">${SLOT_NAME[sl]}</span>`}${e?.enhance ? `<span class="enh">+${e.enhance}</span>` : ''}${e && (e.pot ?? 0) >= 2 ? `<span class="pdot p${e.pot}"></span>` : ''}</button>`;
   };
   const slotDetail = (() => {
-    if (!sel) return '<p class="small mute cdhint">장비 칸을 누르면 자세히 보고 바꿀 수 있어요.</p>';
+    if (!sel) return '';
     const e = c.equipment[sel];
     const cands = s.inventory.filter((x) => wornSlots(EQUIP_BY_ID[x.baseId].slot).includes(sel) && G.canWear(c, x));
     return `<div class="cdetail2"><div class="small mute">${SLOT_NAME[sel]}</div>${e ? `<div>${equipLine(e)}</div>${enhanceCtl(e)}` : '<span class="mute">비어 있음</span>'}
@@ -3128,7 +3132,7 @@ function viewCharModal(uid: string) {
         ${ex ? `<div class="small mute" style="margin-top:4px">${ex}</div>` : ''}</div>
     </div>
     ${slotDetail}
-    <div class="row" style="justify-content:space-between;margin-top:10px;flex-wrap:wrap;gap:6px"><span class="small mute">자동 장착: 가방 장비 중 전투력이 가장 높아지는 걸로 7칸을 채워요.</span><span class="row" style="gap:6px"><button class="btn ghost sm" data-a="unequipAll" data-uid="${esc(uid)}">전체 해제</button><button class="btn sm" data-a="autoEquip" data-uid="${esc(uid)}">자동 장착</button></span></div>
+    <div class="row" style="justify-content:space-between;margin-top:10px;flex-wrap:wrap;gap:6px"><details class="help"><summary title="도움말">?</summary><p class="small mute">장비 칸을 누르면 자세히 보고 바꿀 수 있어요. 자동 장착은 가방 장비 중 전투력이 가장 높아지는 걸로 7칸을 채워요.</p></details><span class="row" style="gap:6px"><button class="btn ghost sm" data-a="unequipAll" data-uid="${esc(uid)}">전체 해제</button><button class="btn sm" data-a="autoEquip" data-uid="${esc(uid)}">자동 장착</button></span></div>
     ${setStatus(c)}` : charTab === 'cos' ? mercCosPanel(c) : charTab === 'skill' ? `
     <div class="sec" style="margin-top:0"><h3>스킬 우선순위</h3><p class="small mute">위에서부터 조건이 맞고 MP가 되는 스킬을 씁니다.${nextSkills ? ` 다음 해금: ${nextSkills}` : ''}</p><div class="slist">${skills}</div></div>
     <div class="sec"><h3>패시브</h3><div class="slist">${passives}</div></div>` : `
@@ -3279,6 +3283,8 @@ let lastModalKey = '';
 // ───────── 이벤트 ─────────
 app.addEventListener('click', (ev) => {
   const target = ev.target as HTMLElement;
+  // 카드 안 드롭다운을 누를 때 카드 동작(상세 열기)이 같이 일어나지 않게
+  if (target.closest('select')) return;
   // 툴팁: 탭으로 열고 닫기 (버튼 안의 태그는 버튼 동작 우선)
   const tipEl = target.closest<HTMLElement>('[data-tip]');
   document.querySelectorAll('.tip-on').forEach((x) => { if (x !== tipEl) x.classList.remove('tip-on'); });
@@ -3358,7 +3364,8 @@ app.addEventListener('click', (ev) => {
     case 'presetSave': presetOver = null; commit(G.savePreset(s!, +d.i!)); break;
     case 'presetAskSave': presetOver = +d.i!; render(); break;
     case 'presetCancel': presetOver = null; render(); break;
-    case 'presetDel': presetOver = null; commit(G.deletePreset(s!, +d.i!)); break;
+    case 'presetMenu': presetOver = null; presetMenu = presetMenu === +d.i! ? null : +d.i!; render(); break;
+    case 'presetDel': presetOver = null; presetMenu = null; commit(G.deletePreset(s!, +d.i!)); break;
     case 'presetRename': { const cur = G.presetList(s!)[+d.i!]; const n = window.prompt('프리셋 이름 (10자까지)', cur?.name ?? ''); if (n !== null) commit(G.renamePreset(s!, +d.i!, n)); break; }
     case 'potTable': {
       potTab.open = true; potTab.uid = d.e ?? '';
@@ -3625,6 +3632,7 @@ app.addEventListener('change', (ev) => {
   if (sel.dataset?.m === 'floor') { mFloor = Number(sel.value); return; }
   if (sel.dataset?.av === 'beard' && S) { commit(G.setAvatarLook(S, 'beard', (sel as unknown as HTMLInputElement).checked)); return; }
   if (sel.dataset?.change === 'r4Abyss' && r4?.host && sel.value && R4[sel.value]) { r4.diff = sel.value as R4Diff; r4.ch.send('diff', { diff: r4.diff }); r4Track(); render(); return; }
+  if (sel.dataset?.change === 'setTarget' && S) { commit(G.setTarget(S, sel.dataset.uid!, sel.value as TargetPref)); return; }
   if (sel.dataset?.change === 'rosterSort') { rosterSort = sel.value as RosterSort; try { localStorage.setItem('rpg-sort', rosterSort); } catch { /* 저장 불가 */ } render(); return; }
   if (sel.dataset?.change === 'potTier') { potTab.tier = Number(sel.value); potTab.uid = ''; render(); return; }
   if (sel.dataset?.ad === 'kind') { adKind = sel.value; adLoad('log', true); return; }

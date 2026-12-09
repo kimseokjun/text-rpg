@@ -1014,3 +1014,18 @@ kbd{font-family:inherit;font-size:.85em;padding:0 4px;border:1px solid #ffffff40
 .help{position:relative}.help summary{list-style:none;cursor:pointer;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--mute)}.help summary::-webkit-details-marker{display:none}
 .help p{position:absolute;z-index:20;top:30px;left:0;width:min(520px,86vw);margin:0;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #0008}
 .sortsel select{margin-left:4px;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:13px}
+
+/* ── 파티 편성 간소화 ── */
+.pcard.slim{position:relative;cursor:pointer;align-items:center;padding:10px 40px 10px 10px;min-height:0}
+.pcard.slim:hover{border-color:var(--gold)}
+.pcard.slim .pctl{display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.pcard.slim .pctl select{width:auto;min-width:0;flex:none;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:4px 6px;font-size:13px}
+.pcx{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--bg2);color:var(--mute);font-size:14px;line-height:1;cursor:pointer}
+.pcx:hover{color:var(--ink);border-color:var(--gold)}.pcx.add{color:var(--gold);font-size:18px;font-weight:800}
+.pcx:disabled{opacity:.35;cursor:default}
+.presets.chiprow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;padding:0;background:none;border:0}
+.pchip{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--panel)}
+.pchip.on{border-color:var(--gold);background:#e0b04018}
+.pchip button{background:none;border:0;color:var(--ink);padding:5px 10px;font-size:13px;cursor:pointer}
+.pchip .pcmore{border-left:1px solid var(--line);padding:5px 8px;color:var(--mute)}
+.pcmenu{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-2px 0 12px;padding:8px 10px;background:var(--panel);border:1px solid var(--line);border-radius:10px}

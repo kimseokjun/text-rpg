@@ -1,6 +1,7 @@
 import './style.css';
 import { canAdvance, levelCap, syncSkillSlots, unlockedSkills, MAX_TRANSCEND, TRANSCEND_NEED } from '../core/character';
 import { S2_SKILLS, SKILL_KIND_NAME, SKILL_SLOTS } from '../data/s2skills';
+import { GROWTH, growthBuy, growthCost, type GrowthKey } from '../data/growth';
 import { mitigation, rowOf } from '../core/combat';
 import { charPower, floorPower, hasHealer, noHealerFactor, partyPower, powerLevel } from '../core/power';
 import type { ExpeditionSettings, FloorResult } from '../core/dungeon';
@@ -69,7 +70,15 @@ let bulkOpen = window.matchMedia?.('(min-width: 601px)').matches ?? true;
 
 const app = document.getElementById('app')!;
 const esc = (v: unknown) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
-const fmt = (n: number) => Math.round(n).toLocaleString('ko-KR');
+/** 숫자 표시: 10만 이상은 만·억·조·경 단위로 줄인다 (시즌 2 큰 숫자) */
+const fmt = (n: number) => {
+  const a = Math.abs(n);
+  if (a < 1e5) return Math.round(n).toLocaleString('ko-KR');
+  const U: [number, string][] = [[1e16, '경'], [1e12, '조'], [1e8, '억'], [1e4, '만']];
+  const [v, u] = U.find(([v]) => a >= v)!;
+  const x = n / v;
+  return `${x >= 100 ? Math.round(x).toLocaleString('ko-KR') : x.toFixed(x >= 10 ? 1 : 2).replace(/\.?0+$/, '')}${u}`;
+};
 const stars = (g: number) => `<span class="stars g${g}">${'★'.repeat(g)}</span>`;
 const pctW = (a: number, b: number) => `${Math.max(0, Math.min(100, (a / Math.max(1, b)) * 100)).toFixed(1)}%`;
 
@@ -478,7 +487,7 @@ function viewTown() {
   const dailyLeft = DAILIES.filter((d) => G.dailyOpen(s, d)).reduce((a, d) => a + G.dailyLeft(s, d.id), 0);
   const signs: [string, string, string, string?][] = [
     ['gate', '모험', `${s.maxFloor ? `최고 ${esc(floorName(s.maxFloor))}` : '마왕숲 1층부터'} · 일일 ${dailyLeft}회${raidTxt ? ` · ${raidTxt}` : ''}`, 'gate'],
-    ['training', '훈련소', `골드로 레벨 올리기 · Lv.${me?.level ?? 1}`],
+    ['training', '성장', `골드로 스탯 올리기 · 공격 Lv.${fmt(s.growth?.atk ?? 0)}`],
     ['smith', '대장간', `강화·제련·제작 · 강화석 ${s.stones} · 제련석 ${s.refineStones} · 룬석 ${s.runes ?? 0}`],
     ['cards', '카드 보관함', `신비 카드 ${Object.keys(s.cards ?? {}).length}/${CARDS.length}${s.cardPacks ? ` · 팩 ${s.cardPacks}개` : ''}`],
     ['pets', '펫 우리', G.activePet(s) ? `${PET_BY_ID[G.activePet(s)!.kind].name} 동행 · ${s.pets.length}마리` : `펫 알 ${fmt(EGG_PRICE)}G`],
@@ -1028,22 +1037,26 @@ function viewShop() {
   </div>`;
 }
 
+/** 시즌 2 골드 성장 (훈련소 자리) */
+let growthStep: 1 | 10 | 100 | 0 = 1; // 0 = 최대
 function viewTraining() {
   const s = S!;
-  const list = orderedRoster(s);
-  const rows = list.map((c) => {
-    const no = G.canTrain(s, c);
-    const cost = G.trainCost(c);
-    return `<div class="pcard ${s.party.includes(c.uid) ? 'inparty' : ''}"><div class="ico">${avatar(c)}</div>
-      <div class="cinfo"><div class="cname">${esc(c.name)} ${stars(c.grade)}</div>
-        <div class="small mute">${esc(JOBS[c.jobId].name)} · Lv.${c.level} / 상한 ${levelCap(c)} · <span class="cp">전투력 ${fmt(charPower(c))}</span></div>
-        ${no ? `<div class="small mute">${esc(no)}</div>` : ''}</div>
-      <div class="pact"><button class="btn sm" data-a="train" data-uid="${esc(c.uid)}" ${no ? 'disabled' : ''}>Lv.${c.level + 1} · ${fmt(cost)}G</button></div></div>`;
+  const want = growthStep || 1e9;
+  const rows = GROWTH.map((g) => {
+    const lv = s.growth?.[g.key] ?? 0;
+    const maxed = g.max !== undefined && lv >= g.max;
+    const b = growthBuy(g, lv, want, s.gold);
+    const next = growthCost(g, lv);
+    const val = (x: number) => (g.per < 1 ? (x * g.per).toFixed(g.per < 0.1 ? 2 : 1) : fmt(x * g.per));
+    return `<div class="grow"><div class="gi"><b>${esc(g.name)}</b> <span class="small mute">Lv.${fmt(lv)}${g.max ? ` / ${g.max}` : ''}</span>
+        <div class="small">${esc(g.unit)} +${val(lv)}${maxed ? '' : ` → <b class="okt">+${val(lv + Math.max(1, b.n))}</b>`}</div></div>
+      <button class="btn sm" data-a="growBuy" data-v="${g.key}" ${maxed || !b.n ? 'disabled' : ''}>${maxed ? '최대' : b.n ? `+${b.n} · ${fmt(b.cost)}G` : `${fmt(next)}G 필요`}</button></div>`;
   }).join('');
   return `<div class="wrap">${backBtn()}
-    <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><h2>훈련소</h2>${sortBar()}</div>
-    <p class="mute">골드를 내고 캐릭터를 한 레벨씩 훈련시켜요. 직업 레벨 상한까지 올릴 수 있어요.</p>
-    <div class="bench">${rows || '<p class="mute">훈련할 캐릭터가 없습니다.</p>'}</div>
+    <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><h2>성장</h2><span class="mute">골드 <b>${fmt(s.gold)}</b></span></div>
+    <p class="small mute">사냥으로 번 골드로 스탯을 올려요. 올린 스탯은 영원히 남아요.</p>
+    <div class="tabs" role="group" aria-label="한 번에 올릴 양">${([1, 10, 100, 0] as const).map((n) => `<button class="${growthStep === n ? 'on' : ''}" data-a="growStep" data-v="${n}" aria-pressed="${growthStep === n}">${n ? `×${n}` : '최대'}</button>`).join('')}</div>
+    <div class="growlist">${rows}</div>
   </div>`;
 }
 
@@ -3156,6 +3169,8 @@ app.addEventListener('click', (ev) => {
     case 'buyDeal': commit(G.buyDeal(s!, Number(d.i))); break;
     case 'buyStones': commit(G.buyStones(s!, Number(d.n))); break;
     case 'train': commit(G.train(s!, d.uid!)); break;
+    case 'growStep': growthStep = Number(d.v) as typeof growthStep; render(); break;
+    case 'growBuy': commit(G.buyGrowth(s!, d.v as GrowthKey, growthStep || 1e9)); break;
     case 'refine': commit(G.refine(s!, d.e!)); break;
     case 'craft': commit(G.craftSet(s!, d.id!)); break;
     case 'forgeSet': forgeSet = d.v!; render(); break;

@@ -19,6 +19,7 @@ import { EGG_PRICE, PET_BY_ID, PET_EVO_GOLD, PET_GRADE_NAME, PET_MAX_STARS, hatc
 import { charPower, partyPower } from '../core/power';
 import { JOBS, s2JobOf } from '../data/jobs';
 import { S2_SKILLS } from '../data/s2skills';
+import { GROWTH_BY_KEY, growthBuy, growthMods, type GrowthKey } from '../data/growth';
 import { SKILLS } from '../data/skills';
 import { AWAKEN_COST, CARD_BY_ID, CARD_SETS, DECK_SIZE, cardValue, MAX_AWAKEN, cardMods, openPack, type OwnedCard } from '../data/cards';
 import { MERC_BY_ID } from '../data/mercenaries';
@@ -33,6 +34,8 @@ export interface GameState {
   v: number;
   /** 광장 낚시 도감 (물고기 id → 잡은 수) */
   fish?: { caught: Record<string, number> };
+  /** 시즌 2 골드 성장 레벨 */
+  growth?: Partial<Record<GrowthKey, number>>;
   /** 숙련도 (생활 기술별 레벨·경험치, 최대 Lv.20) */
   mastery?: Record<string, { lv: number; xp: number }>;
   /** 오늘 군단장의 핵을 받은 마왕성·마왕방 보스 (한국 시간 오전 4시 초기화) */
@@ -297,7 +300,7 @@ export function craftSet(s: GameState, baseId: string): Result {
 
 // ───────── 펫 우리 ─────────
 export const activePet = (s: GameState) => s.pets.find((p) => p.uid === s.activePet);
-export const petPartyMods = (s: GameState) => [...petMods(activePet(s)), ...cardMods(s.cards ?? {}, s.deck ?? []).mods, ...titleMods(s.title)];
+export const petPartyMods = (s: GameState) => [...petMods(activePet(s)), ...cardMods(s.cards ?? {}, s.deck ?? []).mods, ...titleMods(s.title), ...growthMods(s.growth)];
 /** 펫 효과까지 넣은 파티 전투력 */
 export const statePower = (s: GameState) => partyPower(partyChars(s), petPartyMods(s));
 function addPet(s: GameState, p: Omit<Pet, 'uid'>): Pet {
@@ -693,6 +696,20 @@ export function buyStones(s: GameState, n: number): Result {
 
 /** 훈련소: 골드로 1레벨 올리기 (직업 상한까지) */
 export const trainCost = (c: Character) => Math.round(expToNext(c.level) * 1.5);
+/** 골드 성장: want번(최대 'max') 올리기 */
+export function buyGrowth(s: GameState, key: GrowthKey, want: number): Result {
+  const g = GROWTH_BY_KEY[key];
+  if (!g) return fail('알 수 없는 성장');
+  const lv = s.growth?.[key] ?? 0;
+  if (g.max !== undefined && lv >= g.max) return fail('이미 최대 레벨이에요');
+  const { n, cost } = growthBuy(g, lv, want, s.gold);
+  if (!n) return fail('골드가 부족합니다');
+  s.gold -= cost;
+  s.growth = { ...s.growth, [key]: lv + n };
+  bump(s, 'growth', n);
+  return { ok: true, msg: `${g.name} Lv.${lv + n} (+${n})` };
+}
+
 export function canTrain(s: GameState, c: Character): string | null {
   if (c.level >= levelCap(c)) return c.level >= 80 ? '최고 레벨이에요' : '전직해야 더 성장할 수 있어요';
   return null;

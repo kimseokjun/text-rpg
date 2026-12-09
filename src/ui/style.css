@@ -1043,3 +1043,8 @@ kbd{font-family:inherit;font-size:.85em;padding:0 4px;border:1px solid #ffffff40
 .fbbody{margin:6px 0 0;white-space:pre-wrap;word-break:break-word}
 .fbreply{margin:4px 0 0;color:var(--gold)}
 .tag.fb-new{border-color:var(--gold);color:var(--gold)}.tag.fb-done{border-color:#5fbf7a;color:#5fbf7a}.tag.fb-rejected{opacity:.6}
+/* 시즌 2 골드 성장 */
+.growlist{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.grow{display:flex;align-items:center;gap:10px;background:var(--panel);border-radius:10px;padding:10px 12px}
+.grow .gi{flex:1;min-width:0}
+.grow .btn{min-height:44px;min-width:120px}

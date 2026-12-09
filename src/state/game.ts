@@ -13,7 +13,6 @@ import { CRAFT_COST, MYTH_CRAFT_COST, MYTH_SET, RAID_CRAFT_COST, RAID_SET } from
 import { DAILY_BY_ID, DAILY_LIMIT, dailyReward, kstDate, type DailyDef } from '../data/daily';
 import { rewardScale } from '../data/monsters';
 import { MILESTONES, MILESTONE_SCALES, RAID_DIFF, RAID_DIFF_NAME, RAID_LIMIT, attemptReward, raidMaxHp, raidWeek, type RaidDiff } from '../data/raid';
-import { FISH, FISH_MISS_XP, FISH_XP, MASTERY_MAX, fishCosChance, masteryNeed, type FishDef } from '../data/fish';
 import { COSMETICS, COS_BY_ID, FREE_HEADS, MERC_KINDS, raidCosmetics, type AvatarLook, type AvatarState, type CosKind } from '../data/cosmetics';
 import { ACHS, ACH_BY_ID, ACH_MS, ACH_REWARD, achPoints, achReady, titleMods, unlockedTitles, TITLE_BY_ID } from '../data/achievements';
 import { EGG_PRICE, PET_BY_ID, PET_EVO_GOLD, PET_GRADE_NAME, PET_MAX_STARS, hatch, petMods, petSellPrice, type Pet } from '../data/pets';
@@ -981,7 +980,7 @@ export function migrate(raw: any): GameState | null {
     s.roster = [me];
   }
   if (me) s.party = [me.uid];
-  s.board = []; s.boardLocks = []; delete s.guest; delete (s as any).presets; delete (s as any).presetActive;
+  s.board = []; s.boardLocks = []; delete s.guest; delete s.fish; delete s.mastery; delete (s as any).presets; delete (s as any).presetActive;
   for (const c of s.roster) syncSkillSlots(c);
   if (s.title && !TITLE_BY_ID[s.title]) delete s.title;
   // 잠재 「치명타 확률」 줄 → 치명타 피해 (11/25)
@@ -1485,47 +1484,6 @@ export function wearCos(s: GameState, target: 'avatar' | string, kind: CosKind, 
 }
 
 // ───────── 숙련도 ─────────
-export const masteryOf = (s: GameState, k: string) => s.mastery?.[k] ?? { lv: 1, xp: 0 };
-/** 숙련 경험치 추가 → 오른 레벨 수 */
-export function gainMastery(s: GameState, k: string, xp: number): number {
-  const m = { ...masteryOf(s, k) };
-  let ups = 0;
-  if (m.lv < MASTERY_MAX) m.xp += xp;
-  while (m.lv < MASTERY_MAX && m.xp >= masteryNeed(m.lv)) { m.xp -= masteryNeed(m.lv); m.lv++; ups++; }
-  if (m.lv >= MASTERY_MAX) m.xp = 0;
-  s.mastery = { ...s.mastery, [k]: m };
-  return ups;
-}
-
 // ───────── 광장 낚시 ─────────
 /** 자동 낚시 숙련 경험치 배율 (손으로 하는 것의 1/4) */
 export const AUTO_FISH_XP = 0.25;
-/** 잡은 물고기: 도감 기록 + 바로 팔아 골드 + 숙련도, 낮은 확률로 꾸미기, 전설 첫 낚시면 이름표 */
-export function catchFish(s: GameState, f: FishDef, auto = false): string {
-  const first = !s.fish?.caught[f.id];
-  s.fish = { caught: { ...(s.fish?.caught ?? {}), [f.id]: (s.fish?.caught[f.id] ?? 0) + 1 } };
-  s.gold += f.price;
-  bump(s, 'fish');
-  const out = [`${f.price.toLocaleString('ko-KR')}G에 팔았어요`];
-  const lv0 = masteryOf(s, 'fishing').lv;
-  const xp = FISH_XP[f.grade] * (auto ? AUTO_FISH_XP : 1);
-  const ups = gainMastery(s, 'fishing', xp);
-  out.push(`숙련 +${+xp.toFixed(1)}`);
-  if (ups) out.push(`🎣 낚시 숙련도 Lv.${lv0 + ups}!`);
-  if (first) out.push(`📖 도감 등록 (${Object.keys(s.fish.caught).length}/${FISH.length})`);
-  if (f.grade === 5 && !cosOwned(s, 'plate:fish')) { (s.cos ??= []).push('plate:fish'); out.push('🎨 꾸미기 「낚시왕 이름표」 획득!'); }
-  const pool = COSMETICS.filter((c) => c.src === 'fish:drop' && !cosOwned(s, c.id));
-  if (pool.length && rngOf(s).chance(fishCosChance(masteryOf(s, 'fishing').lv))) {
-    const c = rngOf(s).pick(pool); (s.cos ??= []).push(c.id); out.push(`🎁 물고기 뱃속에서 꾸미기 「${c.name}」 발견!`);
-    news(s, `광장 낚시 중 꾸미기 「${c.name}」을(를) 찾았다!`);
-  }
-  if (f.grade >= 4) news(s, `광장 연못에서 ${f.name}을(를) 낚았다!`);
-  return out.join(' · ');
-}
-/** 놓쳐도 숙련 조금 */
-export function missFish(s: GameState, auto = false): string {
-  const lv0 = masteryOf(s, 'fishing').lv;
-  const xp = FISH_MISS_XP * (auto ? AUTO_FISH_XP : 1);
-  const ups = gainMastery(s, 'fishing', xp);
-  return `숙련 +${+xp.toFixed(1)}${ups ? ` · 🎣 낚시 숙련도 Lv.${lv0 + ups}!` : ''}`;
-}

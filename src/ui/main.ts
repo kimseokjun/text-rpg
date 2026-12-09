@@ -29,7 +29,6 @@ import * as Bgm from './bgm';
 import { mountPlaza, EMOTES, type PlazaRun } from './plaza';
 import { computeBalance } from './balanceStats';
 import { stageShell, unitBox, fxSkill, statusMp, spriteImg, monSpriteH, JOB_SPRITE_H, formation, enemyFormation, dailyEnemyFormation, SUMMON_POS, fxCaption, fxLunge, fxNumber, fxBossBar, statusPanel, statusHp, type StageTheme } from './stage2d';
-import { FISH, FISH_GRADE_NAME, MASTERY_MAX, fishCosChance, fishWeights, masteryNeed } from '../data/fish';
 import { COSMETICS, COS_BY_ID, COS_KIND_KO, FREE_HEADS, MERC_KINDS, OUTFIT_COLORS, TRIM_COLORS, type AvatarState, type CosKind } from '../data/cosmetics';
 import { CHESTS, dRewardText } from '../data/missions';
 import { ACHS, ACH_CAT, ACH_MAX_PTS, ACH_MS, ACH_REWARD, TITLES, TITLE_BY_ID, achPoints, achReady, unlockedTitles, type AchCat } from '../data/achievements';
@@ -853,9 +852,6 @@ function plazaMount() {
     send: (ev, p) => pz?.ch.send(ev, p),
     onDoor: (to) => { if (to === 'raid4' && !Cloud.session) return; screen = to as Screen; render(); },
     onPick: (id, name) => { pzPick = { id, name }; render(); },
-    onCatch: (f, auto) => { const m = G.catchFish(S!, f, auto); fishSave(); return m; },
-    onMiss: (auto) => { const m = G.missFish(S!, auto); fishSave(); return m; },
-    fishLv: () => G.masteryOf(S!, 'fishing').lv,
     onLog: (line) => { pzLog = [...pzLog, line].slice(-6); const side = document.getElementById('pzside'); if (side) side.innerHTML = plazaSide(); },
   });
   pz.run.sync(pz.ch.members());
@@ -868,9 +864,6 @@ function plazaSide() {
         ${friend ? `<button class="btn sm" data-a="profile" data-v="${esc(pzPick.id)}">프로필</button><button class="btn sm" data-a="go" data-to="duel">결투하러 가기</button>` : fr ? '<span class="small mute">친구 요청 대기 중</span>' : `<button class="btn sm" data-a="friendAdd" data-v="${esc(pzPick.name)}">친구 신청</button>`}
         ${r4 ? `<button class="btn ghost sm" data-a="r4Invite" data-v="${esc(pzPick.id)}">레이드 초대</button>` : ''}
       </div></div>` : ''}
-    ${(() => { const m = G.masteryOf(S!, 'fishing'), W = fishWeights(m.lv), max = m.lv >= MASTERY_MAX; return `<div class="panel fishm"><div class="row" style="justify-content:space-between;gap:8px"><b>🎣 낚시 숙련도 Lv.${m.lv}${max ? ' (MAX)' : ''}</b><span class="small mute">도감 ${Object.keys(S!.fish?.caught ?? {}).length}/${FISH.length}</span></div>
-      ${max ? '' : `<div class="fishprog" style="margin:6px 0"><i style="width:${Math.min(100, (m.xp / masteryNeed(m.lv)) * 100)}%"></i></div><span class="small mute">다음 레벨까지 ${fmt(Math.ceil(masteryNeed(m.lv) - m.xp))} (흔함 10 · 보통 20 · 희귀 40 · 영웅 80 · 전설 160)</span><br>`}
-      <span class="small">확률: ${FISH_GRADE_NAME.slice(1).map((n, i) => `${n} ${W[i + 1].toFixed(1)}%`).join(' · ')} · 꾸미기 ${fishCosChance(m.lv).toFixed(1)}%</span></div>`; })()}
     <div class="pzlog">${pzLog.map((l) => `<div>${esc(l)}</div>`).join('') || '<div class="small mute">광장에서 한 말이 여기 남아요</div>'}</div>`;
 }
 function viewPlaza() {
@@ -1048,8 +1041,8 @@ function viewTraining() {
   }).join('');
   return `<div class="wrap">${backBtn()}
     <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><h2>훈련소</h2>${sortBar()}</div>
-    <p class="mute">골드를 내고 단원을 한 레벨씩 훈련시켜요. 직업 레벨 상한까지 올릴 수 있어요.</p>
-    <div class="bench">${rows || '<p class="mute">훈련할 단원이 없습니다.</p>'}</div>
+    <p class="mute">골드를 내고 캐릭터를 한 레벨씩 훈련시켜요. 직업 레벨 상한까지 올릴 수 있어요.</p>
+    <div class="bench">${rows || '<p class="mute">훈련할 캐릭터가 없습니다.</p>'}</div>
   </div>`;
 }
 
@@ -1378,13 +1371,13 @@ function r4Msg(ev: string, p: any) {
 function r4Start() {
   if (!r4?.host) return;
   const ids = r4.members.map((m) => m.id);
-  if (!r4.pick) { toast('데려갈 단원을 골라주세요', true); return; }
+  if (!r4.pick) { toast('캐릭터를 불러오지 못했어요', true); return; }
   const notReady = r4.members.filter((m) => !m.host && !m.ready);
   if (notReady.length) { toast(`${notReady.map((m) => m.name).join(', ')} 준비 안 됨`, true); return; }
   if (!r4.ready) { r4.ready = true; r4Track(); }
   r4SendChar();
   const missing = ids.filter((id) => !r4!.chars[id]);
-  if (missing.length) { toast('단원 정보를 받는 중이에요. 잠시 후 다시 눌러주세요', true); return; }
+  if (missing.length) { toast('파티원 정보를 받는 중이에요. 잠시 후 다시 눌러주세요', true); return; }
   const mems = ids.map((id) => r4!.chars[id]);
   r4.boss = r4BossOfWeek();
   r4.battle = new Raid4Battle(mems, r4.diff, (Date.now() % 1e9) | 0, undefined, r4.boss);
@@ -1509,7 +1502,7 @@ function viewRaid4() {
   if (!r4) {
     return `<div class="wrap">${backBtn()}
       <h2>4인 레이드 · ${esc(R4_BOSSES[r4BossOfWeek()].name)}</h2>
-      <p class="small mute">이번 주 보스예요 (매주 월요일 오전 4시 교체 · 다음 주: <b>${esc(R4_BOSSES[r4NextBoss()].name)}</b>). 친구 최대 4명이 <b>단원 1명씩</b> 데려와 싸워요. 내 단원 차례가 오면 <b>스킬을 직접 골라요</b> (${R4_TURN_SEC}초 안에 안 고르면 자동). ${R4_ROUNDS}라운드 안에 쓰러뜨려야 해요. 방장 화면이 전투를 진행하니 방장은 끝까지 창을 켜 두세요.</p>
+      <p class="small mute">이번 주 보스예요 (매주 월요일 오전 4시 교체 · 다음 주: <b>${esc(R4_BOSSES[r4NextBoss()].name)}</b>). 친구 최대 4명이 <b>캐릭터 1명씩</b> 데려와 싸워요. 내 단원 차례가 오면 <b>스킬을 직접 골라요</b> (${R4_TURN_SEC}초 안에 안 고르면 자동). ${R4_ROUNDS}라운드 안에 쓰러뜨려야 해요. 방장 화면이 전투를 진행하니 방장은 끝까지 창을 켜 두세요.</p>
       <div class="panel small"><b>${R4_BOSSES[r4BossOfWeek()].wipe.kind === 'dodge' ? '❄' : R4_BOSSES[r4BossOfWeek()].wipe.kind === 'shield' ? '🩸' : '☠'} ${esc(R4_BOSSES[r4BossOfWeek()].short)}의 기믹</b>
         <ul style="margin:6px 0 0;padding-left:18px;line-height:1.7">
           ${R4_BOSSES[r4BossOfWeek()].tips.map((x) => `<li>${x}</li>`).join('')}
@@ -1530,7 +1523,7 @@ function viewRaid4() {
   const room = r4;
   if (room.phase !== 'battle' || !room.st) {
     const slots = Array.from({ length: R4_MAX }, (_, i) => room.members[i]).map((m) => m ? `<div class="r4slot ${m.ready ? 'ready' : ''}">${m.pick ? `<span class="ico">${charSprite(JOBS[m.pick.jobId as JobId].base, m.pick.name, JOBS[m.pick.jobId as JobId].tier, { size: 44 })}</span>` : '<span class="ico mute">?</span>'}
-      <div><b>${esc(m.name)}</b>${m.host ? ' <span class="tag">방장</span>' : ''}<div class="small mute">${m.pick ? `${esc(m.pick.name)} · ${esc(JOBS[m.pick.jobId as JobId].name)} · <span class="cp">${fmt(m.pick.power)}</span>` : '단원 고르는 중'}</div></div>
+      <div><b>${esc(m.name)}</b>${m.host ? ' <span class="tag">방장</span>' : ''}<div class="small mute">${m.pick ? `${esc(m.pick.name)} · ${esc(JOBS[m.pick.jobId as JobId].name)} · <span class="cp">${fmt(m.pick.power)}</span>` : '캐릭터 불러오는 중'}</div></div>
       <span class="small ${m.ready ? 'okt' : 'mute'}">${m.ready ? '준비 완료' : '대기'}${room.host && m.ready && !room.chars[m.id] && m.id !== myId() ? ' · 정보 받는 중' : ''}</span></div>` : '<div class="r4slot empty2"><span class="small mute">빈 자리</span></div>').join('');
     const picks = sortRoster(s.roster).map((c) => `<button class="dpick ${room.pick === c.uid ? 'on' : ''}" data-a="r4Pick" data-uid="${esc(c.uid)}" ${room.ready ? 'disabled' : ''}><span class="ico">${avatar(c, 30)}</span><span><b class="small">${esc(c.name)}</b><span class="small mute"> ${esc(JOBS[c.jobId].name)} · <span class="cp">${fmt(charPower(c, G.petPartyMods(s)))}</span></span></span></button>`).join('');
     const fr = friends.filter((f) => f.status === 'accepted' && Cloud.online[f.other] && !room.members.some((m) => m.id === f.other));
@@ -1542,7 +1535,6 @@ function viewRaid4() {
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="btn sm" data-a="r4ClaimNow">보상 받기 (오늘 기회 사용)</button><button class="btn ghost sm" data-a="r4ClaimSkip">안 받고 다시 도전</button></div></div>`; })() : ''}</div>` : ''}
       ${room.host ? `<div class="tabs" role="group" aria-label="난이도" style="margin:10px 0">${R4_DIFFS.map((d) => `<button class="${room.diff === d ? 'on' : ''}" data-a="r4Diff" data-v="${d}">${R4[d].name} · 1인 ${fmt(R4[d].power)}</button>`).join('')}${G.abyssOpen(s) ? `<label class="small" style="margin-left:6px">🌑 심연 <select data-change="r4Abyss"><option value="">-</option>${ABYSS_DIFFS.slice(0, G.abyssOpen(s)).map((d) => `<option value="${d}" ${room.diff === d ? 'selected' : ''}>${R4[d].name} · 1인 ${fmt(R4[d].power)}</option>`).join('')}</select></label>` : ''}</div>` : `<p class="small mute">난이도는 방장이 정해요 · 권장 1인 전투력 ${fmt(R4[room.diff].power)}</p>`}
       <div class="r4slots">${slots}</div>
-      <div class="panel"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><h3 style="margin:0">데려갈 단원 1명</h3>${sortBar()}</div><div class="dpicks" style="margin-top:8px">${picks}</div>
         <div class="row" style="gap:8px;margin-top:10px"><button class="btn ${room.ready ? 'ghost' : ''}" data-a="r4Ready" ${room.pick ? '' : 'disabled'}>${room.ready ? '준비 취소' : '준비'}</button>${room.host ? `<button class="btn" data-a="r4Start" ${allReady ? '' : 'disabled'}>${room.members.length < 2 ? '혼자 시작' : `전투 시작 (${room.members.length}명)`}</button>` : ''}</div></div>
       <div class="panel"><h3 style="margin-top:0">친구 초대 <span class="small mute">접속 중인 친구</span></h3>${fr.map((f) => `<div class="item"><div><b>${esc(f.username)}</b> <span class="small mute">전투력 ${fmt(f.power)}</span></div><button class="btn sm" data-a="r4Invite" data-v="${esc(f.other)}">초대</button></div>`).join('') || '<p class="small mute">접속 중인 친구가 없어요. 방 코드를 알려줘도 돼요.</p>'}</div>
     </div>`;
@@ -1564,7 +1556,7 @@ function r4Mount() {
 setInterval(() => { if (screen !== 'raid4' || !r4?.choice) return; const el = document.getElementById('r4cd'); if (el) el.textContent = String(Math.max(0, Math.ceil((r4.choice.deadline - Date.now()) / 1000))); }, 500);
 
 // ───────── 친구 결투 ─────────
-let duelSize = 3;
+let duelSize = 1; // 시즌 2: 1:1
 let duelPick: string[] = [];
 let duelLog: Cloud.DuelRow[] = [];
 let duelBusy = false;
@@ -1589,11 +1581,9 @@ function viewDuel() {
   const wins = duelLog.filter((d) => (d.attacker === me ? d.win : !d.win)).length;
   return `<div class="wrap">${backBtn()}
     <h2>친구 결투 ⚔️</h2>
-    <p class="small mute">내가 고른 단원과 친구의 출전 파티(전투력 높은 순)가 맞붙어요. 펫·카드 효과 포함, 친구가 접속해 있지 않아도 돼요. 결투에선 피해 60% · 회복 50%, 60라운드가 지나면 남은 HP가 많은 쪽이 이겨요. 보상 없이 전적만 남아요.</p>
+    <p class="small mute">내 캐릭터와 친구 캐릭터가 1:1로 맞붙어요. 펫·카드 효과 포함, 친구가 접속해 있지 않아도 돼요. 결투에선 피해 60% · 회복 50%, 60라운드가 지나면 남은 HP가 많은 쪽이 이겨요. 보상 없이 전적만 남아요.</p>
     ${duelLast ? `<div class="panel dres ${duelLast.win ? 'w' : 'l'}"><b>${duelLast.win ? '🏆 승리!' : '💀 패배…'}</b> vs ${esc(duelLast.foe)} · ${duelLast.size}:${duelLast.size} · 남은 HP ${duelLast.hp[0]}% 대 ${duelLast.hp[1]}%</div>` : ''}
     
-    <div class="tabs" role="group" aria-label="인원">${[2, 3, 4].map((n) => `<button class="${duelSize === n ? 'on' : ''}" data-a="duelSize" data-v="${n}">${n}:${n}</button>`).join('')}</div>
-    <div class="panel"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><h3 style="margin:0">내 단원 <span class="small mute">${duelPick.length}/${duelSize}명 선택</span></h3>${sortBar()}</div><div style="height:8px"></div><div class="dpicks">${pick}</div></div>
     <div class="panel"><h3 style="margin-top:0">도전할 친구</h3>
       ${fr.length ? fr.map((f) => `<div class="item"><div><b>${esc(f.username)}</b> <span class="small mute">${Cloud.online[f.other] ? '● 접속 중 · ' : ''}전투력 ${fmt(f.power)}</span></div><span class="row" style="gap:6px"><button class="btn ghost sm" data-a="profile" data-v="${esc(f.other)}">프로필</button><button class="btn sm" data-a="duelGo" data-v="${esc(f.other)}" data-n="${esc(f.username)}" ${duelBusy || duelPick.length !== duelSize ? 'disabled' : ''}>${duelSize}:${duelSize} 결투</button></span></div>`).join('') : '<p class="small mute">아직 친구가 없어요. 오른쪽 아래 채팅 → 친구 탭에서 추가해 보세요.</p>'}</div>
     <div class="panel"><h3 style="margin-top:0">전적 <span class="small mute">최근 ${duelLog.length}판 · ${wins}승 ${duelLog.length - wins}패</span></h3><div class="drecs">${rec || '<p class="small mute">아직 결투 기록이 없어요.</p>'}</div></div>
@@ -1601,7 +1591,7 @@ function viewDuel() {
 }
 async function startDuel(id: string, name: string) {
   const s = S!;
-  if (duelPick.length !== duelSize) { toast(`단원을 ${duelSize}명 골라주세요`, true); return; }
+  if (duelPick.length !== duelSize) { toast('캐릭터를 불러오지 못했어요', true); return; }
   duelBusy = true; render();
   const t = await Cloud.duelTarget(id);
   duelBusy = false;
@@ -1610,8 +1600,9 @@ async function startDuel(id: string, name: string) {
   for (const c of roster) syncSkillSlots(c);
   const party = topBy(roster.filter((c) => (t.party ?? []).includes(c.uid)));
   const rest = topBy(roster.filter((c) => !(t.party ?? []).includes(c.uid)));
-  const foes = [...party, ...rest].slice(0, duelSize).map((c) => structuredClone(c));
-  if (!foes.length) { toast('친구에게 단원이 없어요', true); render(); return; }
+  const foeHero = roster.find((c) => c.isHero);
+  const foes = (foeHero ? [foeHero] : [...party, ...rest]).slice(0, duelSize).map((c) => structuredClone(c));
+  if (!foes.length) { toast('친구 캐릭터를 불러오지 못했어요', true); render(); return; }
   const foeState = { pets: t.pets ?? [], activePet: t.activePet ?? null, cards: t.cards ?? {}, deck: t.deck ?? [], title: t.title ?? undefined } as unknown as G.GameState;
   const mine = duelPick.map((u) => s.roster.find((c) => c.uid === u)!).filter(Boolean);
   duelFoe = { id, name: t.username || name };
@@ -1675,9 +1666,6 @@ function viewProfile() {
       <div><span class="small mute">전투력</span><b class="cp">${fmt(power)}</b></div>
       <div><span class="small mute">최고 층</span><b class="sm">${t.maxFloor ? esc(floorName(t.maxFloor)) : '-'}</b></div>
       <div><span class="small mute">무한 탑</span><b>${t.tower?.best ?? 0}층</b></div>
-      <div><span class="small mute">길드</span><b>Lv.${t.guildLevel ?? 1}</b></div>
-      <div><span class="small mute">단원</span><b>${roster.length}명</b></div>
-      <div><span class="small mute">용병 도감</span><b>${t.codex ?? 0}</b></div>
       <div><span class="small mute">업적 점수</span><b>${achPoints({ ach: t.ach ?? {} } as never)}</b></div>
     </div>
     <div class="row" style="gap:6px;margin-bottom:10px">${CLOUD && prof.id !== Cloud.session?.user.id ? `<button class="btn sm" data-a="profDuel">⚔️ 결투 걸기</button>` : ''}</div>
@@ -2866,7 +2854,7 @@ function reportPanel(r: G.ExpeditionSummary) {
   const totT = Object.values(rep.hitters).reduce((a, b) => a + b, 0) || 1;
   const diag = r.diag ?? [];
   return `<details class="panel report" ${r.lost ? 'open' : ''}><summary><h3>전투 리포트</h3><span class="small mute">${rep.fights.length}번 싸움 · ${r.lost ? '패배 분석 포함' : '단원별 기록'}</span></summary>
-    <div class="rtbl"><table><thead><tr><th>단원</th><th>준 피해</th><th>받은 피해</th><th>회복</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="rtbl"><table><thead><tr><th>캐릭터</th><th>준 피해</th><th>받은 피해</th><th>회복</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${hit.length ? `<p class="small" style="margin:10px 0 4px"><b>가장 아팠던 공격</b></p><ol class="hitlist">${hit.map(([k, v]) => `<li>${esc(k)} <span class="mute">${fmtK(v)} (${Math.round((v / totT) * 100)}%)</span></li>`).join('')}</ol>` : ''}
     ${diag.length ? `<div class="diag ${r.lost ? 'bad' : ''}"><b>${r.lost ? '패배 분석' : '개선 팁'}</b><ul>${diag.map((x) => `<li>${x}</li>`).join('')}</ul></div>` : r.lost ? '' : ''}
   </details>`;
@@ -3233,8 +3221,8 @@ app.addEventListener('click', (ev) => {
       else { toast(`${max}명까지 데려갈 수 있어요`, true); break; }
       render(); mSync(false); break;
     }
-    case 'mReady': { const meM = roomSt?.members.find((m) => m.user_id === Cloud.session?.user.id); if (!mPick.length) { toast('데려갈 단원을 골라주세요', true); break; } if (S) saveGameNow(S); mSync(!meM?.ready); break; }
-    case 'mStart': (async () => { if (!mPick.length) { toast('데려갈 단원을 골라주세요', true); return; } mBusy = true; render(); await mSync(true); if (S) await saveGameNow(S); const r = await Cloud.multiCall({ action: 'start', room: myRoom }); mBusy = false; if (r?.error) { toast(r.error, true); render(); return; } refreshRoom(); })(); break;
+    case 'mReady': { const meM = roomSt?.members.find((m) => m.user_id === Cloud.session?.user.id); if (!mPick.length) { toast('캐릭터를 불러오지 못했어요', true); break; } if (S) saveGameNow(S); mSync(!meM?.ready); break; }
+    case 'mStart': (async () => { if (!mPick.length) { toast('캐릭터를 불러오지 못했어요', true); return; } mBusy = true; render(); await mSync(true); if (S) await saveGameNow(S); const r = await Cloud.multiCall({ action: 'start', room: myRoom }); mBusy = false; if (r?.error) { toast(r.error, true); render(); return; } refreshRoom(); })(); break;
     case 'mKick': if (myRoom) Cloud.kickMember(myRoom, d.v!).then(() => refreshRoom()); break;
     case 'mDelete': Cloud.deleteRoom(d.v!).then(() => { toast('방을 삭제했어요'); refreshRooms(); }); break;
     case 'mSpeed': if (myRoom) Cloud.setRoomSpeed(myRoom, Number(d.v)).then(() => refreshRoom()); break;
@@ -3270,7 +3258,6 @@ app.addEventListener('click', (ev) => {
       else { const r = Number(d.r) as Rarity; G.setAutoLoot(s!, { rarities: a.rarities.includes(r) ? a.rarities.filter((x) => x !== r) : [...a.rarities, r] }); }
       commit(); break;
     }
-    case 'duelSize': duelSize = Number(d.v); duelDefault(); render(); break;
     case 'duelPick': { const u = d.uid!; duelPick = duelPick.includes(u) ? duelPick.filter((x) => x !== u) : duelPick.length >= duelSize ? [...duelPick.slice(1), u] : [...duelPick, u]; render(); break; }
     case 'duelGo': startDuel(d.v!, d.n ?? ''); break;
     case 'profile': openProfile(d.v!); break;
@@ -3475,16 +3462,6 @@ function renderUpdate() {
   if (newVersion) app.insertAdjacentHTML('beforeend', '<button class="updbar" data-a="reload">✨ 새 버전이 나왔어요 · 눌러서 새로고침</button>');
 }
 setInterval(checkVersion, 300000);
-// 낚시 저장은 몰아서 한 번에 (자리 비운 동안 수천 번 낚아도 멈추지 않게)
-let fishSavePending = false;
-function fishSave() {
-  if (fishSavePending) return; fishSavePending = true;
-  setTimeout(() => {
-    fishSavePending = false; if (!S) return; saveGame(S);
-    const t = document.querySelector('.top'); if (t) t.outerHTML = topbar();
-    const side = document.getElementById('pzside'); if (side) side.innerHTML = plazaSide();
-  }, 0);
-}
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
 
 async function boot() {

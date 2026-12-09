@@ -88,8 +88,6 @@ export const ACHS: AchDef[] = [
   { id: 'abyss', cat: 'social', name: '4인 레이드 심연', unit: '단계', goals: [1, 3, 5, 10], titles: { 2: 'abyssWalker', 3: 'abyssLord' }, get: (s) => s.r4Abyss ?? 0 },
   { id: 'multi', cat: 'social', name: '카드 던전', unit: '회', goals: [10, 50, 200], get: (s) => c(s, 'multi') + c(s, 'cardDun') },
   // 일상
-  { id: 'fishDex', cat: 'life', name: '낚시 도감', unit: '종', goals: [4, 8, 12], titles: { 2: 'angler' }, get: (s) => Object.keys(s.fish?.caught ?? {}).length },
-  { id: 'fish', cat: 'life', name: '물고기 낚기', unit: '마리', goals: [10, 100, 500], get: (s) => c(s, 'fish') },
   { id: 'goldEarn', cat: 'life', name: '골드 벌이', unit: 'G', goals: [1e6, 1e7, 1e8, 1e9], titles: { 3: 'tycoon' }, get: (s) => c(s, 'goldEarn') },
   { id: 'buy', cat: 'life', name: '단골손님', unit: '회', goals: [10, 100, 500], get: (s) => c(s, 'buy') },
 ];

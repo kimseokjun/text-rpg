@@ -7,6 +7,8 @@ import type { BaseJob, JobId, Modifier, SkillDef } from '../core/types';
 import type { PassiveUnlock, SkillUnlock } from './jobs';
 
 export const SKILL_SLOTS = 4;
+/** 시즌 2 화면의 실제 쿨타임(초). 데이터의 cd(턴)에서 바꾼다: 2턴 = 5초 */
+export const cdSec = (cd = 0) => (cd ? cd * 2 + 1 : 0);
 
 const pct = (key: Modifier['key'], value: number, extra: Partial<Modifier> = {}): Modifier => ({ key, kind: 'pct', value, ...extra });
 const flat = (key: Modifier['key'], value: number, extra: Partial<Modifier> = {}): Modifier => ({ key, kind: 'flat', value, ...extra });

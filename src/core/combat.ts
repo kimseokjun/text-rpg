@@ -150,8 +150,8 @@ export interface BattleContext {
   pet?: { name: string; power: number };
   /** 4인 레이드: 파티가 받는 치유 배율 (보스의 압박) */
   partyHealMult?: number;
-  /** 시즌 2 직접 시전: 파티 캐릭 차례마다 물어본다. take = 눌러 둔 스킬, auto = 꺼져 있으면 스킬을 알아서 쓰지 않음 */
-  manual?: { auto: () => boolean; take: (c: Combatant) => string | undefined };
+  /** 시즌 2 실시간 쿨타임: 파티 캐릭 차례마다 화면에 물어본다. 스킬 id·'attack'을 돌려주면 그대로(쿨타임은 화면이 초 단위로 관리), undefined면 평소대로 */
+  manual?: { take: (c: Combatant, canUse: (skillId: string) => boolean) => string | undefined };
 }
 
 const alive = (list: Combatant[]) => list.filter((c) => c.alive);
@@ -198,7 +198,7 @@ export function* runBattleSteps(ctx: BattleContext): Generator<void, boolean> {
     for (const c of order) {
       if (!c.alive) continue;
       if (!alive(ctx.party).length || !alive(ctx.enemies).length) break;
-      takeTurn(ctx, c, ctx.manual && c.side === 'party' ? (ctx.manual.take(c) ?? (ctx.manual.auto() ? undefined : 'attack')) : undefined);
+      takeTurn(ctx, c, ctx.manual && c.side === 'party' ? ctx.manual.take(c, (id) => canUseNow(ctx, c, id)) : undefined);
       if (ctx.manual) yield;
     }
     if (!alive(ctx.enemies).length || !alive(ctx.party).length) break;
@@ -348,9 +348,10 @@ function act(ctx: BattleContext, c: Combatant, forced?: string) {
   if (forced && forced !== 'attack') {
     const sk = SKILLS[forced];
     const cost = sk ? mpCost(ctx, c, sk) : Infinity;
-    if (sk && c.slots.some((x) => x.skillId === forced) && c.mp >= cost && !(c.cds[forced] > 0) && skillUsable(ctx, c, sk)) { c.mp -= cost; if (sk.cd) c.cds[forced] = sk.cd; useSkill(ctx, c, sk); return; }
+    if (sk && c.slots.some((x) => x.skillId === forced) && c.mp >= cost && ((!!ctx.manual && c.side === 'party') || !(c.cds[forced] > 0)) && skillUsable(ctx, c, sk)) { c.mp -= cost; if (sk.cd) c.cds[forced] = sk.cd; useSkill(ctx, c, sk); return; }
   }
-  const trySkills = forced !== 'attack' && !(ctx.manual && c.side === 'party' && !ctx.manual.auto()) && (c.side === 'party' || ctx.rng.chance(c.skillChance));
+  // 실시간 쿨타임에서 화면이 고른 스킬을 못 쓰면 평타 (턴 쿨타임으로 다른 스킬을 쓰지 않게)
+  const trySkills = (forced === undefined || (forced !== 'attack' && !(ctx.manual && c.side === 'party'))) && (c.side === 'party' || ctx.rng.chance(c.skillChance));
   if (trySkills) {
     for (const slot of c.slots) {
       const sk = SKILLS[slot.skillId];
@@ -379,6 +380,11 @@ function mpCost(ctx: BattleContext, c: Combatant, sk: SkillDef) {
   return Math.ceil(sk.mp * (1 + eff(c).extra.mpCost / 100));
 }
 
+/** 실시간 쿨타임용: 지금 이 스킬을 쓸 상황인지 (장착·조건·대상) */
+function canUseNow(ctx: BattleContext, c: Combatant, id: string): boolean {
+  const sk = SKILLS[id], slot = c.slots.find((x) => x.skillId === id);
+  return !!sk && !!slot && !c.status.silence && checkCondition(ctx, c, sk, slot.condition ?? sk.defaultCondition) && skillUsable(ctx, c, sk);
+}
 function checkCondition(ctx: BattleContext, c: Combatant, sk: SkillDef, cond?: Condition): boolean {
   if (!cond || cond.type === 'always') return true;
   switch (cond.type) {

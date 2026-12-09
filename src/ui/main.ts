@@ -1,6 +1,6 @@
 import './style.css';
 import { canAdvance, levelCap, syncSkillSlots, unlockedSkills, MAX_TRANSCEND, TRANSCEND_NEED } from '../core/character';
-import { S2_SKILLS, SKILL_KIND_NAME, SKILL_SLOTS } from '../data/s2skills';
+import { S2_SKILLS, SKILL_KIND_NAME, SKILL_SLOTS, cdSec } from '../data/s2skills';
 import { GROWTH, growthBuy, growthCost, type GrowthKey } from '../data/growth';
 import { mitigation, rowOf } from '../core/combat';
 import { charPower, floorPower, hasHealer, noHealerFactor, partyPower, powerLevel } from '../core/power';
@@ -2732,6 +2732,7 @@ async function playFloor() {
   renderDctl();
   document.getElementById('floorTitle')!.textContent = floorTitle(ex);
   waveDead = [];
+  gSet(true);
   let g0 = ex.loot.gold;
   // 일반 층은 차례마다 멈추며 계산해서 직접 시전(스킬 버튼)을 받는다. 멀티 재생은 모두 같은 결과여야 해서 미리 계산
   const gen = ex.steppable && !ex.settings.multi ? (ex.manual = MANUAL, ex.floorSteps(true)) : null;
@@ -2748,6 +2749,7 @@ async function playFloor() {
       const e = log[i];
       if (token !== playToken) return;
       const shown = applyEvent(e);
+      if (speed === 0 && shown) gClock += e.t === 'wave' ? 1 : 0.5;
       if (e.t === 'skill' && speed !== 0) {
         // 스킬 이펙트: 다음 공격 전까지 맞히거나 회복한 대상에게 (레이드와 같은 연출). 최대 1.5초만 기다림
         const next = log.findIndex((x, j) => j > i && (x.t === 'skill' || x.t === 'attack'));
@@ -2915,6 +2917,7 @@ function endRun() {
   const ex0 = EX;
   summary = G.finishExpedition(S, EX);
   liveGold = 0;
+  gSet(false);
   // 끝의 |f=층|s=종료 이유|p=전투력 은 밸런스 통계용 (관리자 「밸런스 통계」 탭에서 읽음)
   if (CLOUD) Cloud.logEvent(ex0.settings.tower ? 'tower' : ex0.settings.raid ? 'raid' : ex0.settings.daily ? 'daily' : 'run', `${summary.reason} · ${summary.daily ?? floorName(ex0.floor)} · 골드 ${summary.gold} |f=${ex0.floor}|s=${ex0.stopReason ?? 'manual'}|p=${Math.round(G.statePower(S))}`);
   EX = null;
@@ -3019,7 +3022,7 @@ function viewCharModal(uid: string, as: 'modal' | 'hero' | 'skills' = 'modal') {
   const merc = c.mercId ? MERC_BY_ID[c.mercId] : null;
   const inParty = s.party.includes(c.uid);
   const kindTag = (id: string) => { const k = S2_SKILLS[id]?.kind; return k ? `<span class="tag">${SKILL_KIND_NAME[k]}</span>` : ''; };
-  const cdTxt = (id: string) => (SKILLS[id].cd ? `재사용 ${SKILLS[id].cd}턴` : `MP ${SKILLS[id].mp}`);
+  const cdTxt = (id: string) => (SKILLS[id].cd ? `쿨타임 ${cdSec(SKILLS[id].cd)}초` : `MP ${SKILLS[id].mp}`);
   const lvOf = (id: string) => c.skillLv?.[id] ?? 1;
   const lvBtn = (id: string) => lvOf(id) >= G.SKILL_LV_MAX ? '<span class="small mute">최대</span>' : `<button class="btn ghost sm" data-a="skillLv" data-uid="${esc(uid)}" data-v="${esc(id)}" ${(s.skillBooks ?? 0) < G.skillLvCost(lvOf(id)) ? 'disabled' : ''} title="스킬 책 ${G.skillLvCost(lvOf(id))}권 · 위력 +8%">📘${G.skillLvCost(lvOf(id))}</button>`;
   const sk4 = Math.min(skillSel ?? c.skillSlots.length - 1, Math.max(0, c.skillSlots.length - 1));
@@ -3204,12 +3207,23 @@ function skillIcon(id: string) {
 }
 let skKey = '';
 let manualQ: string | null = null;
-/** 직접 시전: 누른 스킬은 내 다음 차례에 쓴다. AUTO가 꺼지면 스킬은 누를 때만 */
+/** 게임 시계(초): 전투 중에만 흐르고 2배속이면 빨리 흐른다. 스킵은 연출 하나마다 정해진 만큼 더한다 */
+let gClock = 0, gMark = performance.now(), gRun = false;
+const gRate = () => (speed === 2 ? 2.2 : 1);
+const gNow = () => gClock + (gRun && speed !== 0 ? ((performance.now() - gMark) / 1000) * gRate() : 0);
+function gSet(run: boolean) { gClock = gNow(); gMark = performance.now(); gRun = run; }
+/** 스킬별 다시 쓸 수 있는 시각 (게임 시계) */
+let skReady: Record<string, number> = {};
+const skLeft = (id: string) => Math.max(0, (skReady[id] ?? 0) - gNow());
+/** 실시간 쿨타임: 내 차례마다 눌러 둔 스킬 → (AUTO면) 쿨이 찬 스킬 순서대로 → 평타 */
 const MANUAL = {
-  auto: () => !S || G.huntState(S).autoSkill !== false,
-  take: (c: { char?: Character; cds: Record<string, number> }) => {
-    if (!manualQ || !S || c.char?.uid !== G.hero(S)?.uid || c.cds[manualQ] > 0) return undefined;
-    const q = manualQ; manualQ = null; return q;
+  take: (c: { char?: Character }, canUse: (id: string) => boolean) => {
+    const me = S ? G.hero(S) : null;
+    if (!me || c.char?.uid !== me.uid) return undefined;
+    const fire = (id: string) => { skReady[id] = gNow() + cdSec(SKILLS[id]?.cd); return id; };
+    if (manualQ && skLeft(manualQ) <= 0 && canUse(manualQ)) { const q = manualQ; manualQ = null; return fire(q); }
+    if (G.huntState(S!).autoSkill !== false) for (const sl of me.skillSlots) if (skLeft(sl.skillId) <= 0 && canUse(sl.skillId)) return fire(sl.skillId);
+    return 'attack';
   },
 };
 const heroUnit = () => (EX && S ? EX.party.find((p) => p.char?.uid === G.hero(S!)?.uid) : undefined);
@@ -3222,18 +3236,18 @@ function renderSkbar() {
   if (key !== skKey) {
     skKey = key;
     el.innerHTML = `<button class="skauto ${auto ? 'on' : ''}" data-a="skAuto" aria-pressed="${auto}" title="${auto ? '스킬 자동 사용 중 (누르면 직접만)' : '스킬은 누를 때만 (누르면 자동)'}">AUTO</button>
-      <div class="skrow">${me.skillSlots.map((sl) => { const k = SKILLS[sl.skillId]; return `<button class="skc" data-a="skCast" data-v="${esc(sl.skillId)}" data-sk="${esc(k.name)}" aria-label="${esc(k.name)}" title="${esc(`${k.name} · 재사용 ${k.cd ?? 0}턴 · ${describeSkill(k)}`)}">${skillIcon(sl.skillId)}<span class="skcd"></span><em>Lv.${me.skillLv?.[sl.skillId] ?? 1}</em></button>`; }).join('')}</div>
+      <div class="skrow">${me.skillSlots.map((sl) => { const k = SKILLS[sl.skillId]; return `<button class="skc" data-a="skCast" data-v="${esc(sl.skillId)}" data-sk="${esc(k.name)}" aria-label="${esc(k.name)}" title="${esc(`${k.name} · 쿨타임 ${cdSec(k.cd)}초 · ${describeSkill(k)}`)}">${skillIcon(sl.skillId)}<span class="skcd"></span><em>Lv.${me.skillLv?.[sl.skillId] ?? 1}</em></button>`; }).join('')}</div>
       <button class="skset" data-a="go" data-to="skills" aria-label="스킬 바꾸기">⚙</button>`;
   }
   updSkCd();
 }
-/** 쿨타임 표시: 남은 턴만큼 어둡게 + 숫자 */
+/** 쿨타임 표시: 남은 초만큼 어둡게 + 숫자 */
+setInterval(() => { if (gRun && document.getElementById('skbar')) updSkCd(); }, 100);
 function updSkCd() {
-  const u = heroUnit();
   document.querySelectorAll<HTMLElement>('#skbar .skc').forEach((b) => {
-    const id = b.dataset.v!, cd = SKILLS[id]?.cd ?? 0, left = Math.max(0, u?.cds[id] ?? 0);
+    const id = b.dataset.v!, cd = cdSec(SKILLS[id]?.cd), left = skLeft(id);
     b.style.setProperty('--cd', `${cd ? Math.min(100, (left / cd) * 100) : 0}%`);
-    b.querySelector('.skcd')!.textContent = left > 0 ? String(left) : '';
+    b.querySelector('.skcd')!.textContent = left > 0 ? `${left >= 10 ? Math.ceil(left) : left.toFixed(1)}s` : '';
     b.classList.toggle('ready', left === 0);
     b.classList.toggle('queued', manualQ === id);
   });
@@ -3591,7 +3605,7 @@ app.addEventListener('click', (ev) => {
       if (r?.floors) { s.settings.startFloor = Math.max(r.floors[0], Math.min(r.floors[1], G.maxStartFloor(s))); s.settings.targetFloor = Math.min(r.floors[1], s.settings.startFloor + 2); }
       render(); window.scrollTo(0, 0);
     } break;
-    case 'speed': speed = Number(d.v) as 1 | 2 | 0; document.querySelectorAll('.speed button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.v === d.v)); break;
+    case 'speed': gSet(gRun); speed = Number(d.v) as 1 | 2 | 0; document.querySelectorAll('.speed button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.v === d.v)); break;
     case 'toggleAuto':
       if (EX) {
         EX.settings.auto = (el as HTMLInputElement).checked;
@@ -3614,7 +3628,7 @@ app.addEventListener('click', (ev) => {
       const u = heroUnit();
       if (!EX || !u || !u.alive) { toast('사냥 중일 때 쓸 수 있어요', true); break; }
       if (!EX.steppable || EX.settings.multi) { toast('이 전투에서는 자동으로만 써요', true); break; }
-      if ((u.cds[d.v!] ?? 0) > 0) { toast(`재사용 대기 ${u.cds[d.v!]}턴`, true); break; }
+      if (skLeft(d.v!) > 0) { toast(`쿨타임 ${skLeft(d.v!).toFixed(1)}초`, true); break; }
       manualQ = manualQ === d.v ? null : d.v!; updSkCd(); break;
     }
     case 'huntAutoBoss': { const h = G.huntState(s!); h.autoBoss = !h.autoBoss; if (h.autoBoss && h.farmLeft < 0) h.farmLeft = 0; saveGame(s!); renderDctl(); break; }

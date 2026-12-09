@@ -128,19 +128,19 @@ def character(part, name, frame):
             image.line(c, [(6, 13), (8, 11), (10, 13)], ink)
             image.box(c, (3, 16, 4, 17), ink)
         else:
-            # Offset both pupils to the right to preserve the combat facing.
-            image.poly(c, [(-7, 10), (-5, 9), (-1, 9), (1, 10), (1, 14),
-                           (-1, 16), (-4, 16), (-6, 14)], ink, None)
-            image.line(c, [(-6, 10), (-5, 11)], ink)
-            image.poly(c, [(-5, 11), (-3, 11), (-3, 15), (-4, 15),
-                           (-5, 14)], light, None)
-            image.box(c, (-2, 13, 0, 15), iris)
-            image.box(c, (-2, 11, -1, 11), light)
-            image.poly(c, [(6, 10), (7, 9), (10, 9), (12, 10), (11, 14),
-                           (10, 15), (7, 15), (6, 14)], ink, None)
-            image.box(c, (7, 11, 7, 13), light)
-            image.box(c, (8, 13, 10, 14), iris)
-            image.box(c, (9, 10, 9, 10), light)
+            # Thin upper lashes and open lower edges keep the eyes from reading as boxes.
+            image.line(c, [(-7, 10), (-6, 11), (-4, 10), (0, 10), (1, 11)], ink)
+            image.line(c, [(5, 10), (6, 11), (8, 10), (11, 10), (12, 11)], ink)
+            image.line(c, [(-5, 11), (-5, 13), (-4, 14)], light)
+            image.line(c, [(7, 11), (7, 13), (8, 14)], light)
+            image.poly(c, [(-4, 11), (0, 11), (0, 13), (-1, 15), (-3, 15),
+                           (-4, 14)], ink, None)
+            image.poly(c, [(8, 11), (11, 11), (11, 13), (10, 15), (9, 15),
+                           (8, 14)], ink, None)
+            image.line(c, [(-3, 14), (-1, 14), (-2, 15)], iris)
+            image.line(c, [(9, 14), (10, 14)], iris)
+            image.box(c, (-3, 11, -3, 11), light)
+            image.box(c, (9, 11, 9, 11), light)
             if name == "sharp":
                 image.line(c, [(-6, 8), (-4, 8), (-1, 9)], ink)
                 image.line(c, [(7, 8), (10, 7)], ink)

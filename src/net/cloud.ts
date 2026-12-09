@@ -379,6 +379,29 @@ export async function saveNotice(n: { id?: number; kind: string; title: string; 
 export async function deleteNotice(id: number) { if (sb) await sb.from('notices').delete().eq('id', id); }
 export async function setRoomSpeed(id: string, speed: number) { if (sb) await sb.from('rooms').update({ speed }).eq('id', id); }
 
+// ───────── 개선 요청 ─────────
+export type FeedbackCat = 'ui' | 'balance' | 'bug' | 'idea' | 'etc';
+export type FeedbackStatus = 'new' | 'seen' | 'done' | 'rejected';
+export interface Feedback { id: number; created_at: string; user_id: string; username: string; category: FeedbackCat; title: string; body: string; status: FeedbackStatus; reply: string }
+export async function sendFeedback(category: FeedbackCat, title: string, body: string): Promise<string | null> {
+  if (!sb || !session) return '로그인하면 보낼 수 있어요';
+  const { error } = await sb.from('feedback').insert({ category, title, body });
+  return error ? (error.message.includes('하루') ? '개선 요청은 하루 5건까지 보낼 수 있어요' : error.message) : null;
+}
+/** 내 요청 (관리자는 전체) 최근 순 */
+export async function loadFeedback(all = false, limit = 100): Promise<Feedback[]> {
+  if (!sb || !session) return [];
+  let q = sb.from('feedback').select('*').order('created_at', { ascending: false }).limit(limit);
+  if (!all) q = q.eq('user_id', session.user.id);
+  const { data } = await q;
+  return (data ?? []) as Feedback[];
+}
+export async function setFeedback(id: number, patch: { status?: FeedbackStatus; reply?: string }): Promise<string | null> {
+  if (!sb) return '서버 없음';
+  const { error } = await sb.from('feedback').update(patch).eq('id', id);
+  return error ? error.message : null;
+}
+
 // ───────── 친구 결투 ─────────
 export interface DuelRow { id: number; attacker: string; defender: string; attacker_name: string; defender_name: string; size: number; win: boolean; created_at: string }
 let duelHandler: ((d: DuelRow) => void) | null = null;

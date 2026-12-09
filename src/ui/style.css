@@ -1029,3 +1029,14 @@ kbd{font-family:inherit;font-size:.85em;padding:0 4px;border:1px solid #ffffff40
 .pchip button{background:none;border:0;color:var(--ink);padding:5px 10px;font-size:13px;cursor:pointer}
 .pchip .pcmore{border-left:1px solid var(--line);padding:5px 8px;color:var(--mute)}
 .pcmenu{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-2px 0 12px;padding:8px 10px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+
+/* ── 개선 요청 ── */
+.fbform{display:flex;flex-direction:column;gap:10px}
+.fbform input[name=title]{width:100%;box-sizing:border-box;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}
+.fbtitle{display:block;margin-top:6px}
+.fbform textarea{width:100%;box-sizing:border-box;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;resize:vertical}
+.fblist{display:flex;flex-direction:column;gap:8px}
+.fbrow{padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.fbbody{margin:6px 0 0;white-space:pre-wrap;word-break:break-word}
+.fbreply{margin:4px 0 0;color:var(--gold)}
+.tag.fb-new{border-color:var(--gold);color:var(--gold)}.tag.fb-done{border-color:#5fbf7a;color:#5fbf7a}.tag.fb-rejected{opacity:.6}

@@ -2160,15 +2160,15 @@ function viewCodex() {
 }
 
 // ───────── 개선 요청 ─────────
-const FB_CAT: [Cloud.FeedbackCat, string][] = [['bug', '버그'], ['balance', '밸런스'], ['ui', '화면·불편'], ['idea', '아이디어'], ['etc', '기타']];
+const FB_CAT: [Cloud.FeedbackCat, string][] = [['ui', '화면·불편'], ['balance', '밸런스'], ['bug', '버그'], ['idea', '아이디어'], ['etc', '기타']];
 const FB_STATUS: Record<Cloud.FeedbackStatus, string> = { new: '접수', seen: '확인', done: '반영', rejected: '보류' };
-let fbList: Cloud.Feedback[] = [], adFb: Cloud.Feedback[] = [], fbLoaded = 0, fbBusy = false, fbCat: Cloud.FeedbackCat = 'bug';
+let fbList: Cloud.Feedback[] = [], adFb: Cloud.Feedback[] = [], fbLoaded = 0, fbBusy = false, fbCat: Cloud.FeedbackCat | '' = '';
 async function fbLoad(all = false) { fbList = await Cloud.loadFeedback(all); fbLoaded = Date.now(); if (screen === 'feedback' || screen === 'admin') render(); }
 const fbRow = (f: Cloud.Feedback, admin: boolean) => `<div class="fbrow"><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">
     <span class="tag">${FB_CAT.find(([k]) => k === f.category)?.[1] ?? f.category}</span><span class="tag fb-${f.status}">${FB_STATUS[f.status]}</span>
     ${admin ? `<b class="small">${esc(f.username)}</b>` : ''}<span class="small mute">${ymd(f.created_at)}</span>
     ${admin ? `<select data-change="fbStatus" data-id="${f.id}" style="margin-left:auto">${(Object.keys(FB_STATUS) as Cloud.FeedbackStatus[]).map((k) => `<option value="${k}" ${f.status === k ? 'selected' : ''}>${FB_STATUS[k]}</option>`).join('')}</select>` : ''}</div>
-    <p class="fbbody">${esc(f.body)}</p>${f.reply ? `<p class="small fbreply">↳ ${esc(f.reply)}</p>` : ''}</div>`;
+    <b class="fbtitle">${esc(f.title ?? '')}</b><p class="fbbody">${esc(f.body)}</p>${f.reply ? `<p class="small fbreply">↳ ${esc(f.reply)}</p>` : ''}</div>`;
 function viewFeedback() {
   if (!CLOUD || !Cloud.session) return `<div class="wrap">${backBtn()}<h2>개선 요청</h2><p class="mute">로그인하면 보낼 수 있어요.</p></div>`;
   if (!fbLoaded) setTimeout(() => fbLoad(false), 0);
@@ -2176,8 +2176,10 @@ function viewFeedback() {
     <h2>개선 요청</h2>
     <p class="small mute">버그, 밸런스, 불편한 점, 아이디어를 보내주세요. 모아서 확인하고 반영할게요. (하루 5건)</p>
     <form class="panel fbform" data-form="feedback">
+      <span class="small"><b>종류</b> <span class="mute">(필수)</span></span>
       <div class="seg mini" role="group" aria-label="종류">${FB_CAT.map(([k, n]) => `<button type="button" class="${fbCat === k ? 'on' : ''}" data-a="fbCat" data-v="${k}" aria-pressed="${fbCat === k}">${n}</button>`).join('')}</div>
-      <textarea name="body" maxlength="1000" rows="5" required minlength="2" placeholder="어디서 무엇이 어떻게 됐는지 적어주세요 (예: 20층 보스에서 ○○ 스킬이 안 나가요)"></textarea>
+      <input name="title" maxlength="60" required minlength="2" placeholder="제목 (예: 파티 편성에서 드롭다운이 안 열려요)">
+      <textarea name="body" maxlength="1000" rows="5" required minlength="2" placeholder="내용: 어디서 무엇이 어떻게 됐는지, 어떻게 바뀌면 좋을지 적어주세요"></textarea>
       <div class="row" style="justify-content:flex-end"><button class="btn" type="submit" ${fbBusy ? 'disabled' : ''}>${fbBusy ? '보내는 중…' : '보내기'}</button></div>
     </form>
     <h3>내가 보낸 요청</h3>
@@ -2185,14 +2187,22 @@ function viewFeedback() {
   </div>`;
 }
 async function submitFeedback(f: HTMLFormElement) {
-  const body = String(new FormData(f).get('body') ?? '').trim();
-  if (body.length < 2) { toast('두 글자 이상 적어주세요', true); return; }
+  const fd = new FormData(f);
+  const title = String(fd.get('title') ?? '').trim(), body = String(fd.get('body') ?? '').trim();
+  if (!fbCat) { toast('종류를 골라주세요 (화면·불편 / 밸런스 / 버그 …)', true); return; }
+  if (title.length < 2 || body.length < 2) { toast('제목과 내용을 두 글자 이상 적어주세요', true); return; }
   fbBusy = true; render();
-  const err = await Cloud.sendFeedback(fbCat, body);
+  const err = await Cloud.sendFeedback(fbCat, title, body);
   fbBusy = false;
   if (err) { toast(err, true); render(); return; }
+  fbCat = '';
   toast('개선 요청을 보냈어요. 고마워요!');
   await fbLoad(false);
+}
+/** 관리자: 새 요청을 글로 복사 (Claude에게 붙여넣어 처리) */
+function fbCopyText(list: Cloud.Feedback[]) {
+  const cat = (k: string) => FB_CAT.find(([c]) => c === k)?.[1] ?? k;
+  return list.map((f) => `#${f.id} [${cat(f.category)}] ${f.title}\n${f.body}`).join('\n\n---\n\n');
 }
 
 // ───────── 관리자 대시보드 ─────────
@@ -2314,7 +2324,7 @@ function viewAdmin() {
       ${list.map((u) => `<tr data-a="adUser" data-v="${u.id}" class="${u.id === adSel ? 'on' : ''}"><td><span class="dot ${Cloud.online[u.id] ? 'on' : ''}"></span> <b>${esc(u.username)}</b>${u.is_admin ? ' 👑' : ''}${u.muted ? ' 🔇' : ''}</td><td>${ago(u.last_seen)}</td><td>${ymd(u.created_at).slice(5, 10)}</td><td>${u.login_count}</td><td>${u.max_floor ? esc(floorName(u.max_floor)) : '-'}</td><td>${fmt(u.power ?? 0)}</td><td>${u.tower_best}</td></tr>`).join('')}</tbody></table></div>`;
   } else if (adTab === 'fb') {
     const n = adFb.filter((f) => f.status === 'new').length;
-    body = `<p class="small mute">새 요청 ${n}건 · 전체 ${adFb.length}건 (최근 300건)</p><div class="fblist">${adFb.map((f) => fbRow(f, true)).join('') || '<p class="small mute">요청 없음</p>'}</div>`;
+    body = `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><p class="small mute" style="margin:0">새 요청 ${n}건 · 전체 ${adFb.length}건 (최근 300건)</p><button class="btn sm" data-a="fbCopy" ${n ? '' : 'disabled'}>📋 새 요청 복사 (Claude에게 붙여넣기)</button></div><div class="fblist">${adFb.map((f) => fbRow(f, true)).join('') || '<p class="small mute">요청 없음</p>'}</div>`;
   } else if (adTab === 'log') {
     body = `<div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0"><select id="adKind" data-ad="kind"><option value="">전체 행동</option>${Object.entries(KIND_NAME).map(([k, n]) => `<option value="${k}" ${adKind === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><span class="small mute">최근 ${adEvents.length}건</span></div>
       <div class="adlog big">${adEvents.map(evRow).join('') || '<p class="small mute">기록 없음</p>'}</div>`;
@@ -3407,6 +3417,7 @@ app.addEventListener('click', (ev) => {
     case 'presetAskSave': presetOver = +d.i!; render(); break;
     case 'presetCancel': presetOver = null; render(); break;
     case 'fbCat': fbCat = d.v as Cloud.FeedbackCat; render(); break;
+    case 'fbCopy': { const t = fbCopyText(adFb.filter((f) => f.status === 'new')); void navigator.clipboard?.writeText(t).then(() => toast('새 요청을 복사했어요'), () => { window.prompt('복사해서 붙여넣으세요', t); }); break; }
     case 'presetMenu': presetOver = null; presetMenu = presetMenu === +d.i! ? null : +d.i!; render(); break;
     case 'presetDel': presetOver = null; presetMenu = null; commit(G.deletePreset(s!, +d.i!)); break;
     case 'presetRename': { const cur = G.presetList(s!)[+d.i!]; const n = window.prompt('프리셋 이름 (10자까지)', cur?.name ?? ''); if (n !== null) commit(G.renamePreset(s!, +d.i!, n)); break; }

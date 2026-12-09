@@ -4,7 +4,8 @@ create table if not exists public.feedback (
   created_at timestamptz not null default now(),
   user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
   username text not null default '',
-  category text not null check (category in ('bug', 'balance', 'ui', 'idea', 'etc')),
+  category text not null check (category in ('ui', 'balance', 'bug', 'idea', 'etc')),
+  title text not null check (char_length(title) between 2 and 60),
   body text not null check (char_length(body) between 2 and 1000),
   status text not null default 'new' check (status in ('new', 'seen', 'done', 'rejected')),
   reply text not null default ''
@@ -40,6 +41,6 @@ drop trigger if exists feedback_guard on public.feedback;
 create trigger feedback_guard before insert on public.feedback for each row execute function public.feedback_guard();
 
 insert into public.notices (kind, title, body, pinned) values
-('patch', '새 기능: 개선 요청 보내기 📝', '· 마을 아래 아이콘 줄의 「개선 요청」에서 버그 · 밸런스 · 불편한 점 · 아이디어를 보낼 수 있어요
+('patch', '새 기능: 개선 요청 보내기 📝', '· 마을 아래 아이콘 줄의 「개선 요청」에서 종류(화면·불편 / 밸런스 / 버그 / 아이디어 / 기타)를 고르고 제목과 내용을 써서 보낼 수 있어요
 · 보낸 요청은 같은 화면에서 처리 상태(접수 · 확인 · 반영 · 보류)를 볼 수 있어요
 · 하루 5건까지 보낼 수 있어요', false);

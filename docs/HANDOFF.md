@@ -8,13 +8,14 @@
 - 기준 커밋은 PR #28 병합 후 `origin/main`.
 - 사용자 요청: 플레이어 개선 요청을 우선 모아두기만 한다. 자동 처리(AI가 읽고 고쳐서 배포)는 나중에 한다.
 - 서버(`supabase/migrations/20261209000036_feedback.sql`)
-  - `public.feedback` 테이블: 종류 `bug|balance|ui|idea|etc`, 본문 2~1000자, 상태 `new|seen|done|rejected`, `reply`.
+  - `public.feedback` 테이블: 종류 `ui|balance|bug|idea|etc`(필수 선택), 제목 2~60자, 본문 2~1000자, 상태 `new|seen|done|rejected`, `reply`.
   - RLS: 본인 것만 읽기(관리자는 전체), 본인 이름으로만 쓰기, 상태 변경·삭제는 관리자만.
   - 트리거 `feedback_guard`: 한국 시간 하루 5건 제한, `username`은 서버에서 채운다. 공지 1건도 같은 파일에 있다.
 - 클라이언트
   - `Cloud.sendFeedback`·`loadFeedback(all)`·`setFeedback`을 추가했다.
   - 화면 `feedback`(마을 아이콘 줄 「개선 요청」, 로그인 시만 보임)에 종류 선택, 본문, 내가 보낸 요청과 상태가 있다.
-  - 관리자 대시보드에 「개선 요청」 탭을 추가했다. 최근 300건이고, 상태는 드롭다운으로 바꾼다.
+  - 관리자 대시보드에 「개선 요청」 탭을 추가했다. 최근 300건이고, 상태는 드롭다운으로 바꾼다. 「새 요청 복사」는 `#id [종류] 제목` + 본문 형식으로 클립보드에 넣는다.
+- 처리 규칙을 `AGENTS.md` 「개선 요청 처리」에 추가했다. 화면·버그는 AI가 판단해 바로 배포하고, 밸런스는 데이터와 함께 사용자와 상의한다.
 - 검증
   - `npm run typecheck`, `npm run smoke`, `npm run build`, `git diff --check`가 통과했다.
   - 이 환경에서는 Supabase에 접속할 수 없어 실제 저장·RLS·하루 제한은 확인하지 못했다. 배포 후 실제로 1건 보내 확인이 필요하다.

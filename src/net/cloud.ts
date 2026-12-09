@@ -380,12 +380,12 @@ export async function deleteNotice(id: number) { if (sb) await sb.from('notices'
 export async function setRoomSpeed(id: string, speed: number) { if (sb) await sb.from('rooms').update({ speed }).eq('id', id); }
 
 // ───────── 개선 요청 ─────────
-export type FeedbackCat = 'bug' | 'balance' | 'ui' | 'idea' | 'etc';
+export type FeedbackCat = 'ui' | 'balance' | 'bug' | 'idea' | 'etc';
 export type FeedbackStatus = 'new' | 'seen' | 'done' | 'rejected';
-export interface Feedback { id: number; created_at: string; user_id: string; username: string; category: FeedbackCat; body: string; status: FeedbackStatus; reply: string }
-export async function sendFeedback(category: FeedbackCat, body: string): Promise<string | null> {
+export interface Feedback { id: number; created_at: string; user_id: string; username: string; category: FeedbackCat; title: string; body: string; status: FeedbackStatus; reply: string }
+export async function sendFeedback(category: FeedbackCat, title: string, body: string): Promise<string | null> {
   if (!sb || !session) return '로그인하면 보낼 수 있어요';
-  const { error } = await sb.from('feedback').insert({ category, body });
+  const { error } = await sb.from('feedback').insert({ category, title, body });
   return error ? (error.message.includes('하루') ? '개선 요청은 하루 5건까지 보낼 수 있어요' : error.message) : null;
 }
 /** 내 요청 (관리자는 전체) 최근 순 */

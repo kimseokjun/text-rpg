@@ -514,6 +514,7 @@ function viewTown() {
     ${noticeStrip()}
     ${questPanel()}
     ${todoPanel()}
+    <button class="btn huntbtn" data-a="huntStart"><b>⚔️ 자동 사냥</b><span>${s.maxFloor ? `${esc(floorName(Math.min(MAX_FLOOR, s.maxFloor + 1)))}부터` : '1층부터'}${G.huntState(s).farmLeft > 0 ? ' · 강해지는 중' : ''}</span></button>
     <nav class="signs main4">${mains.map(([to, n, d, c]) => `<button class="sign ${c ?? ''}" data-a="go" data-to="${to}"><span class="sico">${SIGN_ICON[to]?.() ?? ''}</span><b>${n}</b><span>${d}</span>${badge[to] ?? ''}</button>`).join('')}</nav>
     <nav class="minis">${minis.map(([to, n, d]) => `<button class="mini" data-a="go" data-to="${to}" title="${d}"><span class="sico">${SIGN_ICON[to]?.() ?? ''}</span><span>${n}</span>${badge[to] ?? ''}</button>`).join('')}<button class="mini" data-a="openSave" title="저장 관리"><span class="sico">💾</span><span>저장</span></button></nav>
     ${me ? `<section class="grid partyline"><div class="row"><h2>내 캐릭터</h2><span class="mute">${esc(JOBS[me.jobId].name)} Lv.${me.level} · 전투력 <b class="cp">${fmt(G.statePower(s))}</b></span>${canAdvance(me) ? '<em class="sbadge">⚡ 전직 가능</em>' : ''}<button class="btn sm" data-a="openChar" data-uid="${esc(me.uid)}" style="margin-left:auto">캐릭터</button></div>
@@ -2713,7 +2714,7 @@ function afterFloor(r: FloorResult) {
   logLine('hl', `${runLabel(r.floor)} 클리어${ex.repeating ? ` (${ex.floorsCleared}/${ex.settings.repeatCount})` : ''} · 파티 평균 HP ${Math.round(ex.avgHpPct)}%`);
   const reason = ex.autoStopReason();
   if (reason && reason !== 'bossAhead') { ex.finish(reason); phase = 'done'; renderDctl(); return; }
-  if (reason === 'bossAhead') { phase = 'bossAsk'; renderDctl(); return; }
+  if (reason === 'bossAhead') { if (ex.settings.hunt) { ex.finish('bossAhead'); phase = 'done'; renderDctl(); return; } phase = 'bossAsk'; renderDctl(); return; }
   if (ex.settings.auto) {
     phase = 'between'; renderDctl();
     const t = playToken;
@@ -2731,6 +2732,16 @@ function renderDctl() {
   if (retreat) retreat.hidden = phase !== 'playing';
   if (ex.settings.multi) {
     el.innerHTML = phase === 'done' ? `<button class="btn" data-a="endRun">결과 보기</button>` : `<span class="mute">${phase === 'playing' ? '전투 중…' : '다음 층으로 이동 중…'} · 배속 ${speed ? `${speed}배` : '스킵'} (방장 설정)</span>`;
+    return;
+  }
+  if (ex.settings.hunt) {
+    const h = G.huntState(S!);
+    if (phase === 'done' && !huntEnding) { huntEnding = true; setTimeout(() => { huntEnding = false; if (EX === ex) endRun(); }, speed === 0 ? 200 : 900); }
+    const farmTxt = ex.repeating ? (h.farmLeft > 0 ? `강해지는 중 · ${ex.floorsCleared}/${ex.settings.repeatCount}판 뒤 보스 재도전` : `사냥 중 · ${ex.floorsCleared}판`) : '앞으로 나아가는 중';
+    el.innerHTML = `<span class="mute">⚔️ 자동 사냥 · ${farmTxt}</span>
+      <label class="chk"><input type="checkbox" data-a="huntAutoBoss" ${h.autoBoss ? 'checked' : ''}> 보스 자동 도전</label>
+      ${ex.repeating ? '<button class="btn sm danger" data-a="huntBoss">보스 도전</button>' : ''}
+      <button class="btn ghost sm" data-a="huntStop">사냥 멈추기</button>`;
     return;
   }
   const autoBox = `<label class="chk"><input type="checkbox" data-a="toggleAuto" ${ex.settings.auto ? 'checked' : ''}> ${ex.repeating ? '자동 반복' : '자동 진행'}</label>`;
@@ -2809,6 +2820,23 @@ function startRun() {
   playFloor();
 }
 
+/** 시즌 2 자동 사냥: 결과 화면 없이 다음 판을 이어간다 */
+let huntEnding = false;
+function startHuntRun(bossNow = false) {
+  const s = S!;
+  G.huntState(s).on = true;
+  const ex = G.startHunt(s, bossNow);
+  if (typeof ex === 'string') { toast(ex, true); G.huntState(s).on = false; commit(); return; }
+  EX = ex;
+  saveGame(s);
+  units = {};
+  screen = 'dungeon';
+  render();
+  drawParty();
+  logLine('sp', ex.repeating ? `${floorName(ex.floor)}에서 사냥 중 (${ex.settings.repeatCount}판)` : `${floorName(ex.floor)}부터 앞으로 나아간다`);
+  playFloor();
+}
+
 function endRun() {
   if (!EX || !S) return;
   if (EX.settings.multi) { finishMulti(); return; }
@@ -2819,6 +2847,16 @@ function endRun() {
   // 끝의 |f=층|s=종료 이유|p=전투력 은 밸런스 통계용 (관리자 「밸런스 통계」 탭에서 읽음)
   if (CLOUD) Cloud.logEvent(ex0.settings.tower ? 'tower' : ex0.settings.raid ? 'raid' : ex0.settings.daily ? 'daily' : 'run', `${summary.reason} · ${summary.daily ?? floorName(ex0.floor)} · 골드 ${summary.gold} |f=${ex0.floor}|s=${ex0.stopReason ?? 'manual'}|p=${Math.round(G.statePower(S))}`);
   EX = null;
+  if (ex0.settings.hunt) {
+    G.afterHunt(S, ex0.stopReason ?? null, ex0.repeating, ex0.floorsCleared);
+    const got = [summary.gold ? `골드 +${fmt(summary.gold)}` : '', summary.exp ? `경험치 +${fmt(summary.exp)}` : '', summary.equips.length ? `장비 ${summary.equips.length}개` : ''].filter(Boolean).join(' · ');
+    if (G.huntState(S).on) {
+      toast(`${summary.newMaxFloor ? '🎉 최고 기록 갱신! ' : ''}${got || '사냥 한 바퀴'}`);
+      commit();
+      setTimeout(() => { if (S && G.huntState(S).on && !EX) startHuntRun(); }, 600);
+      return;
+    }
+  }
   lootOpen = false; screen = 'result';
   commit();
 }
@@ -3357,6 +3395,10 @@ app.addEventListener('click', (ev) => {
       }
       break;
     case 'endRun': endRun(); break;
+    case 'huntStart': startHuntRun(); break;
+    case 'huntAutoBoss': { const h = G.huntState(s!); h.autoBoss = !h.autoBoss; if (h.autoBoss && h.farmLeft < 0) h.farmLeft = 0; saveGame(s!); renderDctl(); break; }
+    case 'huntBoss': if (EX?.settings.hunt) { playToken++; EX.finish('manual'); const ex = EX; G.finishExpedition(s!, ex); EX = null; startHuntRun(true); } break;
+    case 'huntStop': { G.huntState(s!).on = false; if (EX?.settings.hunt) { playToken++; EX.finish('manual'); endRun(); } else commit(); break; }
     case 'copySave': {
       const t = document.getElementById('saveOut') as HTMLTextAreaElement;
       navigator.clipboard?.writeText(t.value).then(() => toast('복사했어요'), () => { t.select(); toast('코드를 선택했어요. 직접 복사해 주세요'); });

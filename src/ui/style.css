@@ -1048,3 +1048,6 @@ kbd{font-family:inherit;font-size:.85em;padding:0 4px;border:1px solid #ffffff40
 .grow{display:flex;align-items:center;gap:10px;background:var(--panel);border-radius:10px;padding:10px 12px}
 .grow .gi{flex:1;min-width:0}
 .grow .btn{min-height:44px;min-width:120px}
+/* 시즌 2 자동 사냥 */
+.huntbtn{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;min-height:64px;margin:10px 0;font-size:17px;background:var(--red, #8d2f3a)}
+.huntbtn span{font-size:12px;opacity:.85;font-weight:400}

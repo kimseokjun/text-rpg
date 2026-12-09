@@ -39,6 +39,8 @@ export interface ExpeditionSettings {
   duel?: { foes: Character[]; foeMods: Modifier[]; foeName: string };
   /** 오늘 이미 군단장의 핵을 받은 마왕성·마왕방 보스 id (보스마다 하루 첫 처치만 핵) */
   coreBossDone?: string[];
+  /** 시즌 2 자동 사냥: 끝나면 결과 화면 없이 다음 사냥을 이어간다 */
+  hunt?: boolean;
 }
 
 /** 최고 기록보다 낮은 층의 골드·경험치 배율: 5층 이상 아래 75%, 10층 이상 아래 50% */

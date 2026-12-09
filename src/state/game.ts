@@ -1,7 +1,7 @@
 import { advanceJob, canAdvance, createHero, gainExp, levelCap, newUid, syncSkillSlots, unlockedSkills } from '../core/character';
 import { expToNext, finalStats, partyMods } from '../core/stats';
 import { COMMON_TRAITS } from '../data/traits';
-import { CARD_DUN_DIFF, CARD_DUN_LIMIT, cardDunLevel, type CardDunDiff, DEFAULT_SETTINGS, Expedition, RIFT_FLOORS, type ExpeditionSettings, rollEquip, rollSetEquip } from '../core/dungeon';
+import { CARD_DUN_DIFF, CARD_DUN_LIMIT, cardDunLevel, type CardDunDiff, DEFAULT_SETTINGS, Expedition, MAX_REPEAT, RIFT_FLOORS, type ExpeditionSettings, rollEquip, rollSetEquip } from '../core/dungeon';
 import { Rng } from '../core/rng';
 import { enhance as doEnhance, enhanceCost, hire as doHire, refreshSlotCost, rollBoard, rollCandidate, rosterLimit, type Candidate } from '../core/town';
 import { GRADE_NAME, RARITY_NAME, TARGET_NAME, type Grade, type Character, type Equip, type Modifier, type EquipSlot, EQUIP_SLOTS, wornSlots, type JobId, type Rarity, type Row, type TargetPref } from '../core/types';
@@ -34,6 +34,8 @@ export interface GameState {
   v: number;
   /** 광장 낚시 도감 (물고기 id → 잡은 수) */
   fish?: { caught: Record<string, number> };
+  /** 시즌 2 자동 사냥: 켜짐 · 보스 자동 도전 · 남은 파밍 횟수 */
+  hunt?: { on: boolean; autoBoss: boolean; farmLeft: number; drop?: number };
   /** 시즌 2 골드 성장 레벨 */
   growth?: Partial<Record<GrowthKey, number>>;
   /** 숙련도 (생활 기술별 레벨·경험치, 최대 Lv.20) */
@@ -875,7 +877,7 @@ export function startExpedition(s: GameState, settings: ExpeditionSettings): Exp
   if (settings.mode === 'repeat' && !region.repeat) return `${region.name}에서는 한 층 반복을 할 수 없어요`;
   const regionEnd = region.floors?.[1] ?? MAX_FLOOR;
   settings = { ...settings, targetFloor: Math.min(settings.targetFloor, regionEnd) };
-  if (settings.insured) {
+  if (settings.insured && !settings.hunt) {
     const cost = insuranceCost(settings.startFloor);
     if (s.gold < cost) return '보험료가 부족합니다';
     s.gold -= cost;
@@ -913,6 +915,38 @@ const REASON: Record<string, string> = {
   wipe: '파티 전멸… 간신히 마을로 돌아왔다', timeout: '60라운드가 지나도 끝나지 않아 후퇴했다', lowHp: 'HP가 낮아 귀환했다', down: '쓰러진 동료가 있어 귀환했다',
   target: '목표 층에 도달해 귀환했다', bossAhead: '보스 앞에서 귀환했다', cleared: '던전 최하층을 정복했다!', regionEnd: '이 지역의 끝까지 정복했다!', manual: '귀환했다',
 };
+
+// ───────── 시즌 2 자동 사냥 ─────────
+export const huntState = (s: GameState) => (s.hunt ??= { on: false, autoBoss: true, farmLeft: 0 });
+/** 보스에게 지면 이만큼 사냥한 뒤 다시 도전 */
+export const HUNT_FARM = 10;
+/** 다음 사냥 설정: 파밍이 남았으면 마지막으로 깬 층 반복, 아니면 다음 층부터 계속 진행 */
+export function startHunt(s: GameState, bossNow = false): Expedition | string {
+  const h = huntState(s);
+  if (bossNow) h.farmLeft = 0;
+  const farm = !bossNow && (h.farmLeft > 0 || (!h.autoBoss && h.farmLeft < 0)) && s.maxFloor > 0;
+  const base: ExpeditionSettings = { ...DEFAULT_SETTINGS, potions: [], auto: true, retreatHpPct: 0, retreatOnDown: false, insured: true, hunt: true };
+  const settings: ExpeditionSettings = farm
+    ? { ...base, mode: 'repeat', startFloor: Math.max(1, s.maxFloor - (h.drop ?? 0)), targetFloor: Math.max(1, s.maxFloor - (h.drop ?? 0)), repeatCount: h.farmLeft > 0 ? Math.min(MAX_REPEAT, h.farmLeft) : MAX_REPEAT }
+    : { ...base, mode: 'advance', startFloor: maxStartFloor(s), targetFloor: MAX_FLOOR, stopBeforeBoss: !h.autoBoss && !bossNow };
+  const ex = startExpedition(s, settings);
+  // 반복이 안 되는 지역이면 그냥 앞으로 진행
+  if (typeof ex === 'string' && farm) { h.farmLeft = 0; return startExpedition(s, { ...base, mode: 'advance', startFloor: maxStartFloor(s), targetFloor: MAX_FLOOR, stopBeforeBoss: false }); }
+  return ex;
+}
+/** 사냥 한 판이 끝난 뒤: 다음 판을 무엇으로 할지 정한다 */
+export function afterHunt(s: GameState, stop: string | null, wasFarm: boolean, runs: number) {
+  const h = huntState(s);
+  if (wasFarm) {
+    // 사냥터에서도 지면 한 층 아래로 내려가서 사냥
+    if ((stop === 'wipe' || stop === 'timeout') && runs === 0) h.drop = Math.min(Math.max(0, s.maxFloor - 1), (h.drop ?? 0) + 1);
+    else if (h.farmLeft > 0) h.farmLeft = Math.max(0, h.farmLeft - Math.max(1, runs));
+    return;
+  }
+  if (stop !== 'wipe' && stop !== 'timeout') h.drop = 0;
+  if (stop === 'wipe' || stop === 'timeout') h.farmLeft = HUNT_FARM;
+  else if (stop === 'bossAhead') h.farmLeft = -1; // 자동 도전 꺼짐: 보스 도전을 누를 때까지 파밍
+}
 
 export function finishExpedition(s: GameState, ex: Expedition): ExpeditionSummary {
   if (!ex.finished) ex.finish('manual');

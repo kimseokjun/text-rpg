@@ -16,6 +16,7 @@
 | 편성 프리셋 「사용 중」 하나만 표시 | Claude Code | `src/state/game.ts`, `src/ui/main.ts` | 완료 | `claude/preset-active` (#27) |
 | 화면 간소화 2차 (파티 편성·단원 상세) | Claude Code | `src/ui/main.ts`, `src/ui/style.css` | 완료 | `claude/ui-simple-2` (#28) |
 | 개선 요청 탭 (모아두기만, 자동 처리는 나중) | Claude Code | `supabase/migrations/20261209000036_feedback.sql`, `src/net/cloud.ts`, `src/ui/main.ts`, `src/ui/style.css` | 완료 | `claude/feedback` (#29) |
+| 밸런스 통계 (관리자 탭 + 복사) | Claude Code | `supabase/migrations/20261209000037_admin_balance.sql`, `src/net/cloud.ts`, `src/ui/balanceStats.ts`, `src/ui/main.ts` | 완료 | `claude/balance-stats` (#30) |
 | 랜덤 디펜스 디자인 재작업 (11/26 배포 후 롤백) | Claude Code | `src/core/defense.ts`, `src/ui/defense.ts` | 대기 | `feat/defense` |
 | 전투 그림 스펙·요청 목록 작성 | Claude Code | `docs/ART_SPEC.md`, `docs/art/`, `docs/CLAUDE_RESUME.md` | 완료 | `claude/art-spec` (#5) |
 | 전투 그림 제작·업로드 (1단계: 기본 직업 4 + 지하묘지 몬스터 6) | Codex | `public/sprites/` (그림 파일만) | 완료 | `codex/art-1` (#6, `claude/art-apply-1`에 포함해 병합) |

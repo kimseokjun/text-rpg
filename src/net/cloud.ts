@@ -333,6 +333,20 @@ export interface EventRow { id: number; user_id: string; username: string; kind:
 export const adminStats = async () => { if (!sb) return null; const r = await sb.rpc('admin_stats'); if (r.error) throw new Error(r.error.message); return r.data as any; };
 export const adminUsers = async () => { if (!sb) return [] as AdminUser[]; const r = await sb.rpc('admin_users'); if (r.error) throw new Error(r.error.message); return (r.data ?? []) as AdminUser[]; };
 export const adminUserSave = async (id: string) => (sb ? (await sb.rpc('admin_user_save', { p_user: id })).data as any : null);
+/** 밸런스 통계: 최근 활동 플레이어 저장 데이터 */
+export async function adminAllSaves(days = 30): Promise<{ data: any; updated_at: string }[]> {
+  if (!sb) return [];
+  const r = await sb.rpc('admin_all_saves', { p_days: days });
+  if (r.error) throw new Error(r.error.message);
+  return (r.data ?? []) as { data: any; updated_at: string }[];
+}
+/** 밸런스 통계: 기간 안의 특정 행동 로그 (최대 limit건) */
+export async function adminEventsSince(kinds: string[], sinceIso: string, limit = 5000): Promise<EventRow[]> {
+  if (!sb) return [];
+  const r = await sb.from('events').select('kind,detail,created_at').in('kind', kinds).gte('created_at', sinceIso).order('id', { ascending: false }).limit(limit);
+  if (r.error) throw new Error(r.error.message);
+  return (r.data ?? []) as EventRow[];
+}
 export async function adminEvents(opts: { user?: string; kind?: string; limit?: number } = {}): Promise<EventRow[]> {
   if (!sb) return [];
   let q = sb.from('events').select('*').order('id', { ascending: false }).limit(opts.limit ?? 200);

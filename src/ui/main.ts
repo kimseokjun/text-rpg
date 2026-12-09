@@ -27,6 +27,7 @@ import { Raid4Battle, type R4Member, type R4State } from '../core/raid4battle';
 import { mountStage, playEvents, setBanner, setPanel, speech, stageMounted, updateStage } from './r4stage';
 import * as Bgm from './bgm';
 import { mountPlaza, EMOTES, type PlazaRun } from './plaza';
+import { computeBalance } from './balanceStats';
 import { stageShell, unitBox, fxSkill, statusMp, spriteImg, monSpriteH, JOB_SPRITE_H, formation, enemyFormation, dailyEnemyFormation, SUMMON_POS, fxCaption, fxLunge, fxNumber, fxBossBar, statusPanel, statusHp, type StageTheme } from './stage2d';
 import { FISH, FISH_GRADE_NAME, MASTERY_MAX, fishCosChance, fishWeights, masteryNeed } from '../data/fish';
 import { COSMETICS, COS_BY_ID, COS_KIND_KO, FREE_HEADS, MERC_KINDS, OUTFIT_COLORS, TRIM_COLORS, type AvatarState, type CosKind } from '../data/cosmetics';
@@ -2207,7 +2208,9 @@ function fbCopyText(list: Cloud.Feedback[]) {
 
 // ───────── 관리자 대시보드 ─────────
 const KIND_NAME: Record<string, string> = { mail: '우편 보내기', raid4: '4인 레이드', cardOpen: '카드 팩', cardAwaken: '카드 각성', autoRefresh: '자동 교체', autoEnh: '자동 강화', login: '접속', signup: '회원가입', run: '던전', tower: '무한 탑', raid: '레이드', daily: '일일 던전', worldboss: '월드보스', multi: '멀티 던전', hire: '용병 고용', upgradeGuild: '길드 강화', advance: '전직', enhance: '강화', buyEquip: '장비 구매', buyDeal: '상점 구매', train: '훈련', reroll: '특성 재설정', refine: '제련', craft: '세트 제작', buyEgg: '펫 알', petSellLow: '펫 정리', claimQuest: '목표 보상', dailySweep: '소탕', buyStones: '강화석 구매', buyPack: '카드 팩 구매', admin_gift: '관리자 지급', duel: '친구 결투' };
-let adTab: 'over' | 'users' | 'log' | 'chat' | 'fb' = 'over';
+let adTab: 'over' | 'users' | 'log' | 'chat' | 'fb' | 'bal' = 'over';
+let adBal: ReturnType<typeof computeBalance> | null = null;
+const BAL_DAYS = 14;
 let adStats: any = null, adUsers: Cloud.AdminUser[] = [], adEvents: Cloud.EventRow[] = [], adChats: (Cloud.ChatMsg & { channel: string })[] = [];
 let adSel: string | null = null, adSave: any = null, adSelEvents: Cloud.EventRow[] = [];
 let adSort: 'seen' | 'joined' | 'power' | 'floor' = 'seen', adQ = '', adKind = '';
@@ -2223,6 +2226,11 @@ async function adLoad(tab = adTab, force = false) {
     if (tab === 'log') adEvents = await Cloud.adminEvents({ kind: adKind || undefined, limit: 300 });
     if (tab === 'chat') adChats = await Cloud.adminChats(200);
     if (tab === 'fb') adFb = await Cloud.loadFeedback(true, 300);
+    if (tab === 'bal') {
+      const since = new Date(Date.now() - BAL_DAYS * 864e5).toISOString();
+      const [saves, events] = await Promise.all([Cloud.adminAllSaves(BAL_DAYS), Cloud.adminEventsSince(['run', 'tower', 'daily', 'raid4', 'worldboss', 'enhance', 'refine', 'hire'], since)]);
+      adBal = computeBalance({ saves, events, days: BAL_DAYS });
+    }
   } catch (e) { adErr = `불러오기 실패: ${(e as Error).message}`; toast(adErr, true); adLoading = false; if (screen === 'admin') render(); return; }
   adErr = ''; adAt[tab] = Date.now(); adLoading = false;
   if (screen === 'admin') render();
@@ -2298,7 +2306,7 @@ function adProfile(sel: Cloud.AdminUser) {
 function viewAdmin() {
   if (!Cloud.isAdmin) return `<div class="wrap">${backBtn()}<h2>관리자</h2><p class="mute">관리자만 볼 수 있어요.</p></div>`;
   if (!adAt[adTab] && !adLoading) setTimeout(() => adLoad(adTab), 0);
-  const tabs: [typeof adTab, string][] = [['over', '개요'], ['users', `회원 ${adUsers.length || ''}`], ['log', '활동 로그'], ['chat', '채팅'], ['fb', '개선 요청']];
+  const tabs: [typeof adTab, string][] = [['over', '개요'], ['users', `회원 ${adUsers.length || ''}`], ['log', '활동 로그'], ['chat', '채팅'], ['fb', '개선 요청'], ['bal', '밸런스 통계']];
   let body = '';
   if (adTab === 'over') {
     const st = adStats;
@@ -2322,6 +2330,9 @@ function viewAdmin() {
       <div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0"><input id="adQ" placeholder="아이디 검색" value="${esc(adQ)}" style="flex:1;min-width:140px"><div class="seg mini" role="group" aria-label="정렬">${([['seen', '최근 접속'], ['joined', '가입순'], ['power', '전투력'], ['floor', '진행']] as const).map(([k, n]) => `<button class="${adSort === k ? 'on' : ''}" data-a="adSort" data-v="${k}">${n}</button>`).join('')}</div></div>
       <div class="rtbl"><table class="adtbl"><thead><tr><th>아이디</th><th>마지막 접속</th><th>가입</th><th>접속</th><th>진행</th><th>전투력</th><th>탑</th></tr></thead><tbody>
       ${list.map((u) => `<tr data-a="adUser" data-v="${u.id}" class="${u.id === adSel ? 'on' : ''}"><td><span class="dot ${Cloud.online[u.id] ? 'on' : ''}"></span> <b>${esc(u.username)}</b>${u.is_admin ? ' 👑' : ''}${u.muted ? ' 🔇' : ''}</td><td>${ago(u.last_seen)}</td><td>${ymd(u.created_at).slice(5, 10)}</td><td>${u.login_count}</td><td>${u.max_floor ? esc(floorName(u.max_floor)) : '-'}</td><td>${fmt(u.power ?? 0)}</td><td>${u.tower_best}</td></tr>`).join('')}</tbody></table></div>`;
+  } else if (adTab === 'bal') {
+    body = !adBal ? '<p class="mute">불러오는 중…</p>' : `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><p class="small mute" style="margin:0">아이디 없이 숫자만 모았어요. 표본이 적으면 들쭉날쭉할 수 있어요.</p><button class="btn sm" data-a="balCopy">📋 통계 복사 (Claude에게 붙여넣기)</button></div>
+      ${adBal.tables.map((t) => `<div class="panel"><h3 style="margin-top:0">${esc(t.title)}</h3>${t.rows.length ? `<div class="rtbl"><table class="adtbl"><thead><tr>${t.head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(String(c))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}${t.note ? `<p class="small mute">${esc(t.note)}</p>` : ''}</div>`).join('')}`;
   } else if (adTab === 'fb') {
     const n = adFb.filter((f) => f.status === 'new').length;
     body = `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><p class="small mute" style="margin:0">새 요청 ${n}건 · 전체 ${adFb.length}건 (최근 300건)</p><button class="btn sm" data-a="fbCopy" ${n ? '' : 'disabled'}>📋 새 요청 복사 (Claude에게 붙여넣기)</button></div><div class="fblist">${adFb.map((f) => fbRow(f, true)).join('') || '<p class="small mute">요청 없음</p>'}</div>`;
@@ -3040,7 +3051,8 @@ function endRun() {
   playToken++;
   const ex0 = EX;
   summary = G.finishExpedition(S, EX);
-  if (CLOUD) Cloud.logEvent(ex0.settings.tower ? 'tower' : ex0.settings.raid ? 'raid' : ex0.settings.daily ? 'daily' : 'run', `${summary.reason} · ${summary.daily ?? floorName(ex0.floor)} · 골드 ${summary.gold}`);
+  // 끝의 |f=층|s=종료 이유|p=전투력 은 밸런스 통계용 (관리자 「밸런스 통계」 탭에서 읽음)
+  if (CLOUD) Cloud.logEvent(ex0.settings.tower ? 'tower' : ex0.settings.raid ? 'raid' : ex0.settings.daily ? 'daily' : 'run', `${summary.reason} · ${summary.daily ?? floorName(ex0.floor)} · 골드 ${summary.gold} |f=${ex0.floor}|s=${ex0.stopReason ?? 'manual'}|p=${Math.round(G.statePower(S))}`);
   EX = null;
   lootOpen = false; screen = 'result';
   commit();
@@ -3417,6 +3429,7 @@ app.addEventListener('click', (ev) => {
     case 'presetAskSave': presetOver = +d.i!; render(); break;
     case 'presetCancel': presetOver = null; render(); break;
     case 'fbCat': fbCat = d.v as Cloud.FeedbackCat; render(); break;
+    case 'balCopy': { const t = adBal?.text ?? ''; void navigator.clipboard?.writeText(t).then(() => toast('밸런스 통계를 복사했어요'), () => { window.prompt('복사해서 붙여넣으세요', t); }); break; }
     case 'fbCopy': { const t = fbCopyText(adFb.filter((f) => f.status === 'new')); void navigator.clipboard?.writeText(t).then(() => toast('새 요청을 복사했어요'), () => { window.prompt('복사해서 붙여넣으세요', t); }); break; }
     case 'presetMenu': presetOver = null; presetMenu = presetMenu === +d.i! ? null : +d.i!; render(); break;
     case 'presetDel': presetOver = null; presetMenu = null; commit(G.deletePreset(s!, +d.i!)); break;

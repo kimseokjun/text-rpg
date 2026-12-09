@@ -52,7 +52,7 @@ type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'dail
 
 let S: G.GameState | null = null;
 let screen: Screen = 'title';
-let modal: { kind: 'char'; uid: string } | { kind: 'save' } | null = null;
+let modal: { kind: 'char'; uid: string } | { kind: 'save' } | { kind: 'idle' } | null = null;
 let toastMsg: { text: string; bad: boolean } | null = null;
 let toastTimer = 0;
 let lastSave: G.GameState | null = null;
@@ -282,8 +282,8 @@ function topbar() {
   if (!S) return '';
   const me = G.hero(S);
   if (me) return `<header class="top hud">
-    <button class="hme" data-a="go" data-to="hero" aria-label="내 캐릭터">${avatar(me, 34)}<span class="hmt"><b>${esc(me.name)}</b><small>Lv.${me.level} ${esc(JOBS[me.jobId].name)}</small><small class="cp">⚔ ${fmt(G.statePower(S))}</small></span>${canAdvance(me) ? '<em class="sdot"></em>' : ''}</button>
-    <div class="hres"><span class="g" title="골드">🪙 <b>${fmt(S.gold)}</b></span><span title="스킬 책">📘 <b>${fmt(S.skillBooks ?? 0)}</b></span></div>
+    <button class="hme" data-a="go" data-to="hero" aria-label="내 캐릭터">${avatar(me, 34)}<span class="hmt"><b>${esc(me.name)}</b><small>Lv.${me.level} ${esc(JOBS[me.jobId].name)}</small><small class="cp">⚔ ${fmt(G.statePower(S))}</small><i class="hxp"><i style="width:${pctW(me.exp, expToNext(me.level))}"></i></i></span>${canAdvance(me) ? '<em class="sdot"></em>' : ''}</button>
+    <div class="hres"><span class="g" title="골드">🪙 <b id="hgold">${fmt(S.gold + liveGold)}</b></span><span title="스킬 책">📘 <b>${fmt(S.skillBooks ?? 0)}</b></span></div>
     <button class="hmenu" data-a="go" data-to="${screen === 'more' ? 'town' : 'more'}" aria-label="메뉴">☰${G.achReadyCount(S) || mailbox.length ? '<em class="sdot"></em>' : ''}</button>
   </header>`;
   return `<header class="top"><div class="wrap">
@@ -2585,6 +2585,13 @@ let speed: 1 | 2 | 0 = 1;
 let playToken = 0;
 let units: Record<string, { id: string; hp: number; max: number; dead: boolean; side: 'p' | 'e'; boss?: boolean }> = {};
 let logOpen = false;
+let killGold = 0;
+/** 몹이 쓰러질 때 골드 숫자를 띄우고 위 골드를 바로 올린다 (실제 지급은 한 판이 끝날 때) */
+function gainLive(who: string, g: number) {
+  liveGold += g;
+  if (speed !== 0) fxNumber(who, `+${fmt(Math.round(g))}G`, 'gold');
+  const el = document.getElementById('hgold'); if (el && S) el.textContent = fmt(Math.round(S.gold + liveGold));
+}
 function stageTheme(ex: Expedition): StageTheme {
   if (ex.settings.duel) return 'arena';
   if (ex.settings.raid) return 'raid';
@@ -2704,7 +2711,7 @@ function applyEvent(e: BattleEvent): boolean {
     case 'status': logLine('st', `  ${e.to}: ${e.label}`); return true;
     case 'dot': setHp(e.to, e.hpLeft, e.maxHp, false); logLine('st', `  ${e.to} ${e.status === 'poison' ? '독' : '화상'} 피해 ${e.amount}`); return true;
     case 'stunned': logLine('st', `  ${e.who}은(는) 기절해 움직이지 못한다`); return true;
-    case 'death': setDead(e.who, true); logLine('de', `  ${e.who} 쓰러짐`); return true;
+    case 'death': if (units[e.who]?.side === 'e' && killGold > 0) gainLive(e.who, killGold); setDead(e.who, true); logLine('de', `  ${e.who} 쓰러짐`); return true;
     case 'special':
       if (e.text.includes('다시 일어선다')) { const m = e.text.match(/부활! (.+)이\(가\)/); setDead(m ? m[1] : e.who, false); }
       logLine('sp', `  ✦ ${e.who}: ${e.text}`); return true;
@@ -2722,8 +2729,13 @@ async function playFloor() {
   phase = 'playing';
   renderDctl();
   document.getElementById('floorTitle')!.textContent = floorTitle(ex);
+  const g0 = ex.loot.gold;
   const r = ex.runFloor();
   lastFloor = r;
+  const foes = new Set<string>();
+  for (const e of r.log) if (e.t === 'wave' || e.t === 'summon') for (const x of e.t === 'wave' ? e.enemies : e.summoned) foes.add(x.name);
+  const kills = r.log.filter((e) => e.t === 'death' && foes.has(e.who)).length;
+  killGold = kills ? Math.max(0, ex.loot.gold - g0) / kills : 0;
   for (let i = 0; i < r.log.length; i++) {
     const e = r.log[i];
     if (token !== playToken) return;
@@ -2890,6 +2902,7 @@ function endRun() {
   playToken++;
   const ex0 = EX;
   summary = G.finishExpedition(S, EX);
+  liveGold = 0;
   // 끝의 |f=층|s=종료 이유|p=전투력 은 밸런스 통계용 (관리자 「밸런스 통계」 탭에서 읽음)
   if (CLOUD) Cloud.logEvent(ex0.settings.tower ? 'tower' : ex0.settings.raid ? 'raid' : ex0.settings.daily ? 'daily' : 'run', `${summary.reason} · ${summary.daily ?? floorName(ex0.floor)} · 골드 ${summary.gold} |f=${ex0.floor}|s=${ex0.stopReason ?? 'manual'}|p=${Math.round(G.statePower(S))}`);
   EX = null;
@@ -3186,7 +3199,18 @@ function skFlash(actor: string, skill: string) {
 /** 사냥 중에 다른 전투(일일·탑·레이드·결투…)를 시작하면 사냥 판은 정산하고 넘긴다 */
 function setEX(ex: Expedition) {
   if (EX && EX !== ex && EX.settings.hunt && S) { playToken++; const old = EX; old.finish('manual'); G.finishExpedition(S, old); }
+  liveGold = 0;
   EX = ex;
+}
+let liveGold = 0;
+let idleShown = false;
+function viewIdleModal() {
+  const p = G.idlePending(S!);
+  const h = Math.floor(p.hours), m = Math.floor((p.hours - h) * 60);
+  return `<div class="modal" data-a="closeModal"><div class="mbox idlem" role="dialog" aria-modal="true" aria-label="방치 보상" data-stop>
+    <h2>⏳ 방치 보상</h2><p class="mute">자리를 비운 <b>${h}시간 ${m}분</b> 동안 사냥했어요 (최대 ${G.IDLE_CAP_H}시간)</p>
+    <div class="sum"><div><span class="small mute">골드</span><b style="color:var(--gold)">+${fmt(p.gold)}</b></div><div><span class="small mute">경험치</span><b>+${fmt(p.exp)}</b></div><div><span class="small mute">강화석</span><b>+${fmt(p.stones)}</b></div></div>
+    <button class="btn" data-a="idleClaim" style="width:100%;margin-top:12px">받기</button></div></div>`;
 }
 function homeBits() { return `<div class="homeq">${questPanel()}</div>`; }
 const TABS: [Screen, string, string, Screen[]][] = [
@@ -3197,9 +3221,18 @@ const TABS: [Screen, string, string, Screen[]][] = [
   ['gate', '🗺️', '던전', ['gate', 'tower', 'daily', 'carddun', 'raid', 'raid4', 'world', 'duel', 'multi']],
   ['shop', '🛒', '상점', ['shop']],
 ];
+/** 탭 빨간 점: 지금 할 수 있는 게 있으면 */
+function tabDot(to: Screen, s: G.GameState, me: Character | null) {
+  if (!me) return false;
+  if (to === 'hero') return canAdvance(me);
+  if (to === 'training') return GROWTH.some((g) => (g.max === undefined || (s.growth?.[g.key] ?? 0) < g.max) && growthCost(g, s.growth?.[g.key] ?? 0) <= s.gold);
+  if (to === 'skills') return unlockedSkills(me).some((id) => S2_SKILLS[id] && (me.skillLv?.[id] ?? 1) < G.SKILL_LV_MAX && (s.skillBooks ?? 0) >= G.skillLvCost(me.skillLv?.[id] ?? 1));
+  if (to === 'gate') return DAILIES.some((d) => G.dailyOpen(s, d) && G.dailyLeft(s, d.id) > 0);
+  return false;
+}
 function tabbar() {
   const me = S ? G.hero(S) : null;
-  return `<nav class="tabbar" aria-label="메뉴">${TABS.map(([to, ic, n, grp]) => { const on = grp.includes(screen); const dot = to === 'hero' && me && canAdvance(me); return `<button class="${on ? 'on' : ''}" data-a="go" data-to="${on ? 'town' : to}" aria-pressed="${on}"><i>${ic}</i><span>${n}</span>${dot ? '<em class="sdot"></em>' : ''}</button>`; }).join('')}</nav>`;
+  return `<nav class="tabbar" aria-label="메뉴">${TABS.map(([to, ic, n, grp]) => { const on = grp.includes(screen); const dot = !!S && tabDot(to, S, me ?? null); return `<button class="${on ? 'on' : ''}" data-a="go" data-to="${on ? 'town' : to}" aria-pressed="${on}"><i>${ic}</i><span>${n}</span>${dot ? '<em class="sdot"></em>' : ''}</button>`; }).join('')}</nav>`;
 }
 function renderNow() {
   if (pz && screen !== 'plaza') plazaLeave();
@@ -3209,6 +3242,7 @@ function renderNow() {
   } else {
     document.body.classList.add('shellon');
     ensureShell();
+    if (!idleShown) { idleShown = true; if (!modal && G.idlePending(S).hours >= 1 / 6) modal = { kind: 'idle' }; }
     renderBattle();
     maybeResume();
     if (screen === 'plaza' && pz && document.getElementById('pzbox')?.isConnected) {
@@ -3270,7 +3304,7 @@ function renderModal() {
   document.querySelector('.modal')?.remove();
   lastModalKey = modal ? JSON.stringify(modal) : '';
   if (!modal) return;
-  app.insertAdjacentHTML('beforeend', modal.kind === 'char' ? viewCharModal(modal.uid) : viewSaveModal());
+  app.insertAdjacentHTML('beforeend', modal.kind === 'char' ? viewCharModal(modal.uid) : modal.kind === 'idle' ? viewIdleModal() : viewSaveModal());
   if (sameModal && boxY != null) { const b = document.querySelector('.mbox'); if (b) b.scrollTop = boxY; }
 }
 let lastModalKey = '';
@@ -3480,7 +3514,7 @@ app.addEventListener('click', (ev) => {
     case 'mailSend': sendMailItem(d.e!); break;
     case 'mailClaim': claimMails([Number(d.v)]); break;
     case 'mailClaimAll': claimMails(mailbox.map((m) => m.id)); break;
-    case 'idleClaim': commit(G.claimIdle(s!)); break;
+    case 'idleClaim': modal = null; commit(G.claimIdle(s!)); break;
     case 'chest': commit(G.claimChest(s!, Number(d.v))); break;
     case 'deckAuto': {
       if (d.v === 'close') { deckOpts = null; render(); break; }
@@ -3530,7 +3564,7 @@ app.addEventListener('click', (ev) => {
     case 'endRun': endRun(); break;
     case 'huntStart': startHuntRun(); break;
     case 'huntAutoBoss': { const h = G.huntState(s!); h.autoBoss = !h.autoBoss; if (h.autoBoss && h.farmLeft < 0) h.farmLeft = 0; saveGame(s!); renderDctl(); break; }
-    case 'huntBoss': if (EX?.settings.hunt) { playToken++; EX.finish('manual'); const ex = EX; G.finishExpedition(s!, ex); EX = null; startHuntRun(true); } break;
+    case 'huntBoss': if (EX?.settings.hunt) { playToken++; EX.finish('manual'); const ex = EX; G.finishExpedition(s!, ex); liveGold = 0; EX = null; startHuntRun(true); } break;
     case 'huntStop': { G.huntState(s!).on = false; if (EX?.settings.hunt) { playToken++; EX.finish('manual'); endRun(); } else commit(); break; }
     case 'copySave': {
       const t = document.getElementById('saveOut') as HTMLTextAreaElement;

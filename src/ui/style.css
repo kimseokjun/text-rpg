@@ -1118,3 +1118,14 @@ body.shellon{overflow:hidden;background:#06040a}
 .top.hud .hres{margin-right:42px}
 .bstage .s2cap{top:calc(var(--hudh) + 90px)}
 .shell.open .bstage .s2cap{top:calc(var(--hudh) + 32px)}
+/* 방치형 손맛: 골드 튀기, 몹 등장, 보스 버튼, 경험치 바 */
+.s2num.gold{color:#ffd23a;font-size:15px;text-shadow:0 1px 0 #6a4a00,0 0 6px #000}
+.s2u.e{animation:s2in .35s ease-out}
+@keyframes s2in{from{transform:translate(calc(-50% + 70px),-100%);opacity:0}to{transform:translate(-50%,-100%);opacity:1}}
+.hxp{display:block;height:3px;border-radius:2px;background:#ffffff22;overflow:hidden;margin-top:2px}.hxp i{display:block;height:100%;background:#7ac8ff}
+.bstage .dctl.hunt .btn.danger{animation:bosspulse 1.2s ease-in-out infinite}
+@keyframes bosspulse{50%{box-shadow:0 0 0 3px #ff4a4a66,0 0 16px #ff4a4a}}
+.homeq .quest.ready{animation:bosspulse 1.4s ease-in-out infinite;border-color:var(--ok)}
+.idlem{max-width:360px;text-align:center}.idlem .sum{justify-content:center}
+#hgold{display:inline-block;min-width:3ch}
+@media (prefers-reduced-motion:reduce){.s2u.e,.bstage .dctl.hunt .btn.danger,.homeq .quest.ready{animation:none}}

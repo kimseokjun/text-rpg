@@ -152,7 +152,7 @@ export function fxLunge(actor: string, fast: boolean) {
   // 공격 자세 그림이 있으면 그 순간만 바꿔 보임
   if (spr.querySelector('.s2atk')) { spr.classList.add('atking'); setTimeout(() => spr.classList.remove('atking'), ms + 60); }
 }
-export function fxNumber(target: string, text: string, kind: 'dmg' | 'crit' | 'heal' | 'miss') {
+export function fxNumber(target: string, text: string, kind: 'dmg' | 'crit' | 'heal' | 'miss' | 'gold') {
   const t = el(target), L = fxLayer(); if (!t || !L) return;
   const p = at(t);
   const n = document.createElement('div');

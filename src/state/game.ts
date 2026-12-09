@@ -35,7 +35,7 @@ export interface GameState {
   /** 광장 낚시 도감 (물고기 id → 잡은 수) */
   fish?: { caught: Record<string, number> };
   /** 시즌 2 자동 사냥: 켜짐 · 보스 자동 도전 · 남은 파밍 횟수 */
-  hunt?: { on: boolean; autoBoss: boolean; farmLeft: number; drop?: number };
+  hunt?: { on: boolean; autoBoss: boolean; farmLeft: number; drop?: number; autoSkill?: boolean };
   /** 시즌 2 스킬 책 */
   skillBooks?: number;
   /** 시즌 2 골드 성장 레벨 */

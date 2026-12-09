@@ -306,3 +306,54 @@ transparent background, no shadow, no ground, centered, same style as the refere
 | `px/mon/boneKnight` | 해골 기사 | 보스 96×96 | 업로드됨 |
 
 - 손으로 찍기 어려우면, 자유 라이선스(CC0 등) 픽셀 에셋을 이 규격에 맞게 고쳐 써도 된다. 그때는 출처와 라이선스를 PR 설명과 `docs/art/LICENSES.md`에 남긴다.
+
+## 9. 시즌 2: 스킬 아이콘
+
+전투 화면 아래 스킬 바에 동그랗게 들어가는 아이콘이다. 지금은 직업 색 원 + 이모지로 임시 표시한다(`src/ui/main.ts` `skillIcon`).
+
+- 크기 128×128 PNG, 정사각형. 화면에서는 원으로 잘라 50px로 보여 주므로 중요한 그림은 가운데 원 안에 둔다.
+- 테두리·글자 없이 그림만. 배경은 직업 색 계열(전사 빨강, 마법사 파랑·보라, 궁수 초록, 성직자 금색)로 채운다.
+- 픽셀 아트, 기존 전투 그림과 같은 톤. 위치는 `public/sprites/skill/<스킬 id>.png`.
+
+| ID | 이름 | 직업 · 종류 | 상태 |
+| --- | --- | --- | --- |
+| `skill/w_bash` | 강타 | 전사 · 공격 | 요청 |
+| `skill/w_whirl` | 회전 베기 | 전사 · 공격 | 요청 |
+| `skill/w_bloodlust` | 피의 갈망 | 전사 · 생존 | 요청 |
+| `skill/w_charge` | 돌진 | 전사 · 공격 | 요청 |
+| `skill/w_fury` | 분노 폭발 | 전사 · 공격 | 요청 |
+| `skill/w_warcry` | 전쟁의 함성 | 전사 · 파티 | 요청 |
+| `skill/w_ironwall` | 철벽 | 전사 · 생존 | 요청 |
+| `skill/w_quake` | 대지 가르기 | 전사 · 공격 | 요청 |
+| `skill/w_godmode` | 투신 강림 | 전사 · 강화 | 요청 |
+| `skill/w_cataclysm` | 천지 붕괴 | 전사 · 공격 | 요청 |
+| `skill/m_fireball` | 화염구 | 마법사 · 공격 | 요청 |
+| `skill/m_bolt` | 번개 | 마법사 · 공격 | 요청 |
+| `skill/m_manashield` | 마나 보호막 | 마법사 · 생존 | 요청 |
+| `skill/m_icespear` | 얼음 창 | 마법사 · 공격 | 요청 |
+| `skill/m_meteor` | 메테오 | 마법사 · 공격 | 요청 |
+| `skill/m_amplify` | 마력 증폭 | 마법사 · 파티 | 요청 |
+| `skill/m_timestop` | 시간 정지 | 마법사 · 생존 | 요청 |
+| `skill/m_chain` | 연쇄 번개 | 마법사 · 공격 | 요청 |
+| `skill/m_starfall` | 별의 낙하 | 마법사 · 공격 | 요청 |
+| `skill/m_overload` | 원소 폭주 | 마법사 · 강화 | 요청 |
+| `skill/a_rapid` | 연사 | 궁수 · 공격 | 요청 |
+| `skill/a_poison` | 독화살 | 궁수 · 공격 | 요청 |
+| `skill/a_windwalk` | 바람 걸음 | 궁수 · 생존 | 요청 |
+| `skill/a_rain` | 화살비 | 궁수 · 공격 | 요청 |
+| `skill/a_snipe` | 저격 | 궁수 · 공격 | 요청 |
+| `skill/a_mark` | 사냥꾼의 표식 | 궁수 · 파티 | 요청 |
+| `skill/a_firstaid` | 응급 처치 | 궁수 · 생존 | 요청 |
+| `skill/a_pierce` | 관통 사격 | 궁수 · 공격 | 요청 |
+| `skill/a_heaven` | 천궁의 화살 | 궁수 · 공격 | 요청 |
+| `skill/a_storm` | 폭풍 연사 | 궁수 · 강화 | 요청 |
+| `skill/p_judge` | 심판의 빛 | 성직자 · 공격 | 요청 |
+| `skill/p_heal` | 치유의 기도 | 성직자 · 파티 | 요청 |
+| `skill/p_shield` | 신성 보호막 | 성직자 · 생존 | 요청 |
+| `skill/p_smite` | 성스러운 일격 | 성직자 · 공격 | 요청 |
+| `skill/p_storm` | 신성한 폭풍 | 성직자 · 공격 | 요청 |
+| `skill/p_rain` | 축복의 비 | 성직자 · 파티 | 요청 |
+| `skill/p_purge` | 정화의 불길 | 성직자 · 공격 | 요청 |
+| `skill/p_angel` | 수호 천사 | 성직자 · 파티 | 요청 |
+| `skill/p_heaven` | 천상의 심판 | 성직자 · 공격 | 요청 |
+| `skill/p_archangel` | 대천사 강림 | 성직자 · 강화 | 요청 |

@@ -2585,11 +2585,13 @@ let speed: 1 | 2 | 0 = 1;
 let playToken = 0;
 let units: Record<string, { id: string; hp: number; max: number; dead: boolean; side: 'p' | 'e'; boss?: boolean }> = {};
 let logOpen = false;
-let killGold = 0;
-/** 몹이 쓰러질 때 골드 숫자를 띄우고 위 골드를 바로 올린다 (실제 지급은 한 판이 끝날 때) */
-function gainLive(who: string, g: number) {
+let waveDead: string[] = [];
+/** 웨이브를 정리하면 쓰러진 몹 위로 골드 숫자를 띄우고 위 골드를 바로 올린다 (실제 지급은 한 판이 끝날 때) */
+function gainLive(g: number) {
   liveGold += g;
-  if (speed !== 0) fxNumber(who, `+${fmt(Math.round(g))}G`, 'gold');
+  const who = waveDead.length ? waveDead : [];
+  if (speed !== 0) for (const w of who) fxNumber(w, `+${fmt(Math.round(g / who.length))}G`, 'gold');
+  waveDead = [];
   const el = document.getElementById('hgold'); if (el && S) el.textContent = fmt(Math.round(S.gold + liveGold));
 }
 function stageTheme(ex: Expedition): StageTheme {
@@ -2711,7 +2713,7 @@ function applyEvent(e: BattleEvent): boolean {
     case 'status': logLine('st', `  ${e.to}: ${e.label}`); return true;
     case 'dot': setHp(e.to, e.hpLeft, e.maxHp, false); logLine('st', `  ${e.to} ${e.status === 'poison' ? '독' : '화상'} 피해 ${e.amount}`); return true;
     case 'stunned': logLine('st', `  ${e.who}은(는) 기절해 움직이지 못한다`); return true;
-    case 'death': if (units[e.who]?.side === 'e' && killGold > 0) gainLive(e.who, killGold); setDead(e.who, true); logLine('de', `  ${e.who} 쓰러짐`); return true;
+    case 'death': if (units[e.who]?.side === 'e') waveDead.push(e.who); setDead(e.who, true); logLine('de', `  ${e.who} 쓰러짐`); return true;
     case 'special':
       if (e.text.includes('다시 일어선다')) { const m = e.text.match(/부활! (.+)이\(가\)/); setDead(m ? m[1] : e.who, false); }
       logLine('sp', `  ✦ ${e.who}: ${e.text}`); return true;
@@ -2729,36 +2731,46 @@ async function playFloor() {
   phase = 'playing';
   renderDctl();
   document.getElementById('floorTitle')!.textContent = floorTitle(ex);
-  const g0 = ex.loot.gold;
-  const r = ex.runFloor();
-  lastFloor = r;
-  const foes = new Set<string>();
-  for (const e of r.log) if (e.t === 'wave' || e.t === 'summon') for (const x of e.t === 'wave' ? e.enemies : e.summoned) foes.add(x.name);
-  const kills = r.log.filter((e) => e.t === 'death' && foes.has(e.who)).length;
-  killGold = kills ? Math.max(0, ex.loot.gold - g0) / kills : 0;
-  for (let i = 0; i < r.log.length; i++) {
-    const e = r.log[i];
+  waveDead = [];
+  let g0 = ex.loot.gold;
+  // 일반 층은 차례마다 멈추며 계산해서 직접 시전(스킬 버튼)을 받는다. 멀티 재생은 모두 같은 결과여야 해서 미리 계산
+  const gen = ex.steppable && !ex.settings.multi ? (ex.manual = MANUAL, ex.floorSteps(true)) : null;
+  let r: FloorResult | null = gen ? null : ex.runFloor();
+  let i = 0;
+  for (;;) {
+    let log: BattleEvent[];
+    if (gen) { const st = gen.next(); log = ex.curLog; if (st.done) r = st.value; }
+    else log = r!.log;
     if (token !== playToken) return;
-    const shown = applyEvent(e);
-    if (e.t === 'skill' && speed !== 0) {
-      // 스킬 이펙트: 다음 공격 전까지 맞히거나 회복한 대상에게 (레이드와 같은 연출). 최대 1.5초만 기다림
-      const next = r.log.findIndex((x, j) => j > i && (x.t === 'skill' || x.t === 'attack'));
-      const seg = r.log.slice(i + 1, next < 0 ? undefined : next);
-      const dmg = seg.filter((x): x is Extract<BattleEvent, { t: 'damage' }> => x.t === 'damage');
-      const heal = seg.filter((x): x is Extract<BattleEvent, { t: 'heal' }> => x.t === 'heal');
-      const fx = fxSkill(e.skill, e.actor, (dmg.length ? dmg : heal).map((x) => x.to), { heal: !dmg.length && heal.length > 0, crit: dmg.some((x) => x.crit), fast: speed === 2 }).catch(() => {});
-      await Promise.race([fx, sleep(1500)]);
+    // 웨이브 정산 골드: 이번 웨이브에 쓰러진 몹 위로 튀긴다
+    if (ex.loot.gold > g0) { gainLive(ex.loot.gold - g0); g0 = ex.loot.gold; }
+    for (; i < log.length; i++) {
+      const e = log[i];
       if (token !== playToken) return;
-      await sleep(speed === 1 ? 160 : 60);
-      continue;
+      const shown = applyEvent(e);
+      if (e.t === 'skill' && speed !== 0) {
+        // 스킬 이펙트: 다음 공격 전까지 맞히거나 회복한 대상에게 (레이드와 같은 연출). 최대 1.5초만 기다림
+        const next = log.findIndex((x, j) => j > i && (x.t === 'skill' || x.t === 'attack'));
+        const seg = log.slice(i + 1, next < 0 ? undefined : next);
+        const dmg = seg.filter((x): x is Extract<BattleEvent, { t: 'damage' }> => x.t === 'damage');
+        const heal = seg.filter((x): x is Extract<BattleEvent, { t: 'heal' }> => x.t === 'heal');
+        const fx = fxSkill(e.skill, e.actor, (dmg.length ? dmg : heal).map((x) => x.to), { heal: !dmg.length && heal.length > 0, crit: dmg.some((x) => x.crit), fast: speed === 2 }).catch(() => {});
+        await Promise.race([fx, sleep(1500)]);
+        if (token !== playToken) return;
+        await sleep(speed === 1 ? 160 : 60);
+        continue;
+      }
+      if (shown && speed !== 0) {
+        // 웨이브 시작·전투 결과 줄은 조금 더 오래 보여줌
+        const pause = e.t === 'wave' || e.t === 'result' ? 2.2 : 1;
+        await sleep((speed === 1 ? 480 : 220) * pause);
+      }
     }
-    if (shown && speed !== 0) {
-      // 웨이브 시작·전투 결과 줄은 조금 더 오래 보여줌
-      const pause = e.t === 'wave' || e.t === 'result' ? 2.2 : 1;
-      await sleep((speed === 1 ? 480 : 220) * pause);
-    }
+    updSkCd();
+    if (r) break;
   }
   if (token !== playToken) return;
+  lastFloor = r;
   syncPartyFromEx();
   if (r.story) logLine('story', r.story);
   afterFloor(r);
@@ -3181,16 +3193,50 @@ function softRender() {
   }
   render();
 }
-const SK_ICON: Record<string, string> = { atk: '⚔️', surv: '🛡️', buff: '✨', party: '🤝' };
+/** 스킬 둥근 아이콘 (그림이 오기 전 임시: 직업 색 + 기호) */
+const SK_GLYPH: [RegExp, string][] = [[/화염|불길|폭주/, '🔥'], [/번개/, '⚡'], [/얼음|정지/, '❄️'], [/메테오|별|낙하/, '☄️'], [/보호막|철벽|수호/, '🛡️'], [/치유|응급|축복/, '💚'], [/함성|증폭|표식/, '📯'], [/독/, '☠️'], [/바람|폭풍/, '🌪️'], [/화살|연사|사격|저격|천궁/, '🏹'], [/빛|심판|성스|신성|천사|대천사/, '✨'], [/피/, '🩸'], [/회전|가르기|붕괴/, '🌀'], [/돌진/, '💨'], [/강림/, '👑']];
+const SK_COLOR: Record<string, [string, string]> = { w: ['#ff8a5a', '#7a1a10'], m: ['#8ab0ff', '#2a1a7a'], a: ['#9ae07a', '#1a5a2a'], p: ['#ffe08a', '#8a5a10'] };
+function skillIcon(id: string) {
+  const n = SKILLS[id]?.name ?? '';
+  const g = SK_GLYPH.find(([re]) => re.test(n))?.[1] ?? '⚔️';
+  const [c1, c2] = SK_COLOR[id[0]] ?? ['#ccc', '#333'];
+  return `<span class="ski" style="background:radial-gradient(circle at 35% 30%,${c1},${c2})">${g}</span>`;
+}
 let skKey = '';
+let manualQ: string | null = null;
+/** 직접 시전: 누른 스킬은 내 다음 차례에 쓴다. AUTO가 꺼지면 스킬은 누를 때만 */
+const MANUAL = {
+  auto: () => !S || G.huntState(S).autoSkill !== false,
+  take: (c: { char?: Character; cds: Record<string, number> }) => {
+    if (!manualQ || !S || c.char?.uid !== G.hero(S)?.uid || c.cds[manualQ] > 0) return undefined;
+    const q = manualQ; manualQ = null; return q;
+  },
+};
+const heroUnit = () => (EX && S ? EX.party.find((p) => p.char?.uid === G.hero(S!)?.uid) : undefined);
 function renderSkbar() {
   const el = document.getElementById('skbar');
   const me = S ? G.hero(S) : null;
   if (!el || !me) return;
-  const key = me.skillSlots.map((x) => `${x.skillId}:${me.skillLv?.[x.skillId] ?? 1}`).join(',');
-  if (key === skKey) return;
-  skKey = key;
-  el.innerHTML = `<span class="skauto" title="스킬은 자동으로 써요">AUTO</span>${me.skillSlots.map((sl) => { const k = SKILLS[sl.skillId]; return `<button class="skb" data-a="go" data-to="skills" data-sk="${esc(k.name)}" title="${esc(describeSkill(k))}"><i>${SK_ICON[S2_SKILLS[sl.skillId]?.kind ?? 'atk']}</i><b>${esc(k.name)}</b><small>Lv.${me.skillLv?.[sl.skillId] ?? 1}${k.cd ? ` · ${k.cd}턴` : ''}</small></button>`; }).join('')}`;
+  const auto = G.huntState(S!).autoSkill !== false;
+  const key = `${auto}|${me.skillSlots.map((x) => `${x.skillId}:${me.skillLv?.[x.skillId] ?? 1}`).join(',')}`;
+  if (key !== skKey) {
+    skKey = key;
+    el.innerHTML = `<button class="skauto ${auto ? 'on' : ''}" data-a="skAuto" aria-pressed="${auto}" title="${auto ? '스킬 자동 사용 중 (누르면 직접만)' : '스킬은 누를 때만 (누르면 자동)'}">AUTO</button>
+      <div class="skrow">${me.skillSlots.map((sl) => { const k = SKILLS[sl.skillId]; return `<button class="skc" data-a="skCast" data-v="${esc(sl.skillId)}" data-sk="${esc(k.name)}" aria-label="${esc(k.name)}" title="${esc(`${k.name} · 재사용 ${k.cd ?? 0}턴 · ${describeSkill(k)}`)}">${skillIcon(sl.skillId)}<span class="skcd"></span><em>Lv.${me.skillLv?.[sl.skillId] ?? 1}</em></button>`; }).join('')}</div>
+      <button class="skset" data-a="go" data-to="skills" aria-label="스킬 바꾸기">⚙</button>`;
+  }
+  updSkCd();
+}
+/** 쿨타임 표시: 남은 턴만큼 어둡게 + 숫자 */
+function updSkCd() {
+  const u = heroUnit();
+  document.querySelectorAll<HTMLElement>('#skbar .skc').forEach((b) => {
+    const id = b.dataset.v!, cd = SKILLS[id]?.cd ?? 0, left = Math.max(0, u?.cds[id] ?? 0);
+    b.style.setProperty('--cd', `${cd ? Math.min(100, (left / cd) * 100) : 0}%`);
+    b.querySelector('.skcd')!.textContent = left > 0 ? String(left) : '';
+    b.classList.toggle('ready', left === 0);
+    b.classList.toggle('queued', manualQ === id);
+  });
 }
 function skFlash(actor: string, skill: string) {
   if (!S || G.hero(S)?.name !== actor) return;
@@ -3563,6 +3609,14 @@ app.addEventListener('click', (ev) => {
       break;
     case 'endRun': endRun(); break;
     case 'huntStart': startHuntRun(); break;
+    case 'skAuto': { const h = G.huntState(s!); h.autoSkill = h.autoSkill === false; saveGame(s!); renderSkbar(); toast(h.autoSkill ? '스킬 자동 사용' : '스킬은 직접 눌러서만 써요'); break; }
+    case 'skCast': {
+      const u = heroUnit();
+      if (!EX || !u || !u.alive) { toast('사냥 중일 때 쓸 수 있어요', true); break; }
+      if (!EX.steppable || EX.settings.multi) { toast('이 전투에서는 자동으로만 써요', true); break; }
+      if ((u.cds[d.v!] ?? 0) > 0) { toast(`재사용 대기 ${u.cds[d.v!]}턴`, true); break; }
+      manualQ = manualQ === d.v ? null : d.v!; updSkCd(); break;
+    }
     case 'huntAutoBoss': { const h = G.huntState(s!); h.autoBoss = !h.autoBoss; if (h.autoBoss && h.farmLeft < 0) h.farmLeft = 0; saveGame(s!); renderDctl(); break; }
     case 'huntBoss': if (EX?.settings.hunt) { playToken++; EX.finish('manual'); const ex = EX; G.finishExpedition(s!, ex); liveGold = 0; EX = null; startHuntRun(true); } break;
     case 'huntStop': { G.huntState(s!).on = false; if (EX?.settings.hunt) { playToken++; EX.finish('manual'); endRun(); } else commit(); break; }

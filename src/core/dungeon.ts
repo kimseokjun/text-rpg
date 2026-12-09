@@ -6,7 +6,7 @@ import { DIFF_TUNE, MAX_FLOOR, MONSTERS, regionOf, rewardScale, zoneOf } from '.
 import { gainExp, newUid } from './character';
 import { newReport, type Report } from './report';
 import { GIMMICKS, towerBossMult, TOWER_ELITES, TOWER_LEVEL_FLOOR, TOWER_POOL, isTowerBoss, towerBoss, towerGimmick, towerTune } from '../data/tower';
-import { fromCharacter, fromMonster, nameUnique, runBattle, snap, type Combatant } from './combat';
+import { fromCharacter, fromMonster, nameUnique, runBattle, runBattleSteps, snap, type BattleContext, type Combatant } from './combat';
 import { Rng } from './rng';
 import { partyMods } from './stats';
 import type { BattleEvent, Character, Equip, Modifier, Rarity } from './types';
@@ -135,12 +135,26 @@ export class Expedition {
   get daily() { return this.settings.daily ? DAILY_BY_ID[this.settings.daily.id] : undefined; }
 
   /** 현재 층 진행 (3웨이브 또는 보스) */
+  /** 직접 시전 연결 (화면이 넣어 줌). 있으면 일반 층은 floorSteps()로 차례마다 멈출 수 있다 */
+  manual?: BattleContext['manual'];
+  /** floorSteps() 진행 중인 기록 (화면이 앞에서부터 읽어 감) */
+  curLog: BattleEvent[] = [];
+  /** 차례마다 멈추는 층이 되는지 (결투·레이드·탑·카드 던전은 미리 계산) */
+  get steppable() { return !this.settings.duel && !this.settings.raid && !this.settings.tower && !this.settings.rift; }
   runFloor(): FloorResult {
     if (this.settings.duel) return this.runDuel();
     if (this.settings.raid) return this.runRaid();
     if (this.settings.tower) return this.runTower();
     if (this.settings.rift) return this.runRift();
+    const g = this.floorSteps(false);
+    let r = g.next();
+    while (!r.done) r = g.next();
+    return r.value;
+  }
+  /** 일반 층을 차례마다 멈추며 진행 (manual = true면 직접 시전을 받음) */
+  *floorSteps(manual = true): Generator<void, FloorResult> {
     const log: BattleEvent[] = [];
+    this.curLog = log;
     const f = this.floor;
     const zone = zoneOf(f);
     let story: string | undefined;
@@ -175,8 +189,8 @@ export class Expedition {
       }
       nameUnique(enemies);
       log.push({ t: 'wave', floor: f, wave: w, enemies: enemies.map(snap), elite, boss: this.isBossFloor() });
-      const ctx = { rng: this.rng, log, party: this.party, enemies, round: 0, hasBoss: this.isBossFloor(), floor: f, rep: this.report, pet: this.settings.pet };
-      const win = runBattle(ctx);
+      const ctx: BattleContext = { rng: this.rng, log, party: this.party, enemies, round: 0, hasBoss: this.isBossFloor(), floor: f, rep: this.report, pet: this.settings.pet, manual: manual ? this.manual : undefined };
+      const win = ctx.manual ? yield* runBattleSteps(ctx) : runBattle(ctx);
       if (!this.daily) this.collect(ctx.enemies.filter((e) => !e.alive), f);
       if (!win) {
         this.finish(this.party.some((c) => c.alive) ? 'timeout' : 'wipe');

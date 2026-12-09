@@ -150,6 +150,8 @@ export interface BattleContext {
   pet?: { name: string; power: number };
   /** 4인 레이드: 파티가 받는 치유 배율 (보스의 압박) */
   partyHealMult?: number;
+  /** 시즌 2 직접 시전: 파티 캐릭 차례마다 물어본다. take = 눌러 둔 스킬, auto = 꺼져 있으면 스킬을 알아서 쓰지 않음 */
+  manual?: { auto: () => boolean; take: (c: Combatant) => string | undefined };
 }
 
 const alive = (list: Combatant[]) => list.filter((c) => c.alive);
@@ -162,7 +164,14 @@ export const PVP_DMG = 0.6;
 export const PVP_HEAL = 0.5;
 
 export function runBattle(ctx: BattleContext): boolean {
-  const { rng, log } = ctx;
+  const g = runBattleSteps(ctx);
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+/** 직접 시전용: 차례 하나마다 멈춘다 (화면이 연출을 다 보여 준 뒤 다음 차례를 계산) */
+export function* runBattleSteps(ctx: BattleContext): Generator<void, boolean> {
+  const { log } = ctx;
   // 시즌 2: 혼자 보스와 싸울 때 직업·차수별 보스 세기 보정 (긴 싸움에서 회복 직업이 유리한 것을 맞춤, s2tune.ts boss)
   const me = ctx.party.length === 1 && !ctx.pvp ? ctx.party[0].char : undefined;
   if (me) {
@@ -189,7 +198,8 @@ export function runBattle(ctx: BattleContext): boolean {
     for (const c of order) {
       if (!c.alive) continue;
       if (!alive(ctx.party).length || !alive(ctx.enemies).length) break;
-      takeTurn(ctx, c);
+      takeTurn(ctx, c, ctx.manual && c.side === 'party' ? (ctx.manual.take(c) ?? (ctx.manual.auto() ? undefined : 'attack')) : undefined);
+      if (ctx.manual) yield;
     }
     if (!alive(ctx.enemies).length || !alive(ctx.party).length) break;
     endOfRound(ctx);
@@ -340,7 +350,7 @@ function act(ctx: BattleContext, c: Combatant, forced?: string) {
     const cost = sk ? mpCost(ctx, c, sk) : Infinity;
     if (sk && c.slots.some((x) => x.skillId === forced) && c.mp >= cost && !(c.cds[forced] > 0) && skillUsable(ctx, c, sk)) { c.mp -= cost; if (sk.cd) c.cds[forced] = sk.cd; useSkill(ctx, c, sk); return; }
   }
-  const trySkills = forced !== 'attack' && (c.side === 'party' || ctx.rng.chance(c.skillChance));
+  const trySkills = forced !== 'attack' && !(ctx.manual && c.side === 'party' && !ctx.manual.auto()) && (c.side === 'party' || ctx.rng.chance(c.skillChance));
   if (trySkills) {
     for (const slot of c.slots) {
       const sk = SKILLS[slot.skillId];

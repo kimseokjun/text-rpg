@@ -1129,3 +1129,18 @@ body.shellon{overflow:hidden;background:#06040a}
 .idlem{max-width:360px;text-align:center}.idlem .sum{justify-content:center}
 #hgold{display:inline-block;min-width:3ch}
 @media (prefers-reduced-motion:reduce){.s2u.e,.bstage .dctl.hunt .btn.danger,.homeq .quest.ready{animation:none}}
+/* 스킬 바: 둥근 아이콘, 쿨타임이면 어둡게 + 남은 턴 */
+.skbar{gap:8px;justify-content:center}
+.skrow{display:flex;gap:10px;justify-content:center;flex:1}
+.skauto{cursor:pointer;color:#8a7a90;border-color:#5a4a60;background:#1a1220}
+.skauto.on{color:#ffe9a8;border-color:#c8a040;background:#2a1a36;box-shadow:0 0 10px #c8a04066}
+.skc{--cd:0%;position:relative;flex:0 0 50px;width:50px;height:50px;border-radius:50%;padding:0;border:2px solid #c8a040;background:#1e1428;cursor:pointer;box-shadow:0 2px 0 #0008}
+.skc .ski{position:absolute;inset:2px;border-radius:50%;display:grid;place-items:center;font-size:22px;line-height:1;text-shadow:0 1px 2px #0008}
+.skc::after{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(#000b var(--cd),transparent 0);pointer-events:none}
+.skc .skcd{position:absolute;inset:0;display:grid;place-items:center;font-weight:800;font-size:18px;color:#fff;text-shadow:0 0 4px #000;z-index:2;pointer-events:none}
+.skc em{position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);font-style:normal;font-size:9px;line-height:1;padding:1px 4px;border-radius:6px;background:#140c1c;color:#ffe9a8;z-index:2;white-space:nowrap}
+.skc:not(.ready){border-color:#5a4070}
+.skc.ready{box-shadow:0 0 8px #ffd04a88}
+.skc.queued{border-color:#7af0ff;box-shadow:0 0 0 3px #7af0ff66,0 0 14px #7af0ff}
+.skc.use{animation:skuse .6s ease-out}
+.skset{flex:0 0 34px;height:34px;border-radius:50%;border:1px solid #ffffff22;background:#000a;color:#ddd;cursor:pointer;font-size:16px}

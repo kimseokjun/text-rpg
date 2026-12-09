@@ -89,7 +89,7 @@ interface Line {
 
 export const S2_LINES: Record<BaseJob, Line> = {
   warrior: {
-    apt: 'A C S D B C C B', bal: [0.99, 1.01, 0.92, 1.27, 1.61],
+    apt: 'A C S D B C C B', bal: [0.92, 0.99, 0.89, 1.31, 1.61],
     chain: ['warrior', 'berserker', 'slaughterer', 'warlord', 'bloodGod'],
     names: ['전사', '검투사', '검성', '전쟁군주', '투신'],
     descs: [
@@ -109,7 +109,7 @@ export const S2_LINES: Record<BaseJob, Line> = {
     ],
   },
   mage: {
-    apt: 'B S D S C B B B', bal: [0.92, 1.01, 1.04, 1.03, 1.94],
+    apt: 'B S D S C B B B', bal: [0.89, 1.01, 1.01, 1.03, 1.78],
     chain: ['mage', 'elementalist', 'archmage', 'sage', 'starSage'],
     names: ['마법사', '원소술사', '대마법사', '현자', '성좌의 마도사'],
     descs: [
@@ -129,7 +129,7 @@ export const S2_LINES: Record<BaseJob, Line> = {
     ],
   },
   archer: {
-    apt: 'B C S D C C S A', bal: [0.92, 1.15, 1.11, 0.6, 0.92],
+    apt: 'B C S D C C S A', bal: [0.9, 1.22, 1.11, 0.59, 1.01],
     chain: ['archer', 'ranger', 'sharpshooter', 'windArcher', 'godslayer'],
     names: ['궁수', '레인저', '저격수', '바람의 사수', '천궁'],
     descs: [
@@ -149,7 +149,7 @@ export const S2_LINES: Record<BaseJob, Line> = {
     ],
   },
   priest: {
-    apt: 'A A A A B B C C', bal: [0.96, 0.87, 0.83, 0.99, 1.34],
+    apt: 'A A A A B B C C', bal: [0.92, 0.87, 0.8, 0.99, 1.31],
     chain: ['priest', 'paladin', 'crusader', 'templar', 'avatar'],
     names: ['성직자', '성기사', '성전사', '심판관', '대천사'],
     descs: [

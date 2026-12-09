@@ -75,8 +75,8 @@ if (mode === 'mon') {
   for (let f = 1; f <= MAX_FLOOR; f++) {
     const boss = zoneOf(f).boss.floor === f;
     const t = boss ? TARGET - 0.2 : TARGET;
-    let lo = 0.2, hi = 5;
-    for (let i = 0; i < 8; i++) {
+    let lo = 0.03, hi = 5;
+    for (let i = 0; i < 10; i++) {
       const mid = Math.sqrt(lo * hi);
       S2_CURVE[f] = mid;
       const r = BASES.reduce((a, b) => a + rate(b, f), 0) / 4;
@@ -90,7 +90,7 @@ if (mode === 'mon') {
 } else if (mode === 'shape') {
   // 보스 층마다: HP·피해 비율 r을 바꿔 보며 직업 간 차이가 가장 작은 r을 고르고, 평균은 목표-20%p로 다시 맞춘다
   const t = TARGET - 0.2;
-  const fitK = (f: number) => { let lo = 0.2, hi = 5; for (let i = 0; i < 6; i++) { const mid = Math.sqrt(lo * hi); S2_CURVE[f] = mid; const r = BASES.reduce((a, b) => a + rate(b, f), 0) / 4; if (r > t) lo = mid; else hi = mid; } S2_CURVE[f] = +Math.sqrt(lo * hi).toFixed(3); };
+  const fitK = (f: number) => { let lo = 0.03, hi = 5; for (let i = 0; i < 6; i++) { const mid = Math.sqrt(lo * hi); S2_CURVE[f] = mid; const r = BASES.reduce((a, b) => a + rate(b, f), 0) / 4; if (r > t) lo = mid; else hi = mid; } S2_CURVE[f] = +Math.sqrt(lo * hi).toFixed(3); };
   for (let f = 1; f <= MAX_FLOOR; f++) {
     if (zoneOf(f).boss.floor !== f) continue;
     let best = { r: 1, spread: 9, k: S2_CURVE[f] };

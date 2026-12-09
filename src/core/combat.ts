@@ -158,9 +158,9 @@ export const PVP_HEAL = 0.5;
 export function runBattle(ctx: BattleContext): boolean {
   const { rng, log } = ctx;
   for (const e of ctx.enemies) {
-    if (e.passives.has('bulwark')) log.push({ t: 'special', who: e.name, text: '수하들의 결계가 보스를 감싼다 (수하가 살아있는 동안 보스 피해 -70%)' });
-    if (e.passives.has('rampage')) log.push({ t: 'special', who: e.name, text: '시간이 갈수록 광폭해진다 (라운드마다 공격 +12%)' });
-    if (e.passives.has('mender')) log.push({ t: 'special', who: e.name, text: '살아있는 동안 매 라운드 보스 HP 9%를 치유한다' });
+    if (e.passives.has('bulwark')) log.push({ t: 'special', who: e.name, text: '수하들의 결계가 보스를 감싼다 (수하 1명당 보스 피해 -25%)' });
+    if (e.passives.has('rampage')) log.push({ t: 'special', who: e.name, text: '시간이 갈수록 광폭해진다 (라운드마다 공격 +6%)' });
+    if (e.passives.has('mender')) log.push({ t: 'special', who: e.name, text: '살아있는 동안 매 라운드 보스 HP 4%를 치유한다' });
   }
   const limit = ctx.maxRounds ?? MAX_ROUNDS;
   if (ctx.rep) {
@@ -284,11 +284,11 @@ function endOfRound(ctx: BattleContext) {
   for (const e of alive(ctx.enemies)) {
     if (e.passives.has('rampage')) {
       e.rampage = (e.rampage ?? 0) + 1;
-      const v = 12 * e.rampage;
+      const v = 6 * e.rampage;
       addBuff(e, { id: 'rampage', label: '광폭', mods: [{ key: 'atk', kind: 'pct', value: v }, { key: 'mag', kind: 'pct', value: v }], turns: 999 });
       if (e.rampage % 3 === 0) ctx.log.push({ t: 'special', who: e.name, text: `점점 더 광폭해진다! (공격 +${v}%)` });
     }
-    if (e.passives.has('mender') && boss && boss !== e && boss.hp < boss.maxHp) heal(ctx, e, boss, boss.maxHp * 0.09);
+    if (e.passives.has('mender') && boss && boss !== e && boss.hp < boss.maxHp) heal(ctx, e, boss, boss.maxHp * 0.04);
   }
   // 보물 고블린: 4라운드가 지나면 도망
   for (const e of alive(ctx.enemies)) if (e.passives.has('flee') && ctx.round >= 4) {
@@ -528,7 +528,9 @@ export function addBuff(t: Combatant, b: Buff) {
 }
 
 function applyStatus(ctx: BattleContext, src: Combatant, t: Combatant, s: { type: StatusType; turns: number; chance: number }) {
-  if (!t.alive || !ctx.rng.chance(s.chance)) return;
+  // 시즌 2: 혼자 싸우는 캐릭터는 기절·침묵 확률 절반 (한 번 걸리면 아무것도 못 해서)
+  const soloHalf = t.side === 'party' && !ctx.pvp && ctx.party.length === 1 && (s.type === 'stun' || s.type === 'silence');
+  if (!t.alive || !ctx.rng.chance(soloHalf ? s.chance / 2 : s.chance)) return;
   if ((s.type === 'stun' || s.type === 'silence') && t.tags.has('boss')) return; // 보스 기절·침묵 면역 (레이드는 무력화 게이지로)
   const st = eff(src).stats;
   const power = s.type === 'poison' ? st.atk * 0.35 : s.type === 'burn' ? Math.max(st.mag, st.atk) * 0.35 : 0;
@@ -569,9 +571,10 @@ export function dealDamage(ctx: BattleContext, a: Combatant, t: Combatant, e: Ex
   if (crit) dmg *= 1.5 + sa.extra.critDmg;
   dmg *= Math.max(0.2, 1 + st.extra.dmgTaken / 100);
   if (e.scale === 'mag') dmg *= Math.max(0.3, 1 + st.extra.magTaken / 100);
-  // 결계: 다른 적이 살아있으면 피해 -70%
-  const bw = t.passives.has('bulwark') && alive(allies(ctx, t)).some((x) => x !== t && !x.tags.has('prison'));
-  if (bw) dmg *= 0.3;
+  // 결계 (시즌 2 1인 기준): 살아있는 수하 1명당 보스 피해 -25% (최대 -60%)
+  const guards = t.passives.has('bulwark') ? alive(allies(ctx, t)).filter((x) => x !== t && !x.tags.has('prison')).length : 0;
+  const bw = guards > 0;
+  if (bw) dmg *= Math.max(0.4, 1 - 0.25 * guards);
   ctx.hit = { mag: e.scale === 'mag' || (e.scale !== 'atk' && a.attackScale === 'mag'), bulwark: bw };
   dmg = Math.max(1, Math.round(dmg));
 

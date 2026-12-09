@@ -36,6 +36,8 @@ export interface Combatant {
   status: Partial<Record<StatusType, { turns: number; power: number }>>;
   taunt: number;
   slots: SkillSlot[];
+  /** 스킬 재사용 대기 (남은 턴) */
+  cds: Record<string, number>;
   skillChance: number;    // 몬스터 전용
   attackScale: 'atk' | 'mag';
   evadeBase: number;
@@ -62,7 +64,7 @@ export function fromCharacter(ch: Character, partyMods: Modifier[]): Combatant {
   return {
     id: ch.uid, name: ch.name, side: 'party', base: stats, extra, conditional: mods.conditional,
     passives: new Set(mods.passives), hp: maxHp, maxHp, mp: maxMp, maxMp, buffs: [], status: {}, taunt: 0,
-    slots: ch.skillSlots, skillChance: 100, attackScale: JOBS[ch.jobId].base === 'mage' ? 'mag' : 'atk',
+    slots: ch.skillSlots, cds: {}, skillChance: 100, attackScale: JOBS[ch.jobId].base === 'mage' ? 'mag' : 'atk',
     evadeBase: 0, tags: new Set(), alive: true, flags: { bastionLeft: 2 }, char: ch, row, pref: ch.target ?? 'auto',
   };
 }
@@ -79,7 +81,7 @@ export function fromMonster(def: MonsterDef, floor: number, tune?: number): Comb
   const maxHp = Math.round(base.hp);
   return {
     id: `${def.id}#${monSeq++}`, name: def.name, side: 'enemy', base, extra: zeroExtras(), conditional: [],
-    hp: maxHp, maxHp, mp: 0, maxMp: 0, buffs: [], status: {}, taunt: 0, slots: def.skills, skillChance: def.skillChance,
+    hp: maxHp, maxHp, mp: 0, maxMp: 0, buffs: [], status: {}, taunt: 0, slots: def.skills, cds: {}, skillChance: def.skillChance,
     attackScale: def.attackScale, evadeBase: def.evade ?? 0, tags: new Set(def.tags), alive: true, flags: {}, mdef: def,
     passives: new Set(def.passives ?? []), lvl: floorLevel(floor), dmgComp: defComp(floor),
   };
@@ -240,6 +242,8 @@ export function usableSkills(ctx: BattleContext, c: Combatant): { skillId: strin
 export const endRound = (ctx: BattleContext) => endOfRound(ctx);
 
 function endOfRound(ctx: BattleContext) {
+  // 스킬 재사용 대기 1턴씩 줄이기
+  for (const c of [...ctx.party, ...ctx.enemies]) for (const k in c.cds) if (c.cds[k] > 0) c.cds[k]--;
   for (const side of ctx.pvp ? [ctx.party, ctx.enemies] : [ctx.party]) {
     // 기적: 쓰러진 아군 전원 부활 (탐험당 1회)
     const saint = alive(side).find((p) => p.passives.has('miracle') && !p.flags.miracleUsed);
@@ -306,7 +310,7 @@ function act(ctx: BattleContext, c: Combatant, forced?: string) {
   if (forced && forced !== 'attack') {
     const sk = SKILLS[forced];
     const cost = sk ? mpCost(ctx, c, sk) : Infinity;
-    if (sk && c.slots.some((x) => x.skillId === forced) && c.mp >= cost && skillUsable(ctx, c, sk)) { c.mp -= cost; useSkill(ctx, c, sk); return; }
+    if (sk && c.slots.some((x) => x.skillId === forced) && c.mp >= cost && !(c.cds[forced] > 0) && skillUsable(ctx, c, sk)) { c.mp -= cost; if (sk.cd) c.cds[forced] = sk.cd; useSkill(ctx, c, sk); return; }
   }
   const trySkills = forced !== 'attack' && (c.side === 'party' || ctx.rng.chance(c.skillChance));
   if (trySkills) {
@@ -315,9 +319,11 @@ function act(ctx: BattleContext, c: Combatant, forced?: string) {
       if (!sk) continue;
       const cost = mpCost(ctx, c, sk);
       if (c.mp < cost) continue;
+      if (c.cds[sk.id] > 0) continue;
       if (!checkCondition(ctx, c, sk, slot.condition ?? sk.defaultCondition)) continue;
       if (!skillUsable(ctx, c, sk)) continue;
       c.mp -= cost;
+      if (sk.cd) c.cds[sk.id] = sk.cd;
       useSkill(ctx, c, sk);
       return;
     }

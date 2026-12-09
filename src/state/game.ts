@@ -1,4 +1,4 @@
-import { advanceJob, canAdvance, createHero, gainExp, levelCap, newUid, syncSkillSlots } from '../core/character';
+import { advanceJob, canAdvance, createHero, gainExp, levelCap, newUid, syncSkillSlots, unlockedSkills } from '../core/character';
 import { expToNext, finalStats, partyMods } from '../core/stats';
 import { COMMON_TRAITS } from '../data/traits';
 import { CARD_DUN_DIFF, CARD_DUN_LIMIT, cardDunLevel, type CardDunDiff, DEFAULT_SETTINGS, Expedition, RIFT_FLOORS, type ExpeditionSettings, rollEquip, rollSetEquip } from '../core/dungeon';
@@ -17,7 +17,9 @@ import { COSMETICS, COS_BY_ID, FREE_HEADS, MERC_KINDS, raidCosmetics, type Avata
 import { ACHS, ACH_BY_ID, ACH_MS, ACH_REWARD, achPoints, achReady, titleMods, unlockedTitles, TITLE_BY_ID } from '../data/achievements';
 import { EGG_PRICE, PET_BY_ID, PET_EVO_GOLD, PET_GRADE_NAME, PET_MAX_STARS, hatch, petMods, petSellPrice, type Pet } from '../data/pets';
 import { charPower, partyPower } from '../core/power';
-import { JOBS } from '../data/jobs';
+import { JOBS, s2JobOf } from '../data/jobs';
+import { S2_SKILLS } from '../data/s2skills';
+import { SKILLS } from '../data/skills';
 import { AWAKEN_COST, CARD_BY_ID, CARD_SETS, DECK_SIZE, cardValue, MAX_AWAKEN, cardMods, openPack, type OwnedCard } from '../data/cards';
 import { MERC_BY_ID } from '../data/mercenaries';
 import { QUESTS, rewardText, type QuestView } from '../data/quests';
@@ -396,6 +398,19 @@ export function advance(s: GameState, uid: string, to: JobId): Result {
   advanceJob(c, to);
   news(s, `${c.name}이(가) ${JOBS[to].name}(으)로 전직했다!`);
   return { ok: true, msg: `${JOBS[to].name} 전직!` };
+}
+
+/** 스킬 장착: idx 칸에 넣는다 (이미 다른 칸에 있으면 자리를 바꾼다) */
+export function equipSkill(s: GameState, uid: string, skillId: string, idx: number): Result {
+  const c = byUid(s, uid);
+  if (!c) return fail('캐릭터를 찾을 수 없습니다');
+  if (!unlockedSkills(c).includes(skillId)) return fail('아직 배우지 않은 스킬이에요');
+  const at = Math.max(0, Math.min(c.skillSlots.length - 1, idx));
+  const cur = c.skillSlots.findIndex((x) => x.skillId === skillId);
+  const slot = { skillId, condition: SKILLS[skillId].defaultCondition };
+  if (cur >= 0) [c.skillSlots[cur], c.skillSlots[at]] = [c.skillSlots[at], c.skillSlots[cur]];
+  else c.skillSlots[at] = slot;
+  return { ok: true, msg: `${SKILLS[skillId].name} 장착` };
 }
 
 export function moveSkill(s: GameState, uid: string, idx: number, dir: -1 | 1) {
@@ -981,6 +996,8 @@ export function migrate(raw: any): GameState | null {
   }
   if (me) s.party = [me.uid];
   s.board = []; s.boardLocks = []; delete s.guest; delete s.fish; delete s.mastery; delete (s as any).presets; delete (s as any).presetActive;
+  // 시즌 2: 옛 갈래 직업은 같은 차수의 새 직업으로, 스킬은 새 4칸 기본값으로
+  for (const c of s.roster) { const nj = s2JobOf(c.jobId); if (nj !== c.jobId || c.skillSlots.some((x) => !S2_SKILLS[x.skillId])) { c.jobId = nj; c.skillSlots = []; } }
   for (const c of s.roster) syncSkillSlots(c);
   if (s.title && !TITLE_BY_ID[s.title]) delete s.title;
   // 잠재 「치명타 확률」 줄 → 치명타 피해 (11/25)

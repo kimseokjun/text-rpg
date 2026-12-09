@@ -5,6 +5,7 @@ import type { MercDef } from '../data/mercenaries';
 import { Rng } from './rng';
 import { expToNext, MAX_LEVEL } from './stats';
 import type { Character, JobId, SkillSlot } from './types';
+import { S2_PRIORITY, S2_SKILLS, SKILL_SLOTS } from '../data/s2skills';
 
 let uidSeq = 0;
 export const newUid = (p: string) => `${p}_${Date.now().toString(36)}_${(uidSeq++).toString(36)}`;
@@ -13,34 +14,29 @@ export function unlockedSkills(c: Character): string[] {
   return JOBS[c.jobId].skills.filter((s) => s.level <= c.level).map((s) => s.skillId);
 }
 
-/** 기본 우선순위: 회복/보호 → 버프 → 광역 → 단일 강공 */
-const PRIORITY = [
-  'heavensGrace', 'grandHeal', 'cleanse', 'titanWall', 'aegis', 'sanctuary', 'greatHeal', 'heal', 'manaShield', 'vowOfImmortality', 'taunt', 'beastRoar', 'bless', 'curse', 'ironWall',
-  'deathCurse', 'armyOfDead', 'skeletonLegion', 'summonWolf', 'starfall', 'judgmentDay', 'dragonBreath', 'carnage', 'chainLightning', 'warCry', 'stampede',
-  'divineArrow', 'galeShot', 'holyBlade', 'arcaneNova', 'holyJudgment', 'bloodStorm',
-  'meteor', 'thunder', 'sweep', 'trap', 'skyArrow', 'vitalShot', 'bloodStrike', 'judgment', 'drainLife',
-  'poisonArrow', 'rapidFire', 'fireball', 'aimedShot', 'holyLight', 'smash',
-  // 보호막은 기본 맨 끝 (원하는 위치로 올려서 사용)
-  'divineBarrier', 'barrier',
-  // 방해 스킬: 평소엔 안 쓰고, 4인 레이드에서 직접 골라 보스 시전 끊기
-  'shieldBash', 'frostBind', 'silenceArrow', 'sealPrayer',
-];
 
+/** 시즌 2: 장착 4칸 기본값 = 생존 1 + 강화 1 + 공격 2 (모자라면 남은 것으로 채움) */
 export function defaultSkillSlots(c: Character): SkillSlot[] {
   const have = new Set(unlockedSkills(c));
-  return PRIORITY.filter((id) => have.has(id)).map((id) => ({ skillId: id, condition: SKILLS[id].defaultCondition }));
+  const order = S2_PRIORITY.filter((id) => have.has(id));
+  const kindOf = (id: string) => S2_SKILLS[id]?.kind;
+  const pick: string[] = [];
+  const take = (f: (id: string) => boolean, n: number) => { for (const id of order) if (pick.length < SKILL_SLOTS && n > 0 && !pick.includes(id) && f(id)) { pick.push(id); n--; } };
+  take((id) => kindOf(id) === 'surv' || (kindOf(id) === 'party' && SKILLS[id].effects.some((e) => e.type === 'heal' || e.type === 'shield')), 1);
+  take((id) => kindOf(id) === 'buff' || kindOf(id) === 'party', 1);
+  take((id) => kindOf(id) === 'atk', 2);
+  take(() => true, SKILL_SLOTS);
+  // 쓰는 순서: 생존 → 강화 → 공격(강한 것부터)
+  pick.sort((x, y) => order.indexOf(x) - order.indexOf(y));
+  return pick.map((id) => ({ skillId: id, condition: SKILLS[id].defaultCondition }));
 }
 
-/** 새로 해금된 스킬을 우선순위에 반영 (기존 순서는 유지) */
+/** 장착 스킬 정리: 못 쓰는 스킬은 빼고, 빈칸은 기본값으로 채운다 (최대 4칸, 순서 유지) */
 export function syncSkillSlots(c: Character) {
   const have = new Set(unlockedSkills(c));
-  const cur = c.skillSlots.filter((s) => have.has(s.skillId));
-  const curIds = new Set(cur.map((s) => s.skillId));
-  for (const def of defaultSkillSlots(c)) {
-    if (curIds.has(def.skillId)) continue;
-    const idx = PRIORITY.indexOf(def.skillId);
-    const at = cur.findIndex((s) => PRIORITY.indexOf(s.skillId) > idx);
-    cur.splice(at < 0 ? cur.length : at, 0, def);
+  const cur = c.skillSlots.filter((s) => have.has(s.skillId) && S2_SKILLS[s.skillId]).slice(0, SKILL_SLOTS);
+  if (cur.length < SKILL_SLOTS) {
+    for (const d of defaultSkillSlots(c)) if (cur.length < SKILL_SLOTS && !cur.some((s) => s.skillId === d.skillId)) cur.push(d);
   }
   c.skillSlots = cur;
 }

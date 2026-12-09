@@ -80,7 +80,7 @@ export interface FloorResult { floor: number; win: boolean; log: BattleEvent[]; 
 
 /** 한 번의 던전 탐험. UI는 runFloor()를 한 층씩 호출하고, 자동 모드는 runAuto() */
 /** 시즌 2 혼자 보정: 4인 파티 몫을 혼자 낸다. 배율은 밸런스 시뮬(src/cli/solosim.ts)로 맞춘다 */
-export const SOLO = { hp: 400, dmg: 350, def: 150 };
+export const SOLO = { hp: 500, dmg: 450, def: 200 };
 export function soloMods(): Modifier[] {
   return [
     { key: 'hp', kind: 'pct', value: SOLO.hp, scope: 'party' },

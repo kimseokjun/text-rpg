@@ -1,5 +1,6 @@
 import './style.css';
-import { canAdvance, levelCap, syncSkillSlots, MAX_TRANSCEND, TRANSCEND_NEED } from '../core/character';
+import { canAdvance, levelCap, syncSkillSlots, unlockedSkills, MAX_TRANSCEND, TRANSCEND_NEED } from '../core/character';
+import { S2_SKILLS, SKILL_KIND_NAME, SKILL_SLOTS } from '../data/s2skills';
 import { mitigation, rowOf } from '../core/combat';
 import { charPower, floorPower, hasHealer, noHealerFactor, partyPower, powerLevel } from '../core/power';
 import type { ExpeditionSettings, FloorResult } from '../core/dungeon';
@@ -2884,6 +2885,7 @@ function dailyResultPanel(ref: { id: string; stage: number; won: boolean }) {
 // ───────── 모달 ─────────
 let confirmJobReset: string | null = null;
 let charTab: 'equip' | 'skill' | 'trait' | 'cos' = 'equip';
+let skillSel: number | null = null;
 let charSlot: EquipSlot | null = null;
 const JOB_EMBLEM = (c: Character) => ({ warrior: '⚔️', mage: '🔮', archer: '🏹', priest: '✨' } as Record<string, string>)[JOBS[c.jobId].base] ?? '';
 function viewCharModal(uid: string) {
@@ -2893,8 +2895,14 @@ function viewCharModal(uid: string) {
   const { stats, extra } = finalStats(c);
   const merc = c.mercId ? MERC_BY_ID[c.mercId] : null;
   const inParty = s.party.includes(c.uid);
-  const skills = c.skillSlots.map((sl, i) => `<div class="sitem"><span class="n">${i + 1}</span><span class="t">${skillTip(sl.skillId)} <span class="small mute">MP ${SKILLS[sl.skillId].mp}${condText(sl.condition)}</span></span>
+  const kindTag = (id: string) => { const k = S2_SKILLS[id]?.kind; return k ? `<span class="tag">${SKILL_KIND_NAME[k]}</span>` : ''; };
+  const cdTxt = (id: string) => (SKILLS[id].cd ? `재사용 ${SKILLS[id].cd}턴` : `MP ${SKILLS[id].mp}`);
+  const sk4 = Math.min(skillSel ?? c.skillSlots.length - 1, Math.max(0, c.skillSlots.length - 1));
+  const skills = c.skillSlots.map((sl, i) => `<div class="sitem ${skillSel === i ? 'on' : ''}"><button class="linkb n" data-a="skillSel" data-i="${i}" aria-pressed="${skillSel === i}" title="이 칸을 골라 아래에서 바꿀 스킬을 누르세요">${i + 1}</button><span class="t">${kindTag(sl.skillId)} ${skillTip(sl.skillId)} <span class="small mute">${cdTxt(sl.skillId)}${condText(sl.condition)}</span></span>
     <button class="btn ghost sm" data-a="skillUp" data-uid="${esc(uid)}" data-i="${i}" aria-label="위로" ${i === 0 ? 'disabled' : ''}>↑</button><button class="btn ghost sm" data-a="skillDown" data-uid="${esc(uid)}" data-i="${i}" aria-label="아래로" ${i === c.skillSlots.length - 1 ? 'disabled' : ''}>↓</button></div>`).join('');
+  const learned = unlockedSkills(c).filter((id) => S2_SKILLS[id] && !c.skillSlots.some((x) => x.skillId === id))
+    .map((id) => `<div class="sitem"><span class="t">${kindTag(id)} ${skillTip(id)} <span class="small mute">${cdTxt(id)}</span></span><button class="btn sm" data-a="skillEquip" data-uid="${esc(uid)}" data-v="${esc(id)}" data-i="${sk4}">${sk4 + 1}번 칸에 장착</button></div>`).join('');
+  const locked = JOBS[c.jobId].skills.filter((x) => x.level > c.level).map((x) => `<div class="sitem lockedsk"><span class="t mute">${kindTag(x.skillId)} ${skillTip(x.skillId)}</span><span class="small mute">Lv.${x.level}</span></div>`).join('');
   const passives = JOBS[c.jobId].passives.map((p) => `<div class="sitem"><span class="t"><b>${esc(p.name)}</b> <span class="small mute">${esc(p.desc)}</span></span><span class="small ${p.level <= c.level ? '' : 'mute'}">${p.level <= c.level ? '습득' : `Lv.${p.level}`}</span></div>`).join('');
   const nextSkills = JOBS[c.jobId].skills.filter((x) => x.level > c.level).map((x) => `${skillTip(x.skillId)}(Lv.${x.level})`).join(', ');
   const sel = charSlot && c.equipment ? charSlot : null;
@@ -2949,7 +2957,9 @@ function viewCharModal(uid: string) {
     ${slotDetail}
     <div class="row" style="justify-content:space-between;margin-top:10px;flex-wrap:wrap;gap:6px"><details class="help"><summary title="도움말">?</summary><p class="small mute">장비 칸을 누르면 자세히 보고 바꿀 수 있어요. 자동 장착은 가방 장비 중 전투력이 가장 높아지는 걸로 7칸을 채워요.</p></details><span class="row" style="gap:6px"><button class="btn ghost sm" data-a="unequipAll" data-uid="${esc(uid)}">전체 해제</button><button class="btn sm" data-a="autoEquip" data-uid="${esc(uid)}">자동 장착</button></span></div>
     ${setStatus(c)}` : charTab === 'cos' ? mercCosPanel(c) : charTab === 'skill' ? `
-    <div class="sec" style="margin-top:0"><h3>스킬 우선순위</h3><p class="small mute">위에서부터 조건이 맞고 MP가 되는 스킬을 씁니다.${nextSkills ? ` 다음 해금: ${nextSkills}` : ''}</p><div class="slist">${skills}</div></div>
+    <div class="sec" style="margin-top:0"><h3>장착 스킬 ${c.skillSlots.length}/${SKILL_SLOTS}</h3><p class="small mute">위에서부터 조건이 맞고 재사용 대기가 끝난 스킬을 씁니다. 번호를 눌러 칸을 고르고, 아래에서 바꿀 스킬을 누르세요.</p><div class="slist">${skills}</div></div>
+    ${learned ? `<div class="sec"><h3>배운 스킬</h3><div class="slist">${learned}</div></div>` : ''}
+    ${locked ? `<div class="sec"><h3>앞으로 배울 스킬</h3><div class="slist">${locked}</div></div>` : ''}
     <div class="sec"><h3>패시브</h3><div class="slist">${passives}</div></div>` : `
     <p class="small" style="margin:0 0 10px">${esc(JOBS[c.jobId].desc)}</p>
     ${adv}
@@ -3117,6 +3127,8 @@ app.addEventListener('click', (ev) => {
     case 'setRow': commit(G.setRow(s!, d.uid!, d.v as Row)); break;
     case 'setTarget': commit(G.setTarget(s!, d.uid!, d.v as TargetPref)); break;
     case 'advance': commit(G.advance(s!, d.uid!, d.job as any)); break;
+    case 'skillSel': skillSel = skillSel === Number(d.i) ? null : Number(d.i); renderModal(); break;
+    case 'skillEquip': { const r = G.equipSkill(s!, d.uid!, d.v!, Number(d.i)); skillSel = null; commit(r); break; }
     case 'skillUp': G.moveSkill(s!, d.uid!, Number(d.i), -1); commit(); break;
     case 'skillDown': G.moveSkill(s!, d.uid!, Number(d.i), 1); commit(); break;
     case 'unequipE': commit(G.unequip(s!, d.uid!, d.slot as EquipSlot)); break;

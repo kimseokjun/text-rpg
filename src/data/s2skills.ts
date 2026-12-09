@@ -1,0 +1,186 @@
+/**
+ * 시즌 2 스킬: 직업마다 액티브 10개 + 패시브 5개, 전직은 갈래 없이 한 줄.
+ * 액티브는 4개를 골라 장착한다 (SKILL_SLOTS). MP 대신 재사용 대기(cd, 턴)로 쓴다. 기획서 「스킬 (시즌 2 새로 짬)」.
+ * 숫자는 src/cli/solosim.ts로 직업 간 차이가 ±10%p 안이 되게 맞춘다.
+ */
+import type { BaseJob, JobId, Modifier, SkillDef } from '../core/types';
+import type { PassiveUnlock, SkillUnlock } from './jobs';
+
+export const SKILL_SLOTS = 4;
+
+const pct = (key: Modifier['key'], value: number, extra: Partial<Modifier> = {}): Modifier => ({ key, kind: 'pct', value, ...extra });
+const flat = (key: Modifier['key'], value: number, extra: Partial<Modifier> = {}): Modifier => ({ key, kind: 'flat', value, ...extra });
+
+/** 스킬 종류 (화면 표시·필터용) */
+export type SkillKind = 'atk' | 'surv' | 'buff' | 'party';
+export const SKILL_KIND_NAME: Record<SkillKind, string> = { atk: '공격', surv: '생존', buff: '강화', party: '파티' };
+
+type Def = SkillDef & { kind: SkillKind };
+const sk = (d: Def) => d;
+
+export const S2_SKILLS: Record<string, Def> = {
+  // ── 전사: 근접 난타 + 흡혈 ──
+  w_bash: sk({ id: 'w_bash', name: '강타', kind: 'atk', mp: 0, cd: 2, effects: [{ type: 'damage', scale: 'atk', power: 1.8, target: 'single' }] }),
+  w_whirl: sk({ id: 'w_whirl', name: '회전 베기', kind: 'atk', mp: 0, cd: 3, effects: [{ type: 'damage', scale: 'atk', power: 1.0, target: 'all' }], defaultCondition: { type: 'enemyCount', min: 2 } }),
+  w_bloodlust: sk({ id: 'w_bloodlust', name: '피의 갈망', kind: 'surv', mp: 0, cd: 3, effects: [{ type: 'damage', scale: 'atk', power: 1.6, target: 'single', lifestealPct: 50 }] }),
+  w_charge: sk({ id: 'w_charge', name: '돌진', kind: 'atk', mp: 0, cd: 4, effects: [{ type: 'damage', scale: 'atk', power: 1.5, target: 'single', status: { type: 'stun', turns: 1, chance: 50 } }] }),
+  w_fury: sk({ id: 'w_fury', name: '분노 폭발', kind: 'atk', mp: 0, cd: 4, effects: [{ type: 'damage', scale: 'atk', power: 2.6, target: 'single' }] }),
+  w_warcry: sk({ id: 'w_warcry', name: '전쟁의 함성', kind: 'party', mp: 0, cd: 7, effects: [{ type: 'buff', target: 'party', mods: [pct('atk', 25)], turns: 3 }], defaultCondition: { type: 'notActive' } }),
+  w_ironwall: sk({ id: 'w_ironwall', name: '철벽', kind: 'surv', mp: 0, cd: 6, effects: [{ type: 'taunt', turns: 2 }, { type: 'buff', target: 'self', mods: [pct('dmgTaken', -50)], turns: 2 }], defaultCondition: { type: 'selfHpBelow', pct: 50 } }),
+  w_quake: sk({ id: 'w_quake', name: '대지 가르기', kind: 'atk', mp: 0, cd: 5, effects: [{ type: 'damage', scale: 'atk', power: 1.6, target: 'all' }, { type: 'debuff', target: 'all', mods: [pct('def', -20)], turns: 3 }] }),
+  w_godmode: sk({ id: 'w_godmode', name: '투신 강림', kind: 'buff', mp: 0, cd: 8, effects: [{ type: 'buff', target: 'self', mods: [pct('atk', 20)], turns: 4, flag: 'extraHit' }], defaultCondition: { type: 'notActive' } }),
+  w_cataclysm: sk({ id: 'w_cataclysm', name: '천지 붕괴', kind: 'atk', mp: 0, cd: 7, effects: [{ type: 'damage', scale: 'atk', power: 3.4, target: 'all' }] }),
+
+  // ── 마법사: 광역 폭딜 + 마나 보호막 ──
+  m_fireball: sk({ id: 'm_fireball', name: '화염구', kind: 'atk', mp: 0, cd: 2, effects: [{ type: 'damage', scale: 'mag', power: 1.6, target: 'single', status: { type: 'burn', turns: 3, chance: 60 } }] }),
+  m_bolt: sk({ id: 'm_bolt', name: '번개', kind: 'atk', mp: 0, cd: 2, effects: [{ type: 'damage', scale: 'mag', power: 0.8, target: 'single', hits: 3 }] }),
+  m_manashield: sk({ id: 'm_manashield', name: '마나 보호막', kind: 'surv', mp: 0, cd: 6, effects: [{ type: 'buff', target: 'self', mods: [], turns: 3, flag: 'manaShield' }], defaultCondition: { type: 'notActive' } }),
+  m_icespear: sk({ id: 'm_icespear', name: '얼음 창', kind: 'atk', mp: 0, cd: 3, effects: [{ type: 'damage', scale: 'mag', power: 1.8, target: 'single' }, { type: 'debuff', target: 'single', mods: [pct('agi', -30)], turns: 2 }] }),
+  m_meteor: sk({ id: 'm_meteor', name: '메테오', kind: 'atk', mp: 0, cd: 5, effects: [{ type: 'damage', scale: 'mag', power: 2.0, target: 'all' }] }),
+  m_amplify: sk({ id: 'm_amplify', name: '마력 증폭', kind: 'party', mp: 0, cd: 7, effects: [{ type: 'buff', target: 'party', mods: [pct('mag', 25)], turns: 3 }], defaultCondition: { type: 'notActive' } }),
+  m_timestop: sk({ id: 'm_timestop', name: '시간 정지', kind: 'surv', mp: 0, cd: 8, effects: [{ type: 'debuff', target: 'all', mods: [], turns: 1, status: { type: 'stun', turns: 1, chance: 70 } }] }),
+  m_chain: sk({ id: 'm_chain', name: '연쇄 번개', kind: 'atk', mp: 0, cd: 4, effects: [{ type: 'damage', scale: 'mag', power: 1.7, target: 'all' }] }),
+  m_starfall: sk({ id: 'm_starfall', name: '별의 낙하', kind: 'atk', mp: 0, cd: 7, effects: [{ type: 'damage', scale: 'mag', power: 3.6, target: 'all' }] }),
+  m_overload: sk({ id: 'm_overload', name: '원소 폭주', kind: 'buff', mp: 0, cd: 8, effects: [{ type: 'buff', target: 'self', mods: [pct('skillDmg', 40), pct('mag', 15)], turns: 3 }], defaultCondition: { type: 'notActive' } }),
+
+  // ── 궁수: 빠른 연사 + 회피 ──
+  a_rapid: sk({ id: 'a_rapid', name: '연사', kind: 'atk', mp: 0, cd: 2, effects: [{ type: 'damage', scale: 'atk', power: 0.7, target: 'single', hits: 3 }] }),
+  a_poison: sk({ id: 'a_poison', name: '독화살', kind: 'atk', mp: 0, cd: 3, effects: [{ type: 'damage', scale: 'atk', power: 1.2, target: 'single', status: { type: 'poison', turns: 3, chance: 80 } }] }),
+  a_windwalk: sk({ id: 'a_windwalk', name: '바람 걸음', kind: 'surv', mp: 0, cd: 6, effects: [{ type: 'buff', target: 'self', mods: [flat('evade', 30)], turns: 3 }], defaultCondition: { type: 'notActive' } }),
+  a_rain: sk({ id: 'a_rain', name: '화살비', kind: 'atk', mp: 0, cd: 3, effects: [{ type: 'damage', scale: 'atk', power: 1.1, target: 'all' }], defaultCondition: { type: 'enemyCount', min: 2 } }),
+  a_snipe: sk({ id: 'a_snipe', name: '저격', kind: 'atk', mp: 0, cd: 4, effects: [{ type: 'damage', scale: 'atk', power: 2.8, target: 'single', guaranteedCrit: true }] }),
+  a_mark: sk({ id: 'a_mark', name: '사냥꾼의 표식', kind: 'party', mp: 0, cd: 6, effects: [{ type: 'debuff', target: 'single', mods: [pct('dmgTaken', 25)], turns: 3 }], defaultCondition: { type: 'notActive' } }),
+  a_firstaid: sk({ id: 'a_firstaid', name: '응급 처치', kind: 'surv', mp: 0, cd: 5, effects: [{ type: 'heal', target: 'lowestAlly', pctMaxHp: 30 }], defaultCondition: { type: 'selfHpBelow', pct: 50 } }),
+  a_pierce: sk({ id: 'a_pierce', name: '관통 사격', kind: 'atk', mp: 0, cd: 4, effects: [{ type: 'damage', scale: 'atk', power: 1.6, target: 'all' }] }),
+  a_heaven: sk({ id: 'a_heaven', name: '천궁의 화살', kind: 'atk', mp: 0, cd: 7, effects: [{ type: 'damage', scale: 'atk', power: 5.0, target: 'single', critBonus: 30 }] }),
+  a_storm: sk({ id: 'a_storm', name: '폭풍 연사', kind: 'buff', mp: 0, cd: 8, effects: [{ type: 'buff', target: 'self', mods: [pct('atk', 15)], turns: 3, flag: 'extraHit' }], defaultCondition: { type: 'notActive' } }),
+
+  // ── 성직자 → 성기사: 신성 공격 + 자힐·보호막 ──
+  p_judge: sk({ id: 'p_judge', name: '심판의 빛', kind: 'atk', mp: 0, cd: 2, effects: [{ type: 'damage', scale: 'atk+mag', power: 1.4, target: 'single', undeadBonus: 0.8 }] }),
+  p_heal: sk({ id: 'p_heal', name: '치유의 기도', kind: 'party', mp: 0, cd: 4, effects: [{ type: 'heal', target: 'party', pctMaxHp: 30 }], defaultCondition: { type: 'allyHpBelow', pct: 60 } }),
+  p_shield: sk({ id: 'p_shield', name: '신성 보호막', kind: 'surv', mp: 0, cd: 5, effects: [{ type: 'shield', target: 'party', pctMaxHp: 25, turns: 3 }], defaultCondition: { type: 'allyHpBelow', pct: 80 } }),
+  p_smite: sk({ id: 'p_smite', name: '성스러운 일격', kind: 'atk', mp: 0, cd: 3, effects: [{ type: 'damage', scale: 'atk+mag', power: 1.6, target: 'single', lifestealPct: 30 }] }),
+  p_storm: sk({ id: 'p_storm', name: '신성한 폭풍', kind: 'atk', mp: 0, cd: 4, effects: [{ type: 'damage', scale: 'atk+mag', power: 1.5, target: 'all', undeadBonus: 0.5 }] }),
+  p_rain: sk({ id: 'p_rain', name: '축복의 비', kind: 'party', mp: 0, cd: 6, effects: [{ type: 'heal', target: 'party', pctMaxHp: 15 }, { type: 'buff', target: 'party', mods: [pct('dmgTaken', -15)], turns: 3 }], defaultCondition: { type: 'allyHpBelow', pct: 70 } }),
+  p_purge: sk({ id: 'p_purge', name: '정화의 불길', kind: 'atk', mp: 0, cd: 5, effects: [{ type: 'cleanse', pctMaxHp: 10 }, { type: 'damage', scale: 'atk+mag', power: 1.6, target: 'all' }] }),
+  p_angel: sk({ id: 'p_angel', name: '수호 천사', kind: 'party', mp: 0, cd: 8, effects: [{ type: 'shield', target: 'party', pctMaxHp: 45, turns: 3 }], defaultCondition: { type: 'allyHpBelow', pct: 50 } }),
+  p_heaven: sk({ id: 'p_heaven', name: '천상의 심판', kind: 'atk', mp: 0, cd: 7, effects: [{ type: 'damage', scale: 'atk+mag', power: 3.4, target: 'all', undeadBonus: 0.5 }] }),
+  p_archangel: sk({ id: 'p_archangel', name: '대천사 강림', kind: 'buff', mp: 0, cd: 8, effects: [{ type: 'buff', target: 'self', mods: [pct('atk', 50), pct('mag', 50), pct('healPower', 50)], turns: 4 }], defaultCondition: { type: 'notActive' } }),
+};
+
+/** 차수별로 열리는 레벨: 액티브 2개, 패시브 1개 */
+const ACT_LV: Record<1 | 2 | 3 | 4 | 5, [number, number]> = { 1: [1, 5], 2: [20, 30], 3: [50, 60], 4: [70, 80], 5: [90, 95] };
+const PAS_LV: Record<1 | 2 | 3 | 4 | 5, number> = { 1: 10, 2: 25, 3: 55, 4: 75, 5: 95 };
+
+interface Line {
+  /** 1~5차 직업 id */
+  chain: [JobId, JobId, JobId, JobId, JobId];
+  names: [string, string, string, string, string];
+  descs: [string, string, string, string, string];
+  /** 차수별 액티브 2개씩 */
+  acts: [string, string][];
+  /** 차수별 패시브 1개씩 */
+  pas: Omit<PassiveUnlock, 'level'>[];
+}
+
+export const S2_LINES: Record<BaseJob, Line> = {
+  warrior: {
+    chain: ['warrior', 'berserker', 'slaughterer', 'warlord', 'bloodGod'],
+    names: ['전사', '검투사', '검성', '전쟁군주', '투신'],
+    descs: [
+      '근접에서 적을 두들기고, 벤 만큼 피를 빨아 버틴다.',
+      '피의 갈망으로 베면서 회복하는 근접 투사.',
+      '분노를 칼끝에 실어 한 방을 노리는 검의 달인.',
+      '철벽으로 버티고 대지를 갈라 적 전체를 무너뜨린다.',
+      '신이 된 전사. 강림하면 두 번씩 벤다.',
+    ],
+    acts: [['w_bash', 'w_whirl'], ['w_bloodlust', 'w_charge'], ['w_fury', 'w_warcry'], ['w_ironwall', 'w_quake'], ['w_godmode', 'w_cataclysm']],
+    pas: [
+      { name: '근성', desc: 'HP 30% 이하일 때 받는 피해 -20%', mods: [pct('dmgTaken', -20, { when: 'selfHpBelow30' })] },
+      { name: '연속 베기', desc: '일반 공격 피해 +25%', mods: [pct('normalDmg', 25)] },
+      { name: '불굴', desc: '쓰러질 공격을 1회 HP 1로 버팀', passive: 'endure' },
+      { name: '피의 순환', desc: '최대 HP +15%', mods: [pct('hp', 15)] },
+      { name: '전장의 주인', desc: '잃은 HP 비율만큼 공격력 상승 (최대 +50%)', passive: 'berserkScale' },
+    ],
+  },
+  mage: {
+    chain: ['mage', 'elementalist', 'archmage', 'sage', 'starSage'],
+    names: ['마법사', '원소술사', '대마법사', '현자', '성좌의 마도사'],
+    descs: [
+      '불과 번개로 적을 태운다. 몸은 약하지만 화력이 강하다.',
+      '마나 보호막으로 버티며 얼음으로 적을 느리게 만든다.',
+      '메테오로 적 전체를 쓸어버리는 광역 화력의 정점.',
+      '시간을 멈추고 번개를 잇는 이치의 마법사.',
+      '별을 떨어뜨리는 마도사. 폭주하면 MP 없이 마법을 퍼붓는다.',
+    ],
+    acts: [['m_fireball', 'm_bolt'], ['m_manashield', 'm_icespear'], ['m_meteor', 'm_amplify'], ['m_timestop', 'm_chain'], ['m_starfall', 'm_overload']],
+    pas: [
+      { name: '마나 순환', desc: '마나 보호막이 받는 MP가 턴마다 3% 차오름', passive: 'manaRegen3' },
+      { name: '원소 공명', desc: '스킬 피해 +15%', mods: [pct('skillDmg', 15)] },
+      { name: '영혼 수확', desc: '적 처치 시 MP 10% 회복', passive: 'soulHarvest' },
+      { name: '마나 갑주', desc: '방어·마법 저항 +25%', mods: [pct('def', 25), pct('res', 25)] },
+      { name: '대마도', desc: '스킬 피해 +25%', mods: [pct('skillDmg', 25)] },
+    ],
+  },
+  archer: {
+    chain: ['archer', 'ranger', 'sharpshooter', 'windArcher', 'godslayer'],
+    names: ['궁수', '레인저', '저격수', '바람의 사수', '천궁'],
+    descs: [
+      '빠른 연사와 독화살로 적을 하나씩 끊어낸다.',
+      '바람처럼 피하며 화살비를 쏟는 사수.',
+      '표식을 새기고 급소를 꿰뚫는 저격수.',
+      '응급 처치로 버티며 적진을 관통하는 바람의 사수.',
+      '하늘을 가르는 화살. 보스를 잡기 위해 태어났다.',
+    ],
+    acts: [['a_rapid', 'a_poison'], ['a_windwalk', 'a_rain'], ['a_snipe', 'a_mark'], ['a_firstaid', 'a_pierce'], ['a_heaven', 'a_storm']],
+    pas: [
+      { name: '집중', desc: '치명타 확률 +10%p', mods: [flat('crit', 10)] },
+      { name: '바람의 가호', desc: '회피 +10%p', mods: [flat('evade', 10)] },
+      { name: '약점 포착', desc: '치명타 피해 +30%p', mods: [flat('critDmg', 0.3)] },
+      { name: '사냥 본능', desc: '보스·엘리트에게 주는 피해 +15%', mods: [pct('bossDmg', 15)] },
+      { name: '천궁', desc: '첫 턴 선공 + 턴 첫 공격 치명', passive: 'skyBow' },
+    ],
+  },
+  priest: {
+    chain: ['priest', 'paladin', 'crusader', 'templar', 'avatar'],
+    names: ['성직자', '성기사', '성전사', '심판관', '대천사'],
+    descs: [
+      '신성한 빛으로 적을 치고 스스로를 치유한다.',
+      '보호막을 두르고 벤 만큼 회복하는 성기사.',
+      '신성한 폭풍으로 적 전체를 정화하는 성전사.',
+      '불길로 해로운 기운을 태우고 수호 천사를 부른다.',
+      '하늘의 심판을 내리는 대천사. 쓰러져도 다시 일어선다.',
+    ],
+    acts: [['p_judge', 'p_heal'], ['p_shield', 'p_smite'], ['p_storm', 'p_rain'], ['p_purge', 'p_angel'], ['p_heaven', 'p_archangel']],
+    pas: [
+      { name: '신앙', desc: '회복량 +15%', mods: [pct('healPower', 15)] },
+      { name: '빛의 갑옷', desc: '받는 마법 피해 -15%', mods: [pct('magTaken', -15)] },
+      { name: '응징', desc: '받은 피해 30% 반사', passive: 'reflect30' },
+      { name: '성역', desc: '층 클리어 회복 +20%p', mods: [flat('floorRegen', 20)] },
+      { name: '신의 대리인', desc: '탐험당 1회 쓰러질 때 HP 30%로 일어섬', passive: 'immortalWill' },
+    ],
+  },
+};
+
+/** 직업 차수(1~5)까지 열린 스킬·패시브 (누적) */
+export function lineUnlocks(base: BaseJob, tier: 1 | 2 | 3 | 4 | 5): { skills: SkillUnlock[]; passives: PassiveUnlock[] } {
+  const L = S2_LINES[base];
+  const skills: SkillUnlock[] = [], passives: PassiveUnlock[] = [];
+  for (let t = 1 as 1 | 2 | 3 | 4 | 5; t <= tier; t = (t + 1) as 1 | 2 | 3 | 4 | 5) {
+    const [a, b] = L.acts[t - 1];
+    skills.push({ level: ACT_LV[t][0], skillId: a }, { level: ACT_LV[t][1], skillId: b });
+    passives.push({ level: PAS_LV[t], ...L.pas[t - 1] });
+    if (t === 5) break;
+  }
+  return { skills, passives };
+}
+
+/** 기본으로 장착할 4개를 고르는 우선순위 (생존 1개 + 강한 공격 위주) */
+export const S2_PRIORITY = [
+  'p_angel', 'p_heal', 'p_rain', 'p_shield', 'a_firstaid', 'w_ironwall', 'm_manashield', 'a_windwalk',
+  'w_godmode', 'a_storm', 'm_overload', 'p_archangel', 'w_warcry', 'm_amplify', 'a_mark',
+  'w_cataclysm', 'm_starfall', 'a_heaven', 'p_heaven', 'm_timestop',
+  'w_quake', 'm_chain', 'a_pierce', 'p_purge', 'm_meteor', 'p_storm', 'a_snipe', 'w_fury',
+  'w_bloodlust', 'p_smite', 'a_rain', 'm_icespear', 'w_charge', 'w_whirl',
+  'a_rapid', 'm_bolt', 'a_poison', 'm_fireball', 'p_judge', 'w_bash',
+];

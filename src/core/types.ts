@@ -104,6 +104,8 @@ export interface SkillDef {
   id: string;
   name: string;
   mp: number;
+  /** 시즌 2: 재사용 대기 (턴). 있으면 MP 대신 쿨타임으로 쓴다 */
+  cd?: number;
   effects: SkillEffect[];
   /** 기본 사용 조건 */
   defaultCondition?: Condition;

@@ -1,4 +1,5 @@
 import type { SkillDef } from '../core/types';
+import { S2_SKILLS } from './s2skills';
 
 const pct = (key: any, value: number) => ({ key, kind: 'pct' as const, value });
 
@@ -307,6 +308,9 @@ export const SKILLS: Record<string, SkillDef> = {
   m_summonGuard: { id: 'm_summonGuard', name: '근위병 호출', mp: 0, effects: [{ type: 'summon', monsterId: 'doomGuard', count: 1 }] },
 };
 
+// 시즌 2 스킬 (직업별 액티브 10개)
+Object.assign(SKILLS, S2_SKILLS);
+
 // ───────── 스킬 설명 (툴팁용, 효과 정의에서 자동 생성) ─────────
 const STAT_KO: Record<string, string> = { hp: 'HP', mp: 'MP', atk: '공격력', mag: '마력', def: '방어력', res: '마법저항', agi: '민첩', crit: '치명타율', dmgTaken: '받는 피해' };
 const SCALE_KO = { atk: '공격력', mag: '마력', 'atk+mag': '공격력+마력' } as const;
@@ -346,5 +350,5 @@ export function describeSkill(sk: SkillDef): string {
       case 'summon': return `소환`;
     }
   });
-  return `${parts.join(' / ')} · MP ${sk.mp}`;
+  return `${parts.join(' / ')} · ${sk.cd ? `재사용 ${sk.cd}턴` : `MP ${sk.mp}`}`;
 }

@@ -208,6 +208,9 @@ select,input[type=text],textarea{font:16px "Noto Sans KR",sans-serif;background:
 .sitem{display:flex;gap:8px;align-items:center;background:var(--panel);border-radius:8px;padding:6px 8px}
 .sitem .n{width:22px;text-align:center;color:var(--mute);font-variant-numeric:tabular-nums}
 .sitem .t{flex:1}
+.sitem.on{outline:2px solid var(--gold)}
+.sitem .linkb.n{min-width:32px;min-height:32px;border:1px solid var(--line, #4a3240);border-radius:6px;color:var(--gold)}
+.sitem.lockedsk{opacity:.6}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:30;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 16px;box-shadow:0 8px 30px rgba(0,0,0,.4);max-width:calc(100% - 32px)}
 .toast.bad{border-color:var(--bad)}
 /* 타이틀 */

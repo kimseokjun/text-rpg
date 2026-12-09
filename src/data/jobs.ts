@@ -1,4 +1,5 @@
 import type { BaseJob, JobId, Modifier, Passive, StatKey, Stats } from '../core/types';
+import { S2_LINES, lineUnlocks } from './s2skills';
 
 type Letter = 'S' | 'A' | 'B' | 'C' | 'D';
 const L: Record<Letter, number> = { S: 1.5, A: 1.25, B: 1.0, C: 0.8, D: 0.6 };
@@ -231,21 +232,31 @@ export const FIFTH_OF: Record<string, JobId> = {
   aegisLord: 'titan', warlord: 'bloodGod', sage: 'starSage', lich: 'deathLord',
   windArcher: 'godslayer', wildKing: 'dragonRider', templar: 'avatar', saint: 'seraph',
 };
-/** 지금 직업에서 고를 수 있는 다음 직업들 */
+// ───────── 시즌 2: 갈래 없는 한 줄 전직 ─────────
+// 각 계열 5개 직업은 이름·설명·스킬·패시브를 새로 쓴다. 나머지(옛 갈래) 직업은 옛 저장 변환용으로만 남는다.
+for (const base of Object.keys(S2_LINES) as BaseJob[]) {
+  const L = S2_LINES[base];
+  L.chain.forEach((id, i) => {
+    const tier = (i + 1) as 1 | 2 | 3 | 4 | 5;
+    const j = JOBS[id];
+    const u = lineUnlocks(base, tier);
+    JOBS[id] = { ...j, name: L.names[i], desc: L.descs[i], tier, base, parent: i ? L.chain[i - 1] : undefined, skills: u.skills, passives: u.passives };
+  });
+}
+/** 같은 계열·같은 차수의 시즌 2 직업 (옛 갈래 직업 변환) */
+export function s2JobOf(job: JobId): JobId {
+  const j = JOBS[job];
+  return S2_LINES[j.base].chain[j.tier - 1];
+}
+/** 지금 직업에서 고를 수 있는 다음 직업 (시즌 2: 하나) */
 export function advanceOptions(job: JobId): JobId[] {
   const j = JOBS[job];
-  if (j.tier === 1) return ADVANCE_OPTIONS[j.base];
-  if (j.tier === 2) return [THIRD_OF[job]];
-  if (j.tier === 3) return [FOURTH_OF[job]];
-  if (j.tier === 4) return [FIFTH_OF[job]];
-  return [];
+  const chain = S2_LINES[j.base].chain;
+  const i = chain.indexOf(job);
+  return i >= 0 && i < 4 ? [chain[i + 1]] : [];
 }
-/** 레벨에 맞는 최종 직업 경로 (시뮬레이션용) */
-export function jobAtLevel(base: BaseJob, level: number, branch = 0): JobId {
-  let j: JobId = base;
-  if (level >= 20) j = ADVANCE_OPTIONS[base][branch];
-  if (level >= 50) j = THIRD_OF[j];
-  if (level >= 70) j = FOURTH_OF[j];
-  if (level >= 90) j = FIFTH_OF[j];
-  return j;
+/** 레벨에 맞는 직업 (시뮬레이션용) */
+export function jobAtLevel(base: BaseJob, level: number, _branch = 0): JobId {
+  const chain = S2_LINES[base].chain;
+  return chain[level >= 90 ? 4 : level >= 70 ? 3 : level >= 50 ? 2 : level >= 20 ? 1 : 0];
 }

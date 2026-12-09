@@ -4,7 +4,7 @@ import { COMMON_TRAITS } from '../data/traits';
 import { CARD_DUN_DIFF, CARD_DUN_LIMIT, cardDunLevel, type CardDunDiff, DEFAULT_SETTINGS, Expedition, MAX_REPEAT, RIFT_FLOORS, type ExpeditionSettings, rollEquip, rollSetEquip } from '../core/dungeon';
 import { Rng } from '../core/rng';
 import { enhance as doEnhance, enhanceCost, hire as doHire, refreshSlotCost, rollBoard, rollCandidate, rosterLimit, type Candidate } from '../core/town';
-import { GRADE_NAME, RARITY_NAME, TARGET_NAME, type Grade, type Character, type Equip, type Modifier, type EquipSlot, EQUIP_SLOTS, wornSlots, type JobId, type Rarity, type Row, type TargetPref } from '../core/types';
+import { GRADE_NAME, RARITY_NAME, TARGET_NAME, type Grade, type Character, type Equip, type Modifier, type EquipSlot, EQUIP_SLOTS, wornSlots, type JobId, type BaseJob, type Rarity, type Row, type TargetPref } from '../core/types';
 import { EQUIP_BASES, EQUIP_BY_ID, OPTION_POOL, OPTION_SLOTS, POTIONS, MAX_POTIONS, RARITY_MULT, TIER_INFO, refineGoldCost, refineStoneCost, rollOption, rollLine, rollLines, convertCritLines, POT_NAME, POT_UP, POT_PITY, addRuneCost } from '../data/items';
 import { MAX_FLOOR, MONSTERS, floorName, regionOf } from '../data/monsters';
 import { R4, abyssLevel, r4Reward, r4Slot, r4Today, type R4BossId, type R4Diff } from '../data/raid4';
@@ -15,7 +15,7 @@ import { rewardScale } from '../data/monsters';
 import { MILESTONES, MILESTONE_SCALES, RAID_DIFF, RAID_DIFF_NAME, RAID_LIMIT, attemptReward, raidMaxHp, raidWeek, type RaidDiff } from '../data/raid';
 import { COSMETICS, COS_BY_ID, FREE_HEADS, MERC_KINDS, raidCosmetics, type AvatarLook, type AvatarState, type CosKind } from '../data/cosmetics';
 import { ACHS, ACH_BY_ID, ACH_MS, ACH_REWARD, achPoints, achReady, titleMods, unlockedTitles, TITLE_BY_ID } from '../data/achievements';
-import { EGG_PRICE, PET_BY_ID, PET_EVO_GOLD, PET_GRADE_NAME, PET_MAX_STARS, hatch, petMods, petSellPrice, type Pet } from '../data/pets';
+import { EGG_PRICE, PET_BY_ID, PET_EVO_GOLD, PET_GRADE_NAME, PET_MAX_STARS, hatch, petMods, petName, petSellPrice, petValue, type Pet } from '../data/pets';
 import { charPower, partyPower } from '../core/power';
 import { JOBS, s2JobOf } from '../data/jobs';
 import { S2_SKILLS } from '../data/s2skills';
@@ -36,6 +36,8 @@ export interface GameState {
   fish?: { caught: Record<string, number> };
   /** 시즌 2 자동 사냥: 켜짐 · 보스 자동 도전 · 남은 파밍 횟수 */
   hunt?: { on: boolean; autoBoss: boolean; farmLeft: number; drop?: number };
+  /** 시즌 2 스킬 책 */
+  skillBooks?: number;
   /** 시즌 2 골드 성장 레벨 */
   growth?: Partial<Record<GrowthKey, number>>;
   /** 숙련도 (생활 기술별 레벨·경험치, 최대 Lv.20) */
@@ -124,10 +126,12 @@ export const PARTY_MAX = 1;
 
 export const STONE_STOCK = 20;
 
-export function newGame(heroName: string): GameState {
+const START_WEAPON: Record<BaseJob, string> = { warrior: 'w_sword1', mage: 'w_staff1', archer: 'w_bow1', priest: 'w_mace1' };
+export function newGame(heroName: string, job: BaseJob = 'warrior'): GameState {
   const hero = createHero(heroName || '용사');
+  hero.jobId = job; hero.skillSlots = []; syncSkillSlots(hero);
   const rng = new Rng(Date.now());
-  hero.equipment.weapon = { uid: 'start_w', baseId: 'w_sword1', rarity: 1, enhance: 0, failStack: 0, options: [] };
+  hero.equipment.weapon = { uid: 'start_w', baseId: START_WEAPON[job], rarity: 1, enhance: 0, failStack: 0, options: [] };
   hero.equipment.armor = { uid: 'start_a', baseId: 'a_cloth1', rarity: 1, enhance: 0, failStack: 0, options: [] };
   return {
     v: SAVE_VERSION, heroName: hero.name, gold: 400, stones: 2, blessings: 0, refineStones: 0, pets: [], activePet: null, shards: 0, cores: 0, scales: 0, coreMerged: true, daily: { date: '', used: {}, cleared: {} }, raid: { week: 0, date: '', used: 0, dmg: {}, claimed: {}, everKilled: {}, best: 0 },
@@ -179,7 +183,7 @@ export function startDaily(s: GameState, id: string, stage: number, potions: str
   for (const p of pots) s.potions[p]--;
   const f = d.stageFloor(stage);
   bump(s, 'daily');
-  return new Expedition(withGuest(s), { ...DEFAULT_SETTINGS, startFloor: f, targetFloor: f, mode: 'advance', auto: true, retreatHpPct: 0, potions: pots, petMods: petPartyMods(s), daily: { id, stage } }, rngOf(s));
+  return new Expedition(withGuest(s), { ...DEFAULT_SETTINGS, startFloor: f, targetFloor: f, mode: 'advance', auto: true, retreatHpPct: 0, potions: pots, petMods: petPartyMods(s), pet: petStrike(s), daily: { id, stage } }, rngOf(s));
 }
 /** 소탕: 클리어한 단계는 전투 없이 보상 */
 export function sweepDaily(s: GameState, id: string, stage: number): Result {
@@ -229,7 +233,7 @@ export function startRaid(s: GameState, diff: RaidDiff, potions: string[]): Expe
   for (const p of pots) s.potions[p]--;
   const f = RAID_DIFF[diff].floor;
   bump(s, 'raid');
-  return new Expedition(partyChars(s), { ...DEFAULT_SETTINGS, startFloor: f, targetFloor: f, mode: 'advance', auto: true, retreatHpPct: 0, potions: pots, petMods: petPartyMods(s), raid: { diff, week: raidWeek(), hpLeft, maxHp: raidMaxHp(diff) } }, rngOf(s));
+  return new Expedition(partyChars(s), { ...DEFAULT_SETTINGS, startFloor: f, targetFloor: f, mode: 'advance', auto: true, retreatHpPct: 0, potions: pots, petMods: petPartyMods(s), pet: petStrike(s), raid: { diff, week: raidWeek(), hpLeft, maxHp: raidMaxHp(diff) } }, rngOf(s));
 }
 /** 레이드 결과 반영: 도전 보상 + 구간(25/50/75/처치) 보상 */
 function applyRaid(s: GameState, ex: Expedition): string[] {
@@ -304,6 +308,11 @@ export function craftSet(s: GameState, baseId: string): Result {
 export const activePet = (s: GameState) => s.pets.find((p) => p.uid === s.activePet);
 export const petPartyMods = (s: GameState) => [...petMods(activePet(s)), ...cardMods(s.cards ?? {}, s.deck ?? []).mods, ...titleMods(s.title), ...growthMods(s.growth)];
 /** 펫 효과까지 넣은 파티 전투력 */
+/** 시즌 2 펫 전투 보조: 데려간 펫이 라운드마다 주인 공격력의 일부로 공격 */
+export function petStrike(s: GameState): { name: string; power: number } | undefined {
+  const p = activePet(s);
+  return p ? { name: petName(p), power: +(0.1 + petValue(p) * 0.03).toFixed(2) } : undefined;
+}
 export const statePower = (s: GameState) => partyPower(partyChars(s), petPartyMods(s));
 function addPet(s: GameState, p: Omit<Pet, 'uid'>): Pet {
   bump(s, 'petSeq');
@@ -712,6 +721,24 @@ export function buyGrowth(s: GameState, key: GrowthKey, want: number): Result {
   return { ok: true, msg: `${g.name} Lv.${lv + n} (+${n})` };
 }
 
+// ───────── 시즌 2 스킬 레벨 ─────────
+export const SKILL_LV_MAX = 10;
+/** lv → lv+1에 드는 스킬 책 */
+export const skillLvCost = (lv: number) => lv;
+function grantBooks(s: GameState, n: number) { if (n > 0) s.skillBooks = (s.skillBooks ?? 0) + n; return n; }
+export function levelSkill(s: GameState, uid: string, skillId: string): Result {
+  const c = byUid(s, uid);
+  if (!c) return fail('캐릭터를 찾을 수 없습니다');
+  if (!unlockedSkills(c).includes(skillId)) return fail('아직 배우지 않은 스킬이에요');
+  const lv = c.skillLv?.[skillId] ?? 1;
+  if (lv >= SKILL_LV_MAX) return fail('이미 최대 레벨이에요');
+  const cost = skillLvCost(lv);
+  if ((s.skillBooks ?? 0) < cost) return fail(`스킬 책이 ${cost}권 필요해요 (보스를 잡으면 1권)`);
+  s.skillBooks = (s.skillBooks ?? 0) - cost;
+  c.skillLv = { ...c.skillLv, [skillId]: lv + 1 };
+  return { ok: true, msg: `${SKILLS[skillId].name} Lv.${lv + 1}` };
+}
+
 export function canTrain(s: GameState, c: Character): string | null {
   if (c.level >= levelCap(c)) return c.level >= 80 ? '최고 레벨이에요' : '전직해야 더 성장할 수 있어요';
   return null;
@@ -887,7 +914,7 @@ export function startExpedition(s: GameState, settings: ExpeditionSettings): Exp
   s.settings = { ...settings, potions: [] };
   if (settings.startFloor > maxStartFloor(s)) settings.startFloor = maxStartFloor(s);
   // 낮은 층 보상 감소는 같은 지역 기록 기준
-  return new Expedition(withGuest(s), { ...settings, potions, bestFloor: Math.min(s.maxFloor, regionEnd), petMods: petPartyMods(s), coreBossDone: coreBossToday(s) }, rngOf(s));
+  return new Expedition(withGuest(s), { ...settings, potions, bestFloor: Math.min(s.maxFloor, regionEnd), petMods: petPartyMods(s), pet: petStrike(s), coreBossDone: coreBossToday(s) }, rngOf(s));
 }
 
 export interface ExpeditionSummary {
@@ -909,6 +936,8 @@ export interface ExpeditionSummary {
   levelUps: { name: string; to: number }[];
   bosses: string[];
   newMaxFloor: boolean;
+  /** 시즌 2 스킬 책 (보스 처치마다 1권) */
+  books?: number;
 }
 
 const REASON: Record<string, string> = {
@@ -1020,7 +1049,7 @@ export function finishExpedition(s: GameState, ex: Expedition): ExpeditionSummar
     insured: !!ex.settings.insured,
     floor: ex.floor, repeat: ex.repeating, runs: ex.floorsCleared, gold: ex.loot.gold, exp: ex.loot.exp,
     stones: ex.loot.stones, blessings: ex.loot.blessings, refineStones: ex.loot.refineStones, runes: ex.loot.runes ?? 0, ess: ex.loot.ess ?? 0, cardPacks: ex.settings.multi ? 0 : ex.loot.cardPacks ?? 0, goblins: ex.goblins, shards: ex.loot.shards, cores: ex.loot.cores, equips: ex.loot.equips, levelUps,
-    bosses: ex.bossesKilled, newMaxFloor: newMax,
+    bosses: ex.bossesKilled, newMaxFloor: newMax, books: grantBooks(s, ex.bossesKilled.length),
   };
 }
 
@@ -1076,7 +1105,7 @@ export function startCardDun(s: GameState, diff: CardDunDiff): Expedition | stri
   s.cardDun = { date: kstDate(), used: cardDunUsed(s) + 1 };
   bump(s, 'cardDun');
   const level = cardDunLevel(diff, s.maxFloor || 0);
-  return new Expedition(partyChars(s), { ...DEFAULT_SETTINGS, startFloor: 1, targetFloor: RIFT_FLOORS, mode: 'advance', auto: true, retreatHpPct: 0, retreatOnDown: false, stopBeforeBoss: false, insured: true, potions: [], petMods: petPartyMods(s), rift: { level, packs: CARD_DUN_DIFF[diff].packs } }, rngOf(s));
+  return new Expedition(partyChars(s), { ...DEFAULT_SETTINGS, startFloor: 1, targetFloor: RIFT_FLOORS, mode: 'advance', auto: true, retreatHpPct: 0, retreatOnDown: false, stopBeforeBoss: false, insured: true, potions: [], petMods: petPartyMods(s), pet: petStrike(s), rift: { level, packs: CARD_DUN_DIFF[diff].packs } }, rngOf(s));
 }
 
 export function startTower(s: GameState): Expedition | string {
@@ -1085,7 +1114,7 @@ export function startTower(s: GameState): Expedition | string {
   if (!ok.ok) return ok.msg;
   const t = towerState(s).best + 1;
   bump(s, 'tower');
-  return new Expedition(partyChars(s), { ...DEFAULT_SETTINGS, startFloor: t, targetFloor: 1e9, mode: 'advance', auto: true, retreatHpPct: 0, retreatOnDown: false, stopBeforeBoss: false, insured: true, potions: [], petMods: petPartyMods(s), tower: true }, rngOf(s));
+  return new Expedition(partyChars(s), { ...DEFAULT_SETTINGS, startFloor: t, targetFloor: 1e9, mode: 'advance', auto: true, retreatHpPct: 0, retreatOnDown: false, stopBeforeBoss: false, insured: true, potions: [], petMods: petPartyMods(s), pet: petStrike(s), tower: true }, rngOf(s));
 }
 function applyTower(s: GameState, ex: Expedition): string[] {
   const st = towerState(s), lines: string[] = [];

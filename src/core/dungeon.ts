@@ -39,6 +39,8 @@ export interface ExpeditionSettings {
   duel?: { foes: Character[]; foeMods: Modifier[]; foeName: string };
   /** 오늘 이미 군단장의 핵을 받은 마왕성·마왕방 보스 id (보스마다 하루 첫 처치만 핵) */
   coreBossDone?: string[];
+  /** 시즌 2 펫 전투 보조 */
+  pet?: { name: string; power: number };
   /** 시즌 2 자동 사냥: 끝나면 결과 화면 없이 다음 사냥을 이어간다 */
   hunt?: boolean;
 }
@@ -186,7 +188,7 @@ export class Expedition {
       }
       nameUnique(enemies);
       log.push({ t: 'wave', floor: f, wave: w, enemies: enemies.map(snap), elite, boss: this.isBossFloor() });
-      const ctx = { rng: this.rng, log, party: this.party, enemies, round: 0, hasBoss: this.isBossFloor(), floor: f, rep: this.report };
+      const ctx = { rng: this.rng, log, party: this.party, enemies, round: 0, hasBoss: this.isBossFloor(), floor: f, rep: this.report, pet: this.settings.pet };
       const win = runBattle(ctx);
       if (!this.daily) this.collect(ctx.enemies.filter((e) => !e.alive), f);
       if (!win) {
@@ -238,7 +240,7 @@ export class Expedition {
     nameUnique(enemies);
     log.push({ t: 'wave', floor: t, wave: 1, enemies: enemies.map(snap), elite: !isTowerBoss(t), boss: isTowerBoss(t) });
     log.push({ t: 'special', who: `${t}층`, text: `${g.icon} ${g.name} — ${g.desc}` });
-    const ctx = { rng: this.rng, log, party: this.party, enemies, round: 0, hasBoss: enemies.some((e) => e.tags.has('boss')), floor: F, rep: this.report };
+    const ctx = { rng: this.rng, log, party: this.party, enemies, round: 0, hasBoss: enemies.some((e) => e.tags.has('boss')), floor: F, rep: this.report, pet: this.settings.pet };
     const win = runBattle(ctx);
     if (!win) { this.finish(this.party.some((c) => c.alive) ? 'timeout' : 'wipe'); return { floor: t, win: false, log }; }
     this.towerCleared = t;
@@ -272,7 +274,7 @@ export class Expedition {
     nameUnique(enemies);
     log.push({ t: 'wave', floor: t, wave: 1, enemies: enemies.map(snap), elite: t === 5, boss: t === RIFT_FLOORS });
     if (g) log.push({ t: 'special', who: `카드 던전 ${t}층`, text: `${g.icon} ${g.name} — ${g.desc}` });
-    const ctx = { rng: this.rng, log, party: this.party, enemies, round: 0, hasBoss: enemies.some((e) => e.tags.has('boss')), floor: F, rep: this.report };
+    const ctx = { rng: this.rng, log, party: this.party, enemies, round: 0, hasBoss: enemies.some((e) => e.tags.has('boss')), floor: F, rep: this.report, pet: this.settings.pet };
     const win = runBattle(ctx);
     this.collect(ctx.enemies.filter((e) => !e.alive), F);
     if (!win) { this.finish(this.party.some((c) => c.alive) ? 'timeout' : 'wipe'); return { floor: t, win: false, log }; }
@@ -302,7 +304,7 @@ export class Expedition {
     nameUnique(enemies);
     log.push({ t: 'wave', floor: f, wave: 1, enemies: enemies.map(snap), elite: false, boss: true });
     log.push({ t: 'special', who: boss.name, text: `${RAID_ROUNDS}라운드 안에 최대한 많은 피해를 입혀라! (남은 HP ${Math.round((r.hpLeft / r.maxHp) * 100)}%)` });
-    const ctx = { rng: this.rng, log, party: this.party, enemies, round: 0, hasBoss: true, floor: f, maxRounds: RAID_ROUNDS, rep: this.report };
+    const ctx = { rng: this.rng, log, party: this.party, enemies, round: 0, hasBoss: true, floor: f, maxRounds: RAID_ROUNDS, rep: this.report, pet: this.settings.pet };
     runBattle(ctx);
     this.raidDealt = Math.max(0, Math.round(r.hpLeft - Math.max(0, boss.hp)));
     this.raidKilled = !boss.alive;

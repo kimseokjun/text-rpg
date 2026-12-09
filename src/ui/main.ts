@@ -408,16 +408,18 @@ async function submitAuth() {
   if (authMode === 'signup') Cloud.logEvent('signup', '');
   toast(authMode === 'login' ? `${Cloud.username}님 어서 오세요` : '가입 완료!');
 }
+let newJob: BaseJob = 'warrior';
 function viewTitle() {
   return `<div class="title">
     <div class="scene">${townScene()}</div>
     <div class="tbox">
       <h1>지하묘지의 용병단</h1>
-      <p class="mute">마을 지하의 봉인된 묘지에서 마물이 올라오기 시작했다. 길드에서 용병을 모아 파티를 꾸리고, 던전 깊은 곳의 진실을 밝혀내자.</p>
+      <p class="mute">마을 지하의 봉인된 묘지에서 마물이 올라오기 시작했다. 홀로 검을 든 모험가가 되어 던전 깊은 곳의 진실을 밝혀내자.</p>
       ${CLOUD && !Cloud.session ? authForm() : `${CLOUD ? `<p class="small">접속 중: <b>${esc(Cloud.username)}</b> <button class="btn ghost sm" data-a="logout">로그아웃</button></p>` : ''}
       ${lastSave ? `<button class="btn" data-a="continue">이어하기 · ${esc(lastSave.heroName)} ${lastSave.day}일차</button>` : ''}
       <div class="panel grid">
         <div class="field"><label for="heroName">주인공 이름</label><input type="text" id="heroName" maxlength="8" placeholder="용사" value="킹"></div>
+        <div class="field"><span class="small mute">직업 (한 번 고르면 쭉 키워요)</span><div class="jobpick" role="radiogroup" aria-label="직업">${(['warrior', 'mage', 'archer', 'priest'] as BaseJob[]).map((b) => `<button type="button" role="radio" aria-checked="${newJob === b}" class="${newJob === b ? 'on' : ''}" data-a="pickJob" data-v="${b}">${charSprite(b, JOBS[b].name, 1, { size: 40 })}<b>${esc(JOBS[b].name)}</b><span class="small mute">${esc(JOBS[b].desc)}</span></button>`).join('')}</div></div>
         <button class="btn ${lastSave ? 'ghost' : ''}" data-a="newGame">새 게임 시작</button>
         <button class="btn ghost sm" data-a="openSave">세이브 코드로 불러오기</button>
       </div>
@@ -2948,11 +2950,13 @@ function viewCharModal(uid: string) {
   const inParty = s.party.includes(c.uid);
   const kindTag = (id: string) => { const k = S2_SKILLS[id]?.kind; return k ? `<span class="tag">${SKILL_KIND_NAME[k]}</span>` : ''; };
   const cdTxt = (id: string) => (SKILLS[id].cd ? `재사용 ${SKILLS[id].cd}턴` : `MP ${SKILLS[id].mp}`);
+  const lvOf = (id: string) => c.skillLv?.[id] ?? 1;
+  const lvBtn = (id: string) => lvOf(id) >= G.SKILL_LV_MAX ? '<span class="small mute">최대</span>' : `<button class="btn ghost sm" data-a="skillLv" data-uid="${esc(uid)}" data-v="${esc(id)}" ${(s.skillBooks ?? 0) < G.skillLvCost(lvOf(id)) ? 'disabled' : ''} title="스킬 책 ${G.skillLvCost(lvOf(id))}권 · 위력 +8%">📘${G.skillLvCost(lvOf(id))}</button>`;
   const sk4 = Math.min(skillSel ?? c.skillSlots.length - 1, Math.max(0, c.skillSlots.length - 1));
-  const skills = c.skillSlots.map((sl, i) => `<div class="sitem ${skillSel === i ? 'on' : ''}"><button class="linkb n" data-a="skillSel" data-i="${i}" aria-pressed="${skillSel === i}" title="이 칸을 골라 아래에서 바꿀 스킬을 누르세요">${i + 1}</button><span class="t">${kindTag(sl.skillId)} ${skillTip(sl.skillId)} <span class="small mute">${cdTxt(sl.skillId)}${condText(sl.condition)}</span></span>
-    <button class="btn ghost sm" data-a="skillUp" data-uid="${esc(uid)}" data-i="${i}" aria-label="위로" ${i === 0 ? 'disabled' : ''}>↑</button><button class="btn ghost sm" data-a="skillDown" data-uid="${esc(uid)}" data-i="${i}" aria-label="아래로" ${i === c.skillSlots.length - 1 ? 'disabled' : ''}>↓</button></div>`).join('');
+  const skills = c.skillSlots.map((sl, i) => `<div class="sitem ${skillSel === i ? 'on' : ''}"><button class="linkb n" data-a="skillSel" data-i="${i}" aria-pressed="${skillSel === i}" title="이 칸을 골라 아래에서 바꿀 스킬을 누르세요">${i + 1}</button><span class="t">${kindTag(sl.skillId)} ${skillTip(sl.skillId)} <b class="small">Lv.${lvOf(sl.skillId)}</b> <span class="small mute">${cdTxt(sl.skillId)}${condText(sl.condition)}</span></span>
+    ${lvBtn(sl.skillId)}<button class="btn ghost sm" data-a="skillUp" data-uid="${esc(uid)}" data-i="${i}" aria-label="위로" ${i === 0 ? 'disabled' : ''}>↑</button><button class="btn ghost sm" data-a="skillDown" data-uid="${esc(uid)}" data-i="${i}" aria-label="아래로" ${i === c.skillSlots.length - 1 ? 'disabled' : ''}>↓</button></div>`).join('');
   const learned = unlockedSkills(c).filter((id) => S2_SKILLS[id] && !c.skillSlots.some((x) => x.skillId === id))
-    .map((id) => `<div class="sitem"><span class="t">${kindTag(id)} ${skillTip(id)} <span class="small mute">${cdTxt(id)}</span></span><button class="btn sm" data-a="skillEquip" data-uid="${esc(uid)}" data-v="${esc(id)}" data-i="${sk4}">${sk4 + 1}번 칸에 장착</button></div>`).join('');
+    .map((id) => `<div class="sitem"><span class="t">${kindTag(id)} ${skillTip(id)} <b class="small">Lv.${lvOf(id)}</b> <span class="small mute">${cdTxt(id)}</span></span>${lvBtn(id)}<button class="btn sm" data-a="skillEquip" data-uid="${esc(uid)}" data-v="${esc(id)}" data-i="${sk4}">${sk4 + 1}번 칸에 장착</button></div>`).join('');
   const locked = JOBS[c.jobId].skills.filter((x) => x.level > c.level).map((x) => `<div class="sitem lockedsk"><span class="t mute">${kindTag(x.skillId)} ${skillTip(x.skillId)}</span><span class="small mute">Lv.${x.level}</span></div>`).join('');
   const passives = JOBS[c.jobId].passives.map((p) => `<div class="sitem"><span class="t"><b>${esc(p.name)}</b> <span class="small mute">${esc(p.desc)}</span></span><span class="small ${p.level <= c.level ? '' : 'mute'}">${p.level <= c.level ? '습득' : `Lv.${p.level}`}</span></div>`).join('');
   const nextSkills = JOBS[c.jobId].skills.filter((x) => x.level > c.level).map((x) => `${skillTip(x.skillId)}(Lv.${x.level})`).join(', ');
@@ -3008,7 +3012,7 @@ function viewCharModal(uid: string) {
     ${slotDetail}
     <div class="row" style="justify-content:space-between;margin-top:10px;flex-wrap:wrap;gap:6px"><details class="help"><summary title="도움말">?</summary><p class="small mute">장비 칸을 누르면 자세히 보고 바꿀 수 있어요. 자동 장착은 가방 장비 중 전투력이 가장 높아지는 걸로 7칸을 채워요.</p></details><span class="row" style="gap:6px"><button class="btn ghost sm" data-a="unequipAll" data-uid="${esc(uid)}">전체 해제</button><button class="btn sm" data-a="autoEquip" data-uid="${esc(uid)}">자동 장착</button></span></div>
     ${setStatus(c)}` : charTab === 'cos' ? mercCosPanel(c) : charTab === 'skill' ? `
-    <div class="sec" style="margin-top:0"><h3>장착 스킬 ${c.skillSlots.length}/${SKILL_SLOTS}</h3><p class="small mute">위에서부터 조건이 맞고 재사용 대기가 끝난 스킬을 씁니다. 번호를 눌러 칸을 고르고, 아래에서 바꿀 스킬을 누르세요.</p><div class="slist">${skills}</div></div>
+    <div class="sec" style="margin-top:0"><h3>장착 스킬 ${c.skillSlots.length}/${SKILL_SLOTS} <span class="small mute">📘 스킬 책 ${s.skillBooks ?? 0}권</span></h3><p class="small mute">위에서부터 조건이 맞고 재사용 대기가 끝난 스킬을 씁니다. 번호를 눌러 칸을 고르고, 아래에서 바꿀 스킬을 누르세요.</p><div class="slist">${skills}</div></div>
     ${learned ? `<div class="sec"><h3>배운 스킬</h3><div class="slist">${learned}</div></div>` : ''}
     ${locked ? `<div class="sec"><h3>앞으로 배울 스킬</h3><div class="slist">${locked}</div></div>` : ''}
     <div class="sec"><h3>패시브</h3><div class="slist">${passives}</div></div>` : `
@@ -3165,8 +3169,9 @@ app.addEventListener('click', (ev) => {
   switch (d.a) {
     case 'newGame': {
       const name = (document.getElementById('heroName') as HTMLInputElement).value.trim().slice(0, 8) || '용사';
-      S = G.newGame(name); screen = 'town'; commit(); break;
+      S = G.newGame(name, newJob); screen = 'town'; commit(); break;
     }
+    case 'pickJob': { const v = (document.getElementById('heroName') as HTMLInputElement | null)?.value; newJob = d.v as BaseJob; render(); const el = document.getElementById('heroName') as HTMLInputElement | null; if (el && v !== undefined) el.value = v; break; }
     case 'continue': S = lastSave; screen = 'town'; commit(); break;
     case 'go': if (d.to === 'forge' && screen === 'raid') forgeSet = RAID_SET;
       screen = d.to as Screen; modal = null; boardConfirm = null; if (screen === 'gate') gateRegion = null; if (screen === 'duel') { duelLast = null; loadDuelLog(); } render(); window.scrollTo(0, 0); break;
@@ -3178,6 +3183,7 @@ app.addEventListener('click', (ev) => {
     case 'setRow': commit(G.setRow(s!, d.uid!, d.v as Row)); break;
     case 'setTarget': commit(G.setTarget(s!, d.uid!, d.v as TargetPref)); break;
     case 'advance': commit(G.advance(s!, d.uid!, d.job as any)); break;
+    case 'skillLv': commit(G.levelSkill(s!, d.uid!, d.v!)); break;
     case 'skillSel': skillSel = skillSel === Number(d.i) ? null : Number(d.i); renderModal(); break;
     case 'skillEquip': { const r = G.equipSkill(s!, d.uid!, d.v!, Number(d.i)); skillSel = null; commit(r); break; }
     case 'skillUp': G.moveSkill(s!, d.uid!, Number(d.i), -1); commit(); break;

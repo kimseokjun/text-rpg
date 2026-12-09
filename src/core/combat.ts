@@ -133,6 +133,8 @@ export interface BattleContext {
   hit?: { mag: boolean; bulwark: boolean };
   /** 친구 결투: 양쪽 모두 캐릭터 → 같은 규칙 */
   pvp?: boolean;
+  /** 시즌 2 펫 전투 보조: 라운드 끝마다 주인 공격력 × power로 적 하나를 친다 */
+  pet?: { name: string; power: number };
   /** 4인 레이드: 파티가 받는 치유 배율 (보스의 압박) */
   partyHealMult?: number;
 }
@@ -242,6 +244,16 @@ export function usableSkills(ctx: BattleContext, c: Combatant): { skillId: strin
 export const endRound = (ctx: BattleContext) => endOfRound(ctx);
 
 function endOfRound(ctx: BattleContext) {
+  // 펫 전투 보조
+  if (ctx.pet && !ctx.pvp) {
+    const owner = alive(ctx.party)[0], foes = alive(ctx.enemies);
+    if (owner && foes.length) {
+      const t = foes[Math.floor(ctx.rng.next() * foes.length)];
+      ctx.log.push({ t: 'special', who: ctx.pet.name, text: `${t.name}을(를) 공격!` });
+      ctx.cur = { c: owner, label: ctx.pet.name };
+      dealDamage(ctx, owner, t, { type: 'damage', scale: owner.attackScale, power: ctx.pet.power, target: 'single' }, false);
+    }
+  }
   // 스킬 재사용 대기 1턴씩 줄이기
   for (const c of [...ctx.party, ...ctx.enemies]) for (const k in c.cds) if (c.cds[k] > 0) c.cds[k]--;
   for (const side of ctx.pvp ? [ctx.party, ctx.enemies] : [ctx.party]) {
@@ -411,7 +423,16 @@ export function pickFoe(ctx: BattleContext, c: Combatant, prefer?: 'lowest'): Co
 }
 
 // ───────── 스킬 사용 ─────────
-function useSkill(ctx: BattleContext, c: Combatant, sk: SkillDef) {
+/** 시즌 2 스킬 레벨: 레벨마다 위력(피해 배율·회복·보호막) +8% */
+export const SKILL_LV_STEP = 0.08;
+function leveled(c: Combatant, sk: SkillDef): SkillDef {
+  const lv = c.char?.skillLv?.[sk.id] ?? 1;
+  if (lv <= 1) return sk;
+  const m = 1 + (lv - 1) * SKILL_LV_STEP;
+  return { ...sk, effects: sk.effects.map((e) => e.type === 'damage' ? { ...e, power: e.power * m } : e.type === 'heal' || e.type === 'shield' ? { ...e, pctMaxHp: e.pctMaxHp * m } : e) };
+}
+function useSkill(ctx: BattleContext, c: Combatant, sk0: SkillDef) {
+  const sk = leveled(c, sk0);
   ctx.log.push({ t: 'skill', actor: c.name, skill: sk.name, ...(c.maxMp > 0 ? { mp: Math.round(c.mp), maxMp: Math.round(c.maxMp) } : {}) });
   ctx.cur = { c, label: sk.name };
   let singleTarget: Combatant | undefined;

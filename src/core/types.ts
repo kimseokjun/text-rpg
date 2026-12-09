@@ -190,7 +190,9 @@ export interface Character {
   cos?: Partial<Record<'cape' | 'aura' | 'plate' | 'ent', string>>;
   bonusPoints: Partial<Stats>;
   equipment: Partial<Record<EquipSlot, Equip>>;
-  skillSlots: SkillSlot[]; // 우선순위 순
+  skillSlots: SkillSlot[];
+  /** 시즌 2 스킬 레벨 (없으면 1) */
+  skillLv?: Record<string, number>; // 우선순위 순
   row?: Row;               // 전열/후열 (없으면 직업 기본)
   target?: TargetPref;     // 공격 대상 우선순위
 }

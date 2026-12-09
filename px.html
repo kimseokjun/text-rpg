@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시즌 2 커마 실험실</title>
+<style>
+  body{margin:0;background:#1c1117;color:#f1e6d8;font-family:'Noto Sans KR',system-ui,sans-serif}
+  #app{max-width:430px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+  h1{margin:0;font-size:20px}h2{margin:0 0 8px;font-size:15px;color:#e7c35c}
+  header p{margin:4px 0 0;font-size:13px;color:#bfa9a0;line-height:1.5}
+  .stage{background:#2d1c24;border:1px solid #4a3240;border-radius:12px;padding:16px 8px 12px;display:flex;flex-direction:column;align-items:center;gap:12px;
+    background-image:linear-gradient(#2d1c24 70%,#24161d 70%)}
+  canvas,img{image-rendering:pixelated;display:block}
+  .mons{display:flex;gap:6px;align-items:flex-end;justify-content:center;flex-wrap:wrap}
+  .mons canvas{width:96px;height:96px}.mons img{width:auto;max-width:110px;object-fit:contain}
+  figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:4px}
+  figcaption{font-size:11px;color:#bfa9a0}
+  .card{background:#24161d;border:1px solid #4a3240;border-radius:12px;padding:12px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+  .row span{font-size:14px;color:#bfa9a0}
+  select{min-height:40px;min-width:150px;background:#382430;color:#f1e6d8;border:1px solid #4a3240;border-radius:8px;font:inherit;padding:0 8px}
+  .seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+  .seg button{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid #4a3240;background:transparent;color:#bfa9a0;font:inherit;font-size:13px}
+  .seg button.on{border-color:#e7c35c;color:#e7c35c;background:#382430;font-weight:700}
+  .sw{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+  .sw button{width:32px;height:32px;border-radius:8px;border:2px solid #4a3240}
+  .sw button.on{border-color:#f1e6d8;outline:2px solid #e7c35c}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module" src="/src/ui/pxLab.ts"></script>
+</body>
+</html>

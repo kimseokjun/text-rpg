@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from itertools import product
 from pathlib import Path
 
+from concept_hair import HAIR
+
 from PIL import Image, ImageColor, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -119,7 +121,8 @@ def character(part, name, frame):
         image.line(c, [(-8, 16), (-6, 17), (-4, 17)], SKIN[1])
         image.line(c, [(9, 17), (11, 16)], SKIN[1])
     elif part == "face":
-        ink, iris, light = OUTLINE, "#9e5268", "#fff2e1"
+        ink, light = OUTLINE, "#fff2e1"
+        iris = {"basic": "#aa526b", "smile": "#c18a42", "sharp": "#92729e"}[name]
         if frame == 10:
             image.line(c, [(-6, 14), (-4, 12), (-2, 12), (0, 14)], ink)
             image.line(c, [(6, 13), (8, 11), (10, 13)], ink)
@@ -148,37 +151,11 @@ def character(part, name, frame):
             else:
                 image.line(c, [(3, 17), (4, 17)], iris)
     elif part == "hair":
-        if name == "short":
-            shape = [(-15, 14), (-17, 10), (-17, 6), (-16, 3), (-17, 1),
-                     (-14, 1), (-12, -2), (-8, -3), (-9, -5), (-5, -4),
-                     (-2, -5), (3, -5), (6, -4), (7, -5), (10, -3),
-                     (13, -1), (15, 2), (16, 6), (15, 10), (13, 13),
-                     (12, 8), (11, 7), (10, 4), (8, 5), (6, 8), (3, 8),
-                     (4, 5), (3, 4), (0, 6), (-3, 7), (-6, 7),
-                     (-8, 9), (-9, 13), (-11, 15), (-12, 12), (-13, 11),
-                     (-13, 14)]
-        else:
-            shape = [(-16, 16), (-17, 12), (-17, 7), (-16, 2), (-14, 0),
-                     (-13, -2), (-10, -3), (-7, -5), (-2, -5), (3, -5),
-                     (7, -4), (11, -3), (14, -1), (16, 3), (16, 8),
-                     (15, 13), (13, 15), (12, 12), (13, 9), (12, 5),
-                     (10, 7), (8, 7), (7, 5), (6, 7), (3, 7), (2, 5),
-                     (1, 7), (-3, 7), (-4, 5), (-6, 7), (-8, 7),
-                     (-9, 11), (-9, 14), (-11, 17), (-13, 16), (-13, 13),
-                     (-14, 16)]
-        image.poly(c, shape, mid)
-        image.poly(c, [(-16, 8), (-14, 6), (-12, 5), (-12, 7), (-10, 7),
-                       (-11, 11), (-11, 13), (-13, 10), (-14, 12),
-                       (-15, 11)], dark, None)
-        image.poly(c, [(-13, 2), (-10, 0), (-7, -2), (-4, -3), (0, -3),
-                       (-1, -1), (-5, 0), (-7, 2), (-10, 3), (-12, 5),
-                       (-14, 5)], light, None)
-        image.line(c, [(-6, 3), (-3, 1), (0, 1), (3, -1)], light)
-        image.line(c, [(5, 0), (7, 0), (9, 2), (10, 3)], light)
-        image.line(c, [(12, 1), (14, 4), (14, 7)], light)
-        image.line(c, [(1, 4), (0, 5), (-3, 6)], dark)
-        image.line(c, [(7, 3), (6, 5), (5, 6)], dark)
-        image.box(c, (-9, 2, -8, 2), mid)
+        palette = {"o": OUTLINE, "d": dark, "m": mid, "l": light}
+        for y, row in enumerate(HAIR[name]):
+            for x, tone in enumerate(row):
+                if tone in palette:
+                    image.draw.point((x + p.lean, y + p.rise), fill=palette[tone])
     elif part == "hairBack":
         tail = max(-3, p.sway)
         if name == "ponytail":
@@ -303,6 +280,19 @@ def character(part, name, frame):
 
 
 def weapon(image, name, hand, direction, frame, metal=STEEL, accent=GOLD):
+    if name == "lantern":
+        image.line(hand, [(0, 0), (2, -3), (5, -3), (7, 0), (7, 2)], OUTLINE, 2)
+        image.poly(hand, [(0, 2), (8, 2), (9, 4), (8, 9), (1, 9), (0, 7)], "#93602f")
+        image.box(hand, (2, 4, 6, 7), "#efaf52")
+        image.line(hand, [(4, 4), (5, 6), (4, 7)], "#fff1bf")
+        image.line(hand, [(0, 2), (8, 2)], GOLD)
+        return
+    if name == "folio":
+        image.poly(hand, [(-7, -6), (0, -5), (7, -8), (5, 2), (0, 5), (-7, 3)], "#65455f")
+        image.line(hand, [(-6, -5), (0, -4), (6, -7)], "#efd4a6")
+        image.line(hand, [(0, -3), (-1, 3)], GOLD)
+        image.box(hand, (2, -3, 3, -2), GOLD)
+        return
     if name == "bow1":
         draw = (1, 4, 8, 2)[frame-6] if 6 <= frame <= 9 else 2
         image.line(hand, [(-1, -10), (-draw, 0), (-1, 9)], STEEL[0])
@@ -511,14 +501,14 @@ def bone_knight(frame):
 PARTS = {
     "body": ("a", "b"),
     "face": ("basic", "smile", "sharp"),
-    "hair": ("short", "bang"),
+    "hair": ("short", "bang", "page"),
     "hairBack": ("bob", "ponytail", "long"),
     "top": ("tunic", "robe"),
     "bottom": ("pants", "skirt"),
     "shoes": ("boots",),
     "cape": ("basic",),
     "head": ("hood",),
-    "weapon": ("sword1", "staff1", "bow1", "mace1"),
+    "weapon": ("sword1", "staff1", "bow1", "mace1", "lantern", "folio"),
     "sub": ("shield1",),
 }
 MONSTERS = {"slime": (48, slime), "skeleton": (48, skeleton), "boneKnight": (96, bone_knight)}
@@ -538,41 +528,35 @@ def preview(path):
     gutter = 20
     label = 18
     frames = (0, 2, 8)
-    styles = (("short", None), ("bang", "bob"), ("bang", "ponytail"))
-    hair_colors = (("#f6daa6", "#c48b5d", "#895747"),
-                   ("#b4c6ed", "#6e83b6", "#4b527c"),
-                   ("#ecbbbd", "#b76579", "#79495e"))
-    tunic = ("#adbd9f", "#6b856c", "#485853")
-    robe = ("#c09aaa", "#77536e", "#49364f")
-    leather = ("#a28977", "#68584e", "#423b3a")
-    cape = ("#a37486", "#78465f", "#513347")
+    styles = (("short", "sword1"), ("bang", "lantern"), ("page", "folio"))
+    hair_colors = (("#fff0dc", "#dbbfb1", "#9f7c78"),
+                   ("#e1e7c5", "#aac09a", "#667d6e"),
+                   ("#9b9ec8", "#616798", "#383d65"))
+    garments = (("#ead6b9", "#a38a7a", "#685459"),
+                ("#d1c599", "#918b60", "#575c46"),
+                ("#bc92ac", "#795674", "#493552"))
+    leather = ("#ac8e79", "#735b58", "#483a41")
+    cape = ("#d88190", "#ad495e", "#743348")
     sheet = Image.new("RGB", (gutter * 3 + cell * 6, gutter * 2 + (cell + label) * 6), "#251820")
     draw = ImageDraw.Draw(sheet)
     for column, body in enumerate(("a", "b")):
         x = gutter + column * (cell * 3 + gutter)
-        for row, ((hair, back), top) in enumerate(product(styles, ("tunic", "robe"))):
+        for row, ((hair, item), top) in enumerate(product(styles, ("tunic", "robe"))):
             y = gutter + row * (cell + label)
+            style = row // 2
             parts = dict(body=body, hair=hair, top=top, shoes="boots",
-                         face="basic" if top == "tunic" else "smile",
-                         bottom="pants" if top == "tunic" else "skirt",
-                         weapon="sword1" if top == "tunic" else "staff1")
-            if back:
-                parts["hairBack"] = back
-            if row in (0, 1, 3, 5):
+                         face=("basic", "smile", "sharp")[style],
+                         bottom="pants" if top == "tunic" else "skirt", weapon=item)
+            if style == 0:
                 parts["cape"] = "basic"
-            if row == 3 and body == "b":
-                parts["head"] = "hood"
-            if row == 0:
-                parts["sub"] = "shield1"
-            dyes = {"hair": hair_colors[row // 2], "hairBack": hair_colors[row // 2],
-                    "top": tunic if top == "tunic" else robe,
-                    "shoes": leather, "bottom": leather, "cape": cape, "head": robe}
+            dyes = {"hair": hair_colors[style], "top": garments[style],
+                    "shoes": leather, "bottom": garments[style], "cape": cape}
             for offset, (frame, action) in enumerate(zip(frames, ("idle", "run", "atk"))):
                 left = x + offset * cell
                 tile = composite(parts, frame, dyes).resize((cell, cell), Image.Resampling.NEAREST)
                 sheet.paste(tile, (left, y + label))
                 draw.text((left + 8, y + 2),
-                          f"{body.upper()} / {back or hair} / {top} / {action}", fill=GOLD)
+                          f"{body.upper()} / {hair} / {top} / {action}", fill=GOLD)
     path.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(path, optimize=True)
 

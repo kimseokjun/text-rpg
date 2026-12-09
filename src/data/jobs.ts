@@ -234,15 +234,22 @@ export const FIFTH_OF: Record<string, JobId> = {
 };
 // ───────── 시즌 2: 갈래 없는 한 줄 전직 ─────────
 // 각 계열 5개 직업은 이름·설명·스킬·패시브를 새로 쓴다. 나머지(옛 갈래) 직업은 옛 저장 변환용으로만 남는다.
-for (const base of Object.keys(S2_LINES) as BaseJob[]) {
+export function applyS2Lines() {
+ for (const base of Object.keys(S2_LINES) as BaseJob[]) {
   const L = S2_LINES[base];
   L.chain.forEach((id, i) => {
     const tier = (i + 1) as 1 | 2 | 3 | 4 | 5;
     const j = JOBS[id];
     const u = lineUnlocks(base, tier);
-    JOBS[id] = { ...j, name: L.names[i], desc: L.descs[i], tier, base, parent: i ? L.chain[i - 1] : undefined, skills: u.skills, passives: u.passives };
+    // 성향은 시즌 1 갈래 배율을 버리고 새로: 딜러 기준 글자 × 차수마다 +6% × 직업 밸런스 배율
+    const apt = letters(L.apt);
+    const up = Math.pow(1.06, i);
+    for (const k of ['hp', 'atk', 'mag', 'def', 'res'] as StatKey[]) apt[k] *= up * L.bal[i];
+    JOBS[id] = { ...j, name: L.names[i], desc: L.descs[i], tier, base, parent: i ? L.chain[i - 1] : undefined, aptitude: apt, aptMult: undefined, skills: u.skills, passives: u.passives };
   });
+ }
 }
+applyS2Lines();
 /** 같은 계열·같은 차수의 시즌 2 직업 (옛 갈래 직업 변환) */
 export function s2JobOf(job: JobId): JobId {
   const j = JOBS[job];

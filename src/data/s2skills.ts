@@ -57,13 +57,13 @@ export const S2_SKILLS: Record<string, Def> = {
 
   // ── 성직자 → 성기사: 신성 공격 + 자힐·보호막 ──
   p_judge: sk({ id: 'p_judge', name: '심판의 빛', kind: 'atk', mp: 0, cd: 2, effects: [{ type: 'damage', scale: 'atk+mag', power: 1.4, target: 'single', undeadBonus: 0.8 }] }),
-  p_heal: sk({ id: 'p_heal', name: '치유의 기도', kind: 'party', mp: 0, cd: 4, effects: [{ type: 'heal', target: 'party', pctMaxHp: 30 }], defaultCondition: { type: 'allyHpBelow', pct: 60 } }),
-  p_shield: sk({ id: 'p_shield', name: '신성 보호막', kind: 'surv', mp: 0, cd: 5, effects: [{ type: 'shield', target: 'party', pctMaxHp: 25, turns: 3 }], defaultCondition: { type: 'allyHpBelow', pct: 80 } }),
-  p_smite: sk({ id: 'p_smite', name: '성스러운 일격', kind: 'atk', mp: 0, cd: 3, effects: [{ type: 'damage', scale: 'atk+mag', power: 1.6, target: 'single', lifestealPct: 30 }] }),
+  p_heal: sk({ id: 'p_heal', name: '치유의 기도', kind: 'party', mp: 0, cd: 5, effects: [{ type: 'heal', target: 'party', pctMaxHp: 18 }], defaultCondition: { type: 'allyHpBelow', pct: 60 } }),
+  p_shield: sk({ id: 'p_shield', name: '신성 보호막', kind: 'surv', mp: 0, cd: 5, effects: [{ type: 'shield', target: 'party', pctMaxHp: 18, turns: 3 }], defaultCondition: { type: 'allyHpBelow', pct: 80 } }),
+  p_smite: sk({ id: 'p_smite', name: '성스러운 일격', kind: 'atk', mp: 0, cd: 3, effects: [{ type: 'damage', scale: 'atk+mag', power: 1.6, target: 'single', lifestealPct: 20 }] }),
   p_storm: sk({ id: 'p_storm', name: '신성한 폭풍', kind: 'atk', mp: 0, cd: 4, effects: [{ type: 'damage', scale: 'atk+mag', power: 1.5, target: 'all', undeadBonus: 0.5 }] }),
-  p_rain: sk({ id: 'p_rain', name: '축복의 비', kind: 'party', mp: 0, cd: 6, effects: [{ type: 'heal', target: 'party', pctMaxHp: 15 }, { type: 'buff', target: 'party', mods: [pct('dmgTaken', -15)], turns: 3 }], defaultCondition: { type: 'allyHpBelow', pct: 70 } }),
+  p_rain: sk({ id: 'p_rain', name: '축복의 비', kind: 'party', mp: 0, cd: 6, effects: [{ type: 'heal', target: 'party', pctMaxHp: 10 }, { type: 'buff', target: 'party', mods: [pct('dmgTaken', -10)], turns: 3 }], defaultCondition: { type: 'allyHpBelow', pct: 70 } }),
   p_purge: sk({ id: 'p_purge', name: '정화의 불길', kind: 'atk', mp: 0, cd: 5, effects: [{ type: 'cleanse', pctMaxHp: 10 }, { type: 'damage', scale: 'atk+mag', power: 1.6, target: 'all' }] }),
-  p_angel: sk({ id: 'p_angel', name: '수호 천사', kind: 'party', mp: 0, cd: 8, effects: [{ type: 'shield', target: 'party', pctMaxHp: 35, turns: 3 }], defaultCondition: { type: 'allyHpBelow', pct: 50 } }),
+  p_angel: sk({ id: 'p_angel', name: '수호 천사', kind: 'party', mp: 0, cd: 8, effects: [{ type: 'shield', target: 'party', pctMaxHp: 25, turns: 3 }], defaultCondition: { type: 'allyHpBelow', pct: 50 } }),
   p_heaven: sk({ id: 'p_heaven', name: '천상의 심판', kind: 'atk', mp: 0, cd: 7, effects: [{ type: 'damage', scale: 'atk+mag', power: 3.4, target: 'all', undeadBonus: 0.5 }] }),
   p_archangel: sk({ id: 'p_archangel', name: '대천사 강림', kind: 'buff', mp: 0, cd: 8, effects: [{ type: 'buff', target: 'self', mods: [pct('atk', 50), pct('mag', 50), pct('healPower', 50)], turns: 4 }], defaultCondition: { type: 'notActive' } }),
 };
@@ -73,6 +73,10 @@ const ACT_LV: Record<1 | 2 | 3 | 4 | 5, [number, number]> = { 1: [1, 5], 2: [20,
 const PAS_LV: Record<1 | 2 | 3 | 4 | 5, number> = { 1: 10, 2: 25, 3: 55, 4: 75, 5: 95 };
 
 interface Line {
+  /** 스탯 성향 (HP MP 공 마 방 저 민 치, S·A·B·C·D) — 네 직업 모두 딜러 기준 */
+  apt: string;
+  /** 직업 밸런스 배율, 차수(1~5차)별 (공·마·HP·방·저에 곱함). s2tune.ts job 으로 맞춘다 */
+  bal: number[];
   /** 1~5차 직업 id */
   chain: [JobId, JobId, JobId, JobId, JobId];
   names: [string, string, string, string, string];
@@ -85,6 +89,7 @@ interface Line {
 
 export const S2_LINES: Record<BaseJob, Line> = {
   warrior: {
+    apt: 'A C S D B C C B', bal: [0.99, 1.01, 0.92, 1.27, 1.61],
     chain: ['warrior', 'berserker', 'slaughterer', 'warlord', 'bloodGod'],
     names: ['전사', '검투사', '검성', '전쟁군주', '투신'],
     descs: [
@@ -104,6 +109,7 @@ export const S2_LINES: Record<BaseJob, Line> = {
     ],
   },
   mage: {
+    apt: 'B S D S C B B B', bal: [0.92, 1.01, 1.04, 1.03, 1.94],
     chain: ['mage', 'elementalist', 'archmage', 'sage', 'starSage'],
     names: ['마법사', '원소술사', '대마법사', '현자', '성좌의 마도사'],
     descs: [
@@ -123,6 +129,7 @@ export const S2_LINES: Record<BaseJob, Line> = {
     ],
   },
   archer: {
+    apt: 'B C S D C C S A', bal: [0.92, 1.15, 1.11, 0.6, 0.92],
     chain: ['archer', 'ranger', 'sharpshooter', 'windArcher', 'godslayer'],
     names: ['궁수', '레인저', '저격수', '바람의 사수', '천궁'],
     descs: [
@@ -142,6 +149,7 @@ export const S2_LINES: Record<BaseJob, Line> = {
     ],
   },
   priest: {
+    apt: 'A A A A B B C C', bal: [0.96, 0.87, 0.83, 0.99, 1.34],
     chain: ['priest', 'paladin', 'crusader', 'templar', 'avatar'],
     names: ['성직자', '성기사', '성전사', '심판관', '대천사'],
     descs: [

@@ -1,4 +1,5 @@
 import { MONSTERS, defComp, difficulty, floorLevel, refStats, type MonsterDef } from '../data/monsters';
+import { S2_CURVE, S2_SHAPE } from '../data/s2curve';
 import { SKILLS } from '../data/skills';
 import { JOBS } from '../data/jobs';
 import { Rng } from './rng';
@@ -70,9 +71,15 @@ export function fromCharacter(ch: Character, partyMods: Modifier[]): Combatant {
 }
 
 let monSeq = 0;
+/** 시즌 2: 몬스터는 1인 기준 (4인 파티 기준이던 시즌 1 수치를 줄인다). 밸런스 시뮬 src/cli/s2tune.ts */
+export const S2_MON = { hp: 0.11, dmg: 0.15 };
 export function fromMonster(def: MonsterDef, floor: number, tune?: number): Combatant {
   const ref = refStats(floorLevel(floor));
-  const d = difficulty(floor, tune);
+  const d0 = difficulty(floor, tune);
+  const k = S2_CURVE[floor] ?? 1;
+  // 보스 층 모양: r>1 이면 HP를 늘리고 피해를 줄인다 (직업 간 차이를 줄이려고 층마다 맞춤)
+  const r = def.tags?.includes('boss') ? S2_SHAPE[floor] ?? 1 : 1;
+  const d = { ...d0, hp: d0.hp * S2_MON.hp * k * r, dmg: (d0.dmg * S2_MON.dmg * k) / r };
   const st = def.stats;
   const base: Stats = {
     hp: st.hp * ref.hp * d.hp, mp: 0, atk: st.atk * ref.atk * d.dmg, mag: st.mag * ref.mag * d.dmg, def: st.def * ref.def, res: st.res * ref.res,
@@ -413,7 +420,8 @@ export function pickFoe(ctx: BattleContext, c: Combatant, prefer?: 'lowest'): Co
       const small = list.filter((e) => !e.tags.has('boss'));
       if (small.length) return lowest(small);
     }
-    return lowest(list);
+    // 시즌 2 자동: 남은 HP가 가장 적은 적부터 (혼자 싸우니 쉽게 잡히는 적을 먼저 줄인다)
+    return list.reduce((a, b) => (a.hp <= b.hp ? a : b));
   }
   if (prefer === 'lowest') return lowest(list);
   const taunter = list.find((p) => p.taunt > 0);

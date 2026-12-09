@@ -83,18 +83,6 @@ export interface Loot { gold: number; exp: number; stones: number; blessings: nu
 export interface FloorResult { floor: number; win: boolean; log: BattleEvent[]; story?: string }
 
 /** 한 번의 던전 탐험. UI는 runFloor()를 한 층씩 호출하고, 자동 모드는 runAuto() */
-/** 시즌 2 혼자 보정: 4인 파티 몫을 혼자 낸다. 배율은 밸런스 시뮬(src/cli/solosim.ts)로 맞춘다 */
-export const SOLO = { hp: 500, dmg: 450, def: 200 };
-export function soloMods(): Modifier[] {
-  return [
-    { key: 'hp', kind: 'pct', value: SOLO.hp, scope: 'party' },
-    { key: 'atk', kind: 'pct', value: SOLO.dmg, scope: 'party' },
-    { key: 'mag', kind: 'pct', value: SOLO.dmg, scope: 'party' },
-    { key: 'def', kind: 'pct', value: SOLO.def, scope: 'party' },
-    { key: 'res', kind: 'pct', value: SOLO.def, scope: 'party' },
-  ];
-}
-
 export class Expedition {
   readonly party: Combatant[];
   floor: number;
@@ -113,9 +101,7 @@ export class Expedition {
       .slice(0, 3)
       .map((id) => POTIONS.find((p) => p.id === id)?.mod)
       .filter(Boolean) as Modifier[];
-    // 시즌 2: 혼자 싸우면 보정 (결투는 양쪽 다 1명이라 빼고)
-    const solo = chars.length === 1 && !settings.duel ? soloMods() : [];
-    const shared = [...partyMods(chars), ...potionMods, ...(settings.petMods ?? []), ...solo];
+    const shared = [...partyMods(chars), ...potionMods, ...(settings.petMods ?? [])];
     this.party = chars.map((c) => fromCharacter(c, shared));
     // 시작 HP 지정 (현재 게임에서는 미사용: 마을 귀환 시 전원 회복)
     for (const p of this.party) {

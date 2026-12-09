@@ -1,6 +1,6 @@
 /**
  * 시즌 2 골드 성장: 골드로 스탯 레벨을 올린다 (×1·×10·×100·최대).
- * 수치·비용은 임시값. 자동 사냥 수입에 맞춰 조정한다.
+ * 수치·비용: 층 클리어 골드(20층 약 1.3천, 60층 약 1.2만)에 맞춘 1차값. 성장은 표준 캐릭터보다 조금 앞서게 해 주는 여유분이다.
  */
 import type { Modifier } from '../core/types';
 
@@ -26,12 +26,12 @@ export interface GrowthDef {
 const P = (key: Modifier['key'], value: number): Modifier => ({ key, kind: 'flat', value, scope: 'party' });
 
 export const GROWTH: GrowthDef[] = [
-  { key: 'atk', name: '공격력', unit: '공격·마력', per: 2, base: 40, rate: 1.035, mods: (lv) => [P('atk', 2 * lv), P('mag', 2 * lv)] },
-  { key: 'hp', name: '체력', unit: '최대 HP', per: 25, base: 40, rate: 1.035, mods: (lv) => [P('hp', 25 * lv)] },
-  { key: 'def', name: '방어력', unit: '방어·마저', per: 1, base: 50, rate: 1.035, mods: (lv) => [P('def', lv), P('res', lv)] },
-  { key: 'crit', name: '치명타 확률', unit: '%p', per: 0.1, max: 500, base: 120, rate: 1.03, mods: (lv) => [P('crit', 0.1 * lv)] },
-  { key: 'critDmg', name: '치명타 피해', unit: '%p', per: 1, base: 150, rate: 1.035, mods: (lv) => [P('critDmg', 0.01 * lv)] },
-  { key: 'evade', name: '회피', unit: '%p', per: 0.05, max: 300, base: 200, rate: 1.035, mods: (lv) => [P('evade', 0.05 * lv)] },
+  { key: 'atk', name: '공격력', unit: '공격·마력', per: 1, base: 30, rate: 1.05, mods: (lv) => [P('atk', lv), P('mag', lv)] },
+  { key: 'hp', name: '체력', unit: '최대 HP', per: 12, base: 30, rate: 1.05, mods: (lv) => [P('hp', 12 * lv)] },
+  { key: 'def', name: '방어력', unit: '방어·마저', per: 0.5, base: 40, rate: 1.05, mods: (lv) => [P('def', 0.5 * lv), P('res', 0.5 * lv)] },
+  { key: 'crit', name: '치명타 확률', unit: '%p', per: 0.1, max: 300, base: 100, rate: 1.04, mods: (lv) => [P('crit', 0.1 * lv)] },
+  { key: 'critDmg', name: '치명타 피해', unit: '%p', per: 0.5, base: 100, rate: 1.05, mods: (lv) => [P('critDmg', 0.005 * lv)] },
+  { key: 'evade', name: '회피', unit: '%p', per: 0.05, max: 200, base: 150, rate: 1.05, mods: (lv) => [P('evade', 0.05 * lv)] },
 ];
 export const GROWTH_BY_KEY = Object.fromEntries(GROWTH.map((g) => [g.key, g])) as Record<GrowthKey, GrowthDef>;
 

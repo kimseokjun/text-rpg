@@ -1025,7 +1025,7 @@ export function finishExpedition(s: GameState, ex: Expedition): ExpeditionSummar
     const egg = addPet(s, hatch(rngOf(s), ex.floor > 50 ? 3 : 1));
     news(s, `${MONSTERS[b].name} 첫 처치! 보너스 장비와 펫 알을 받았다. (${PET_GRADE_NAME[egg.grade]} ${PET_BY_ID[egg.kind].name})`);
   }
-  s.day++;
+  if (!ex.settings.hunt) s.day++; // 시즌 2: 자동 사냥 한 판은 날짜를 넘기지 않음
   refreshDaily(s);
   if (ex.settings.raid || ex.settings.tower) { /* applyRaid·applyTower에서 소식 기록 */ }
   else if (dly) news(s, `${s.day - 1}일차: ${DAILY_BY_ID[dly.id].name} ${dly.stage}단계 ${won ? '클리어' : '실패 (입장 횟수는 그대로)'}.`);

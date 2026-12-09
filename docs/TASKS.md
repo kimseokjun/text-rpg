@@ -17,7 +17,7 @@
 | 화면 간소화 2차 (파티 편성·단원 상세) | Claude Code | `src/ui/main.ts`, `src/ui/style.css` | 완료 | `claude/ui-simple-2` (#28) |
 | 개선 요청 탭 (모아두기만, 자동 처리는 나중) | Claude Code | `supabase/migrations/20261209000036_feedback.sql`, `src/net/cloud.ts`, `src/ui/main.ts`, `src/ui/style.css` | 완료 | `claude/feedback` (#29) |
 | 밸런스 통계 (관리자 탭 + 복사) | Claude Code | `supabase/migrations/20261209000037_admin_balance.sql`, `src/net/cloud.ts`, `src/ui/balanceStats.ts`, `src/ui/main.ts` | 완료 | `claude/balance-stats` (#30) |
-| 랜덤 디펜스 디자인 재작업 (11/26 배포 후 롤백) | Claude Code | `src/core/defense.ts`, `src/ui/defense.ts` | 대기 | `feat/defense` |
+| 랜덤 디펜스 디자인 재작업 (11/26 배포 후 롤백) | Claude Code | `src/core/defense.ts`, `src/ui/defense.ts` | 취소 (12/09 사용자 결정: 하지 않음) | `feat/defense` |
 | 전투 그림 스펙·요청 목록 작성 | Claude Code | `docs/ART_SPEC.md`, `docs/art/`, `docs/CLAUDE_RESUME.md` | 완료 | `claude/art-spec` (#5) |
 | 전투 그림 제작·업로드 (1단계: 기본 직업 4 + 지하묘지 몬스터 6) | Codex | `public/sprites/` (그림 파일만) | 완료 | `codex/art-1` (#6, `claude/art-apply-1`에 포함해 병합) |
 | 전투 그림 게임 적용 1단계 (일반 전투·결투 무대) | Claude Code | `scripts/sprites.py`, `src/data/spriteManifest.ts`, `src/ui/stage2d.ts`, `src/ui/main.ts`, `src/ui/style.css`, `docs/ART_SPEC.md` 상태 칸 | 완료 | `claude/art-apply-1` (#7) |
@@ -32,5 +32,7 @@
 | 전투 그림 제작·게임 적용 4단계 (특수 몬스터 20종) | Codex | `public/sprites/mon/`, `src/data/spriteManifest.ts`, `src/ui/stage2d.ts`, `src/ui/main.ts`, `src/ui/style.css`, `docs/ART_SPEC.md`, 공지 migration | 완료 | `codex/art-4` (#22) |
 | 모바일 로그인 및 마을 메뉴 | Codex | `src/ui/main.ts`, `src/ui/style.css`, 공지 migration | 롤백 | `codex/mobile-ui` (#23) |
 | 상단 로그아웃 및 전투 중 귀환 | Codex | 화면, 클라우드 저장 및 공지 migration | 검토 대기 | `codex/logout-retreat` |
+| 시즌 2 픽셀 캐릭터 규격·샘플 요청 목록 | Claude Code | `docs/ART_SPEC.md` 8장, `docs/TASKS.md`, `docs/HANDOFF.md` | 검토 대기 | `claude/season2-pixel-spec` (#31) |
+| 시즌 2 픽셀 샘플 제작·업로드 (부위 22 + 몬스터 3) | Codex | `public/sprites/px/` (그림 파일만) | 대기 | `codex/px-1` |
 
 Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브랜치를 기록한다. 두 AI가 동시에 작업할 때는 각자의 행을 갱신한다.

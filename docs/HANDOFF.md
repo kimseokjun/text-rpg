@@ -2,6 +2,18 @@
 
 작업 완료 시 최신 항목을 위에 추가한다. 날짜, 담당, 기준 커밋, 브랜치 또는 PR, 변경 사항, 검증 명령과 결과, 다음 작업을 남긴다. 실패하거나 실행하지 못한 검증에는 이유를 적는다.
 
+## 2026-12-09 · 편성 프리셋 「사용 중」 하나만 표시
+
+- 담당 및 브랜치는 Claude Code, `claude/preset-active`
+- 기준 커밋은 PR #26 병합 후 `origin/main`.
+- 문제: 「사용 중」을 현재 편성과 내용이 같은지로만 판단했다. 그래서 같은 편성을 저장한 프리셋이 여러 개면 모두 「사용 중」으로 표시됐다.
+- 수정: `GameState.presetActive`(마지막으로 불러오거나 저장한 칸)를 추가했다. `savePreset`·`loadPreset`에서 설정한다. 그 칸이 현재 편성과 맞을 때만 「사용 중」이다. 값이 없는 예전 저장은 맞는 칸 중 첫 칸만 표시한다. 편성을 바꾸면 어느 칸도 「사용 중」이 아니다.
+- 서버 공지 migration은 `20261209000034_notice_preset_active.sql`이다.
+- 검증
+  - `npm run typecheck`, `npm run smoke`, `npm run build`, `git diff --check`가 통과했다.
+  - `tsx`로 저장 2번 후 1번 불러오기 시 `presetActive`가 바뀌는 것을 확인했다.
+- 참고: Supabase 접근 토큰이 만료돼 12/09 서버 배포가 한 번 실패했다. 사용자가 새 토큰(만료일 있음)을 `SUPABASE_ACCESS_TOKEN`에 넣은 뒤 성공했다. `Invalid access token` 실패는 토큰 만료다.
+
 ## 2026-12-09 · 화면 간소화 1차 (마을·길드·대장간)
 
 - 담당 및 브랜치는 Claude Code, `claude/ui-simple`

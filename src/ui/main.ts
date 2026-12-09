@@ -593,7 +593,10 @@ function presetBar(full: boolean) {
   const s = S!;
   const list = G.presetList(s);
   const gearSame = (p: G.Preset) => !p.gear || G.partyChars(s).every((c) => Object.entries(p.gear![c.uid] ?? {}).every(([k, u]) => c.equipment[k as EquipSlot]?.uid === u));
-  const same = (p: G.Preset) => p.party.join() === s.party.join() && gearSame(p) && p.pet === s.activePet && p.deck.join() === (s.deck ?? []).join() && (p.title ?? '') === (s.title ?? '');
+  const match = (p: G.Preset) => p.party.join() === s.party.join() && gearSame(p) && p.pet === s.activePet && p.deck.join() === (s.deck ?? []).join() && (p.title ?? '') === (s.title ?? '');
+  // 내용이 같은 프리셋이 여러 개여도 「사용 중」은 하나만: 마지막으로 불러오거나 저장한 칸, 없으면 맞는 것 중 첫 칸
+  const activeIdx = (() => { const a = s.presetActive; if (a !== undefined && list[a] && match(list[a]!)) return a; return list.findIndex((p) => !!p && match(p)); })();
+  const same = (p: G.Preset) => list.indexOf(p) === activeIdx;
   if (!full) {
     const filled = list.map((p, i) => [p, i] as const).filter(([p]) => p);
     if (!filled.length) return '';

@@ -284,14 +284,13 @@ function topbar() {
 }
 
 function charCard(c: Character, opts: { act?: string; inParty?: boolean } = {}) {
-  const merc = c.mercId ? MERC_BY_ID[c.mercId] : null;
   const traits = [...c.traitIds, ...(c.uniqueTraitId ? [c.uniqueTraitId] : [])].map((t) => traitTag(t, false)).join('');
   return `<button class="card ${opts.inParty ? 'inparty' : ''} ${canAdvance(c) ? 'canadv' : ''}" data-a="${opts.act ?? 'openChar'}" data-uid="${esc(c.uid)}">
     ${canAdvance(c) ? '<span class="advbadge" title="전직할 수 있어요">⚡ 전직!</span>' : ''}
     <div class="ico">${avatar(c)}</div>
     <div class="cinfo">
       <div class="cname">${esc(c.name)} ${stars(c.grade)}${awkTag(c)}</div>
-      <div class="small mute">${esc(JOBS[c.jobId].name)} · Lv.${c.level} · <span class="cp">전투력 ${fmt(charPower(c))}</span>${c.isHero ? ' · 주인공' : merc ? ` · ${esc(merc.desc)}` : ''}</div>
+      <div class="small mute">${esc(JOBS[c.jobId].name)} · Lv.${c.level} · <span class="cp">전투력 ${fmt(charPower(c))}</span>${c.isHero ? ' · 주인공' : ''}</div>
       ${traits ? `<div class="tags">${traits}</div>` : ''}
     </div>
   </button>`;
@@ -325,12 +324,13 @@ const hubTabs = () => {
 function matBar() {
   const s = S;
   if (!s) return '';
-  const it = (icon: string, name: string, v: number, hot = false) => `<span class="mat ${hot ? 'hot' : ''}" title="${name}">${icon}<span class="mn">${name}</span><b>${fmt(v)}</b></span>`;
+  // 지금 탭(강화·제련·제작)에 쓰는 재료와 골드만 보여줌
+  const it = (icon: string, name: string, v: number, hot = false) => (hot ? `<span class="mat" title="${name}">${icon}<span class="mn">${name}</span><b>${fmt(v)}</b></span>` : '');
   return `<div class="matbar">
     ${it(itemSprite('stone', { size: 22 }), '강화석', s.stones, screen === 'smith')}${it(itemSprite('scroll', { size: 22 }), '축복', s.blessings, screen === 'smith')}
     ${it(itemSprite('refine', { size: 22 }), '제련석', s.refineStones, screen === 'refinery')}${it(equipSprite('ring', 3, { size: 22 }), '고대 룬석', s.runes ?? 0, screen === 'refinery')}
     ${it(equipSprite('accessory', 8, { size: 22, set: 'demon' }), '군단장의 핵', s.cores, screen === 'forge')}${it(monsterSprite('belialFire', { size: 22, tags: ['demon'] }), '벨리알 파편', s.scales, screen === 'forge')}${it(equipSprite('ring', 8, { size: 22, set: 'myth' }), '신화의 정수', s.mythEss ?? 0, screen === 'forge')}
-    ${it(itemSprite('gold', { size: 22 }), '골드', s.gold)}</div>`;
+    ${it(itemSprite('gold', { size: 22 }), '골드', s.gold, true)}</div>`;
 }
 const backBtn = () => `<div class="back"><button class="btn ghost sm" data-a="go" data-to="town">← 마을로</button></div>${hubTabs()}`;
 
@@ -443,12 +443,12 @@ function questPanel() {
   const i = s.questIdx ?? 0;
   if (!q) return `<div class="quest done"><b>🏆 모든 목표 달성!</b> <span class="small mute">이제 무한 탑 기록과 레이드에 도전하세요.</span></div>`;
   const ok = q.done(G.questView(s));
-  return `<div class="quest ${ok ? 'ready' : ''}"><div class="qhead"><span class="small mute">다음 목표 ${i + 1}/${QUESTS.length}</span><span class="small">보상 ${esc(rewardText(q.reward))}</span></div>
-    <div class="row" style="justify-content:space-between;gap:10px;align-items:center"><div><b>${ok ? '✔ ' : ''}${esc(q.title)}</b>${q.hint ? `<div class="small mute">${esc(q.hint)}</div>` : ''}</div>
-    <button class="btn sm ${ok ? '' : 'ghost'}" data-a="claimQuest" ${ok ? '' : 'disabled'}>${ok ? '보상 받기' : '진행 중'}</button></div></div>`;
+  return `<div class="quest slim ${ok ? 'ready' : ''}" title="${esc(q.hint ?? '')}"><span class="small mute">목표 ${i + 1}/${QUESTS.length}</span><b>${ok ? '✔ ' : ''}${esc(q.title)}</b><span class="small mute qrw">${esc(rewardText(q.reward))}</span>
+    ${ok ? `<button class="btn sm" data-a="claimQuest">보상 받기</button>` : ''}</div>`;
 }
 /** 오늘의 할 일: 파견 보상 + 일일 미션 */
-let todoOpen = true;
+let todoOpen = false;
+let autoOpen = false;
 function todoPanel() {
   const s = S!;
   const st = G.missionState(s);
@@ -458,7 +458,8 @@ function todoPanel() {
   const idle = G.idlePending(s), ir = G.idleRate(s);
   const ih = Math.floor(idle.hours), im = Math.floor((idle.hours - ih) * 60);
   const idleOk = idle.hours >= 1 / 6;
-  return `<details class="panel todo" ${todoOpen ? 'open' : ''} data-todo><summary><h3>오늘의 할 일</h3>${ready + (idleOk ? 1 : 0) ? `<span class="tag up">받을 보상 ${ready + (idleOk ? 1 : 0)}</span>` : '<span class="small mute">모두 완료</span>'}</summary>
+  const nReady = ready + (idleOk ? 1 : 0);
+  return `<details class="panel todo" ${todoOpen ? 'open' : ''} data-todo><summary><h3>오늘의 할 일</h3><span class="small">${st.pts}/${maxPts}점</span>${nReady ? `<span class="tag up">🎁 받을 보상 ${nReady}</span>` : ''}<span class="small mute tmore">${todoOpen ? '접기' : '펼치기'}</span></summary>
     <div class="idle"><div><b>⏳ 파견 보상</b> <span class="small mute">${ih}시간 ${im}분 쌓임 (최대 ${G.IDLE_CAP_H}시간 · 마왕숲 ${ir.floor}층 기준)</span>
       <div class="small">${fmt(idle.gold)}G · 경험치 ${fmt(idle.exp)} · 강화석 ${idle.stones} <span class="mute">(시간당 ${fmt(ir.gold)}G · ${fmt(ir.exp)} · ${ir.stones})</span></div></div>
       <button class="btn sm ${idleOk ? '' : 'ghost'}" data-a="idleClaim" ${idleOk ? '' : 'disabled'}>받기</button></div>
@@ -488,22 +489,28 @@ function viewTown() {
     ...(CLOUD ? [['rank', '명예의 전당', '무한 탑 · 전투력 · 레이드 순위'] as [string, string, string]] : []),
     ...(CLOUD && Cloud.isAdmin ? [['admin', '관리자', '회원 · 활동 로그 · 채팅 · 지급'] as [string, string, string]] : []),
   ];
+  // 자주 가는 곳 4개는 크게, 나머지는 아이콘 줄로 (화면 간소화)
+  const MAIN = ['gate', 'guild', 'smith', 'shop'];
+  const adv = G.advanceable(s).length;
+  const badge: Record<string, string> = {
+    guild: adv ? `<em class="sbadge">⚡ 전직 ${adv}</em>` : '',
+    ach: G.achReadyCount(s) ? '<em class="sdot"></em>' : '',
+    storage: mailbox.length ? '<em class="sdot"></em>' : '',
+    cards: s.cardPacks ? '<em class="sdot"></em>' : '',
+  };
+  const mains = signs.filter(([to]) => MAIN.includes(to)).sort((a, b) => MAIN.indexOf(a[0]) - MAIN.indexOf(b[0]));
+  const minis = signs.filter(([to]) => !MAIN.includes(to));
   return `<div class="wrap">
     <div class="scene">${townScene()}</div>
     ${noticeStrip()}
     ${questPanel()}
     ${todoPanel()}
-    ${(() => { const a = G.advanceable(s); return a.length ? `<button class="advnote" data-a="openChar" data-uid="${esc(a[0].uid)}"><b>⚡ 전직할 수 있어요!</b> <span>${a.slice(0, 4).map((c) => esc(c.name)).join(', ')}${a.length > 4 ? ` 외 ${a.length - 4}명` : ''}</span><span class="small mute">눌러서 전직하기 →</span></button>` : ''; })()}
-    <nav class="signs">${signs.map(([to, n, d, c]) => `<button class="sign ${c ?? ''}" data-a="go" data-to="${to}"><span class="sico">${SIGN_ICON[to]?.() ?? ''}</span><b>${n}</b><span>${d}</span></button>`).join('')}</nav>
-    <div class="cols">
-      <section class="grid"><div class="row"><h2>출전 파티</h2><span class="mute">${party.length}/${G.PARTY_MAX} · 전투력 <b class="cp">${fmt(G.statePower(s))}</b></span><button class="btn sm" data-a="go" data-to="party" style="margin-left:auto">파티 편성</button></div>
-        <div class="cards">${party.map((c) => charCard(c, { inParty: true })).join('')}</div>
-        <p class="small mute">카드를 누르면 장비·스킬 순서·전직을 관리할 수 있어요.</p>
-      </section>
-      <section class="grid"><h2>마을 소식</h2><ul class="news">${s.news.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>
-        <div class="row"><button class="btn ghost sm" data-a="openSave">저장 관리</button></div>
-      </section>
-    </div>
+    <nav class="signs main4">${mains.map(([to, n, d, c]) => `<button class="sign ${c ?? ''}" data-a="go" data-to="${to}"><span class="sico">${SIGN_ICON[to]?.() ?? ''}</span><b>${n}</b><span>${d}</span>${badge[to] ?? ''}</button>`).join('')}</nav>
+    <nav class="minis">${minis.map(([to, n, d]) => `<button class="mini" data-a="go" data-to="${to}" title="${d}"><span class="sico">${SIGN_ICON[to]?.() ?? ''}</span><span>${n}</span>${badge[to] ?? ''}</button>`).join('')}<button class="mini" data-a="openSave" title="저장 관리"><span class="sico">💾</span><span>저장</span></button></nav>
+    <section class="grid partyline"><div class="row"><h2>출전 파티</h2><span class="mute">${party.length}/${G.PARTY_MAX} · 전투력 <b class="cp">${fmt(G.statePower(s))}</b></span><button class="btn sm" data-a="go" data-to="party" style="margin-left:auto">파티 편성</button></div>
+      <div class="pfaces">${party.map((c) => `<button class="pface" data-a="openChar" data-uid="${esc(c.uid)}" title="${esc(c.name)} · ${esc(JOBS[c.jobId].name)} Lv.${c.level}">${avatar(c, 44)}<span>${esc(c.name)}</span>${canAdvance(c) ? '<em class="sdot"></em>' : ''}</button>`).join('')}</div>
+    </section>
+    <details class="panel news"><summary><h3>마을 소식</h3></summary><ul class="news">${s.news.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></details>
   </div>`;
 }
 
@@ -682,14 +689,14 @@ function viewGuild() {
   return `<div class="wrap">${backBtn()}
     <div class="row" style="justify-content:space-between"><h2>모험가 길드 <span class="mute small">Lv.${s.guildLevel}</span></h2>
       <button class="btn ghost sm" data-a="upgradeGuild">길드 확장 · ${fmt(G.guildUpgradeCost(s.guildLevel))}G</button></div>
-    <div class="row" style="justify-content:space-between;margin:6px 0 10px">
-      <p class="small mute" style="margin:0">지원자는 골드로만 바뀌어요. 자물쇠를 잠근 칸은 전체 교체에서 빠지고, 같은 용병을 다시 고용하면 각성하고, 각성 5단계 뒤에는 초월해요 (최대 5단계, 단계당 모든 능력치 +4% · 필요한 같은 용병 1·2·2·3·3명).</p>
+    <div class="row" style="justify-content:space-between;margin:6px 0 10px;gap:8px">
+      <details class="help"><summary title="도움말">?</summary><p class="small mute">지원자는 골드로만 바뀌어요. 자물쇠를 잠근 칸은 전체 교체에서 빠지고, 같은 용병을 다시 고용하면 각성하고, 각성 5단계 뒤에는 초월해요 (최대 5단계, 단계당 모든 능력치 +4% · 필요한 같은 용병 1·2·2·3·3명).</p></details>
       <button class="btn sm" data-a="refreshAll" ${s.boardLocks.every(Boolean) ? 'disabled' : ''}>전체 교체 ${s.board.filter((_, i) => !s.boardLocks[i]).length}칸 · ${fmt(G.refreshAllCost(s))}G</button></div>
-    <div class="panel autorf"><b class="small">자동 교체</b>
+    <details class="panel autorf"${autoOpen ? ' open' : ''} data-autorf><summary><b class="small">자동 교체</b> <span class="small mute">${autoGrade === 5 ? '전설' : '영웅 이상'} · ${autoTries}회</span></summary><div class="autorfb">
       <div class="seg mini" role="group" aria-label="목표 등급">${([[4, '영웅 이상'], [5, '전설']] as const).map(([g, n]) => `<button class="${autoGrade === g ? 'on' : ''}" data-a="autoGrade" data-v="${g}">${n}</button>`).join('')}</div>
       <div class="seg mini" role="group" aria-label="최대 횟수">${[20, 50, 100, 300].map((n) => `<button class="${autoTries === n ? 'on' : ''}" data-a="autoTries" data-v="${n}">${n}회</button>`).join('')}</div>
       <button class="btn sm" data-a="autoRefresh" ${s.boardLocks.every(Boolean) ? 'disabled' : ''}>나올 때까지 돌리기</button>
-      <span class="small mute">최대 ${fmt(G.refreshAllCost(s) * autoTries)}G · 나오면 멈추고 그 칸을 잠가요</span></div>
+      <span class="small mute">최대 ${fmt(G.refreshAllCost(s) * autoTries)}G · 나오면 멈추고 그 칸을 잠가요</span></div></details>
     ${boardConfirmBox()}
     <div class="board">${board}</div>
     <div class="row" style="margin-top:22px;justify-content:space-between;flex-wrap:wrap;gap:8px"><h2 style="margin:0">단원 ${s.roster.length}/${rosterLimit(s.guildLevel)}</h2><span class="row" style="gap:8px;flex-wrap:wrap">${sortBar()}<button class="btn sm" data-a="go" data-to="party">파티 편성 ${s.party.length}/${G.PARTY_MAX}</button></span></div>
@@ -745,7 +752,8 @@ function enhanceCtl(e: Equip) {
 }
 function upgradeRow(e: Equip) {
   const n = G.upgradeTarget(e), c = G.upgradeCost(e);
-  if (!n || !c) return '';
+  // 재료가 있을 때만 승급 줄 표시 (화면 간소화)
+  if (!n || !c || !S || S.stones < c.stones || S.gold < c.gold) return '';
   return `<span class="small mute" style="display:block;margin-top:4px">승급 → <b>${esc(n.name)}</b> (${n.tier}티어) · 강화석 ${c.stones} · ${fmt(c.gold)}G <button class="btn ghost sm" data-a="upgrade" data-e="${esc(e.uid)}" title="강화 단계와 잠재능력은 그대로 유지">승급</button></span>`;
 }
 
@@ -786,7 +794,7 @@ function sortRoster(list: Character[]) {
   };
   return [...list].sort(by[rosterSort]);
 }
-const sortBar = () => `<div class="sortbar" role="group" aria-label="단원 정렬"><span class="small mute">정렬</span>${SORTS.map(([k, n]) => `<button class="${rosterSort === k ? 'on' : ''}" data-a="rosterSort" data-v="${k}" aria-pressed="${rosterSort === k}">${n}</button>`).join('')}</div>`;
+const sortBar = () => `<label class="sortsel small mute">정렬 <select data-change="rosterSort" aria-label="단원 정렬">${SORTS.map(([k, n]) => `<option value="${k}" ${rosterSort === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
 const orderedRoster = (s: G.GameState) => [...sortRoster(G.partyChars(s)), ...sortRoster(s.roster.filter((c) => !s.party.includes(c.uid)))];
 
 function bagList(mode: 'smith' | 'storage' | 'refine') {
@@ -810,8 +818,8 @@ function viewSmith() {
     : (smithView === 'party' ? G.partyChars(s) : orderedRoster(s)).map((c) => equipGroup(c, 'smith')).join('');
   return `<div class="wrap">${backBtn()}
     <h2>대장간</h2>
-    <p class="small mute">실패해도 단계는 내려가지 않고 재료만 소모됩니다. 실패할 때마다 다음 성공률 +5%p. 보유: 강화석 <b>${s.stones}</b> · 축복 <b>${s.blessings}</b></p>
-    <label class="chk"><input type="checkbox" id="bless" data-a="toggleBless" ${useBlessing ? 'checked' : ''} ${s.blessings ? '' : 'disabled'}> 축복 주문서 사용 (성공률 +10%p)</label>
+    <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><details class="help"><summary title="도움말">?</summary><p class="small mute">실패해도 단계는 내려가지 않고 재료만 소모됩니다. 실패할 때마다 다음 성공률 +5%p.</p></details>
+    <label class="chk"><input type="checkbox" id="bless" data-a="toggleBless" ${useBlessing ? 'checked' : ''} ${s.blessings ? '' : 'disabled'}> 축복 주문서 사용 (성공률 +10%p)</label></div>
     <div class="tabs" role="group" aria-label="보기">${tabs.map(([v, n]) => `<button class="${smithView === v ? 'on' : ''}" data-a="smithView" data-v="${v}">${n}</button>`).join('')}</div>
     <div class="groups">${body}</div>
   </div>`;
@@ -3614,6 +3622,7 @@ app.addEventListener('change', (ev) => {
   if (sel.dataset?.m === 'floor') { mFloor = Number(sel.value); return; }
   if (sel.dataset?.av === 'beard' && S) { commit(G.setAvatarLook(S, 'beard', (sel as unknown as HTMLInputElement).checked)); return; }
   if (sel.dataset?.change === 'r4Abyss' && r4?.host && sel.value && R4[sel.value]) { r4.diff = sel.value as R4Diff; r4.ch.send('diff', { diff: r4.diff }); r4Track(); render(); return; }
+  if (sel.dataset?.change === 'rosterSort') { rosterSort = sel.value as RosterSort; try { localStorage.setItem('rpg-sort', rosterSort); } catch { /* 저장 불가 */ } render(); return; }
   if (sel.dataset?.change === 'potTier') { potTab.tier = Number(sel.value); potTab.uid = ''; render(); return; }
   if (sel.dataset?.ad === 'kind') { adKind = sel.value; adLoad('log', true); return; }
   const el = ev.target as HTMLElement;
@@ -3642,6 +3651,7 @@ app.addEventListener('toggle', (ev) => {
   const el = ev.target as HTMLElement;
   if (el.hasAttribute?.('data-bulk')) bulkOpen = (el as HTMLDetailsElement).open;
   if (el.hasAttribute?.('data-todo')) todoOpen = (el as HTMLDetailsElement).open;
+  if (el.hasAttribute?.('data-autorf')) autoOpen = (el as HTMLDetailsElement).open;
   if (el.hasAttribute?.('data-drops')) dropOpen = (el as HTMLDetailsElement).open;
   if (el.dataset?.fold === 'gateOpts') gateOpts = (el as HTMLDetailsElement).open;
   if (el.dataset?.fold === 'gateInfo') gateInfo = (el as HTMLDetailsElement).open;

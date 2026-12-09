@@ -38,3 +38,5 @@
 | 시즌 2 본작업 (2단계: 용병 제거부터, 오픈 날까지 main 병합 안 함) | Claude Code | `src/state/game.ts`, `src/ui/main.ts`, `src/data/*` | 진행 중 | `claude/season2` |
 
 Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브랜치를 기록한다. 두 AI가 동시에 작업할 때는 각자의 행을 갱신한다.
+| 시즌 2 UI 키트·스킬 아이콘 그림 (ART_SPEC 9·10절) | Codex | `public/sprites/ui/`, `public/sprites/skill/` (그림 파일만) | 요청 | `codex/s2-ui-kit` |
+| 시즌 2 UI 키트 적용 + 픽셀 폰트·테두리 정리 | Claude Code | `src/ui/main.ts`, `src/ui/style.css`, `scripts/sprites.py` | 진행 중 | `claude/season2` |

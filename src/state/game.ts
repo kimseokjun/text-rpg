@@ -68,6 +68,8 @@ export interface GameState {
   title?: string;
   /** 편성 프리셋 (5칸) */
   presets?: (Preset | null)[];
+  /** 마지막으로 불러오거나 저장한 프리셋 칸 (사용 중 표시용) */
+  presetActive?: number;
   /** 용병단장 아바타 · 가진 꾸미기 */
   avatar?: AvatarState;
   cos?: string[];
@@ -1506,6 +1508,7 @@ export function savePreset(s: GameState, i: number): Result {
   }
   list[i] = { name: list[i]?.name ?? `프리셋 ${i + 1}`, party: [...s.party], tac, pet: s.activePet, deck: [...(s.deck ?? [])], title: s.title, gear };
   s.presets = list;
+  s.presetActive = i;
   return { ok: true, msg: `「${list[i]!.name}」에 지금 편성을 저장했어요` };
 }
 export function loadPreset(s: GameState, i: number): Result {
@@ -1516,6 +1519,7 @@ export function loadPreset(s: GameState, i: number): Result {
   if (!party.length) return fail('저장된 단원이 모두 없어요');
   if (party.length < p.party.length) miss.push(`단원 ${p.party.length - party.length}명`);
   s.party = party.slice(0, PARTY_MAX);
+  s.presetActive = i;
   for (const c of partyChars(s)) { const tc = p.tac[c.uid]; if (tc) { c.row = tc.row; c.target = tc.target; } }
   // 장비: 가방에 있으면 끼우고, 다른 단원이 끼고 있으면 벗겨서 옮김 (저장 때 빈 칸은 그대로)
   let moved = 0, gone = 0, cant = 0;

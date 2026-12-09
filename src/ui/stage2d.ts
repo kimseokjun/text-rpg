@@ -44,7 +44,7 @@ export function stageBg(theme: StageTheme): string {
   return BGS[theme]!;
 }
 
-/** 자리: 퍼센트 좌표 = 발 위치 (땅은 위에서 67%부터). 파티는 오른쪽, 적은 왼쪽.
+/** 자리: 퍼센트 좌표 = 발 위치 (땅은 위에서 67%부터). 좌표는 적 왼쪽 기준이고 그릴 때 좌우를 뒤집어 파티는 왼쪽, 적은 오른쪽.
  *  전열은 상대 쪽(가운데)으로, 후열은 뒤쪽으로 20% 떨어진 줄에 세운다. */
 export interface Pos { x: number; y: number }
 /** 한 줄에 n명일 때 세로 자리 (위 = 화면 안쪽) */
@@ -127,7 +127,7 @@ export function stageShell(theme: StageTheme) {
 export function unitBox(o: { id: string; name: string; icon: string; hp: number; max: number; dead: boolean; side: 'p' | 'e'; boss?: boolean; pos: Pos; owner?: string }) {
   const p = o.boss ? BOSS_POS : o.pos;
   const pct = Math.max(0, Math.min(100, (o.hp / Math.max(1, o.max)) * 100));
-  return `<div class="s2u ${o.side} ${o.boss ? 'boss' : ''} ${o.dead ? 'dead' : ''}" id="${o.id}" data-name="${o.name.replace(/"/g, '&quot;')}" style="left:${p.x}%;top:${p.y}%;z-index:${Math.round(p.y)}">
+  return `<div class="s2u ${o.side} ${o.boss ? 'boss' : ''} ${o.dead ? 'dead' : ''}" id="${o.id}" data-name="${o.name.replace(/"/g, '&quot;')}" style="left:${100 - p.x}%;top:${p.y}%;z-index:${Math.round(p.y)}">
     <div class="s2spr">${o.icon}</div>
     <div class="s2tag"><span class="s2n">${o.name}${o.owner ? ` <i>${o.owner}</i>` : ''}</span><div class="bar"><i style="width:${pct}%"></i></div><small>${Math.round(o.hp)}/${o.max}</small></div>
   </div>`;
@@ -144,10 +144,10 @@ export function fxCaption(text: string, side: 'p' | 'e') {
 }
 export function fxLunge(actor: string, fast: boolean) {
   const a = el(actor); if (!a) return;
-  const dir = a.classList.contains('p') ? -1 : 1;
+  const dir = a.classList.contains('p') ? 1 : -1;
   const spr = a.querySelector<HTMLElement>('.s2spr'); if (!spr) return;
   const ms = fast ? 180 : 320;
-  const flip = a.classList.contains('e') ? ' scaleX(-1)' : ''; // 적은 좌우 뒤집힌 채로 움직여야 함
+  const flip = a.classList.contains('p') ? ' scaleX(-1)' : ''; // 캐릭(왼쪽)은 좌우 뒤집힌 채로 움직여야 함
   spr.animate([{ transform: `translateX(0)${flip}` }, { transform: `translateX(${dir * 28}px)${flip}` }, { transform: `translateX(0)${flip}` }], { duration: ms, easing: 'ease-out' });
   // 공격 자세 그림이 있으면 그 순간만 바꿔 보임
   if (spr.querySelector('.s2atk')) { spr.classList.add('atking'); setTimeout(() => spr.classList.remove('atking'), ms + 60); }
@@ -160,7 +160,7 @@ export function fxNumber(target: string, text: string, kind: 'dmg' | 'crit' | 'h
   n.style.left = `${p.x + (Math.random() * 4 - 2)}%`; n.style.top = `${p.y - (t.classList.contains('boss') ? 34 : 20)}%`;
   L.appendChild(n); setTimeout(() => n.remove(), 900);
   if (kind === 'dmg' || kind === 'crit') {
-    const s = t.querySelector('.s2spr'), f = t.classList.contains('e') ? ' scaleX(-1)' : '';
+    const s = t.querySelector('.s2spr'), f = t.classList.contains('p') ? ' scaleX(-1)' : '';
     s?.animate([{ transform: `translateX(0)${f}`, filter: 'brightness(3)' }, { transform: `translateX(-4px)${f}` }, { transform: `translateX(4px)${f}` }, { transform: `translateX(0)${f}`, filter: 'none' }], { duration: 260 });
   }
 }

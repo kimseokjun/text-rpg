@@ -910,7 +910,7 @@ kbd{font-family:inherit;font-size:.85em;padding:0 4px;border:1px solid #ffffff40
 .s2units{position:absolute;inset:0}
 .s2u{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;transition:opacity .4s,filter .4s}
 .s2u .s2spr{line-height:0;filter:drop-shadow(0 3px 0 #0006)}
-.s2u.e .s2spr{transform:scaleX(-1)}
+.s2u.p .s2spr{transform:scaleX(-1)}
 .s2u .s2spr svg{display:block}
 .s2{--k:1}
 .s2u .s2spr{position:relative}
@@ -1116,3 +1116,5 @@ body.shellon{overflow:hidden;background:#06040a}
 .shellon .bgmbox{top:9px;bottom:auto;left:auto;right:calc(max(0px,50vw - 300px) + 52px)}
 .shellon .bgmbox button{width:34px;height:34px}
 .top.hud .hres{margin-right:42px}
+.bstage .s2cap{top:calc(var(--hudh) + 90px)}
+.shell.open .bstage .s2cap{top:calc(var(--hudh) + 32px)}

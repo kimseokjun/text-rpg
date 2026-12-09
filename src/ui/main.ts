@@ -278,12 +278,14 @@ async function logout() {
   }
 }
 
+/** 픽셀 UI 아이콘 (public/sprites/ui/ico_*.png) */
+const uiIco = (n: string, cls = '') => `<i class="ui-ico ${cls}" style="background-image:url(./sprites/ui/ico_${n}.png)" aria-hidden="true"></i>`;
 function topbar() {
   if (!S) return '';
   const me = G.hero(S);
   if (me) return `<header class="top hud">
-    <button class="hme" data-a="go" data-to="hero" aria-label="내 캐릭터">${avatar(me, 34)}<span class="hmt"><b>${esc(me.name)}</b><small>Lv.${me.level} ${esc(JOBS[me.jobId].name)}</small><small class="cp">⚔ ${fmt(G.statePower(S))}</small><i class="hxp"><i style="width:${pctW(me.exp, expToNext(me.level))}"></i></i></span>${canAdvance(me) ? '<em class="sdot"></em>' : ''}</button>
-    <div class="hres"><span class="g" title="골드">🪙 <b id="hgold">${fmt(S.gold + liveGold)}</b></span><span title="스킬 책">📘 <b>${fmt(S.skillBooks ?? 0)}</b></span></div>
+    <button class="hme" data-a="go" data-to="hero" aria-label="내 캐릭터">${avatar(me, 34)}<span class="hmt"><b>${esc(me.name)}</b><small>Lv.${me.level} ${esc(JOBS[me.jobId].name)}</small><small class="cp">${uiIco('power', 's')}${fmt(G.statePower(S))}</small><i class="hxp"><i style="width:${pctW(me.exp, expToNext(me.level))}"></i></i></span>${canAdvance(me) ? '<em class="sdot"></em>' : ''}</button>
+    <div class="hres"><span class="g" title="골드">${uiIco('gold')}<b id="hgold">${fmt(S.gold + liveGold)}</b></span><span title="스킬 책">${uiIco('book')}<b>${fmt(S.skillBooks ?? 0)}</b></span></div>
     <button class="hmenu" data-a="go" data-to="${screen === 'more' ? 'town' : 'more'}" aria-label="메뉴">☰${G.achReadyCount(S) || mailbox.length ? '<em class="sdot"></em>' : ''}</button>
   </header>`;
   return `<header class="top"><div class="wrap">
@@ -2813,7 +2815,7 @@ function renderDctl() {
     el.innerHTML = `<span class="htxt">${farmTxt}</span>
       <label class="chk"><input type="checkbox" data-a="huntAutoBoss" ${h.autoBoss ? 'checked' : ''}> 보스 자동</label>
       ${ex.repeating ? '<button class="btn sm danger" data-a="huntBoss">보스 도전</button>' : ''}
-      <button class="btn ghost sm" data-a="huntStop" aria-label="사냥 멈추기" title="사냥 멈추기">⏸</button>`;
+      <button class="btn ghost sm" data-a="huntStop" title="사냥 멈추기">멈춤</button>`;
     return;
   }
   const autoBox = `<label class="chk"><input type="checkbox" data-a="toggleAuto" ${ex.settings.auto ? 'checked' : ''}> ${ex.repeating ? '자동 반복' : '자동 진행'}</label>`;
@@ -3196,15 +3198,8 @@ function softRender() {
   }
   render();
 }
-/** 스킬 둥근 아이콘 (그림이 오기 전 임시: 직업 색 + 기호) */
-const SK_GLYPH: [RegExp, string][] = [[/화염|불길|폭주/, '🔥'], [/번개/, '⚡'], [/얼음|정지/, '❄️'], [/메테오|별|낙하/, '☄️'], [/보호막|철벽|수호/, '🛡️'], [/치유|응급|축복/, '💚'], [/함성|증폭|표식/, '📯'], [/독/, '☠️'], [/바람|폭풍/, '🌪️'], [/화살|연사|사격|저격|천궁/, '🏹'], [/빛|심판|성스|신성|천사|대천사/, '✨'], [/피/, '🩸'], [/회전|가르기|붕괴/, '🌀'], [/돌진/, '💨'], [/강림/, '👑']];
-const SK_COLOR: Record<string, [string, string]> = { w: ['#ff8a5a', '#7a1a10'], m: ['#8ab0ff', '#2a1a7a'], a: ['#9ae07a', '#1a5a2a'], p: ['#ffe08a', '#8a5a10'] };
-function skillIcon(id: string) {
-  const n = SKILLS[id]?.name ?? '';
-  const g = SK_GLYPH.find(([re]) => re.test(n))?.[1] ?? '⚔️';
-  const [c1, c2] = SK_COLOR[id[0]] ?? ['#ccc', '#333'];
-  return `<span class="ski" style="background:radial-gradient(circle at 35% 30%,${c1},${c2})">${g}</span>`;
-}
+/** 스킬 둥근 아이콘 (public/sprites/skill/<id>.png, Codex) */
+const skillIcon = (id: string) => `<span class="ski" style="background-image:url(./sprites/skill/${id}.png)"></span>`;
 let skKey = '';
 let manualQ: string | null = null;
 /** 게임 시계(초): 전투 중에만 흐르고 2배속이면 빨리 흐른다. 스킵은 연출 하나마다 정해진 만큼 더한다 */
@@ -3274,12 +3269,12 @@ function viewIdleModal() {
 }
 function homeBits() { return `<div class="homeq">${questPanel()}</div>`; }
 const TABS: [Screen, string, string, Screen[]][] = [
-  ['hero', '🧝', '영웅', ['hero']],
-  ['training', '💪', '성장', ['training']],
-  ['skills', '📜', '스킬', ['skills']],
-  ['smith', '⚒️', '장비', ['smith', 'refinery', 'forge']],
-  ['gate', '🗺️', '던전', ['gate', 'tower', 'daily', 'carddun', 'raid', 'raid4', 'world', 'duel', 'multi']],
-  ['shop', '🛒', '상점', ['shop']],
+  ['hero', 'hero', '영웅', ['hero']],
+  ['training', 'growth', '성장', ['training']],
+  ['skills', 'skill', '스킬', ['skills']],
+  ['smith', 'gear', '장비', ['smith', 'refinery', 'forge']],
+  ['gate', 'dungeon', '던전', ['gate', 'tower', 'daily', 'carddun', 'raid', 'raid4', 'world', 'duel', 'multi']],
+  ['shop', 'shop', '상점', ['shop']],
 ];
 /** 탭 빨간 점: 지금 할 수 있는 게 있으면 */
 function tabDot(to: Screen, s: G.GameState, me: Character | null) {
@@ -3292,7 +3287,7 @@ function tabDot(to: Screen, s: G.GameState, me: Character | null) {
 }
 function tabbar() {
   const me = S ? G.hero(S) : null;
-  return `<nav class="tabbar" aria-label="메뉴">${TABS.map(([to, ic, n, grp]) => { const on = grp.includes(screen); const dot = !!S && tabDot(to, S, me ?? null); return `<button class="${on ? 'on' : ''}" data-a="go" data-to="${on ? 'town' : to}" aria-pressed="${on}"><i>${ic}</i><span>${n}</span>${dot ? '<em class="sdot"></em>' : ''}</button>`; }).join('')}</nav>`;
+  return `<nav class="tabbar" aria-label="메뉴">${TABS.map(([to, ic, n, grp]) => { const on = grp.includes(screen); const dot = !!S && tabDot(to, S, me ?? null); return `<button class="${on ? 'on' : ''}" data-a="go" data-to="${on ? 'town' : to}" aria-pressed="${on}"><i style="background-image:url(./sprites/ui/ico_${ic}.png)"></i><span>${n}</span>${dot ? '<em class="sdot"></em>' : ''}</button>`; }).join('')}</nav>`;
 }
 function renderNow() {
   if (pz && screen !== 'plaza') plazaLeave();

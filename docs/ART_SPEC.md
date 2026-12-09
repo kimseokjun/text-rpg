@@ -317,46 +317,46 @@ transparent background, no shadow, no ground, centered, same style as the refere
 
 | ID | 이름 | 직업 · 종류 | 상태 |
 | --- | --- | --- | --- |
-| `skill/w_bash` | 강타 | 전사 · 공격 | 요청 |
-| `skill/w_whirl` | 회전 베기 | 전사 · 공격 | 요청 |
-| `skill/w_bloodlust` | 피의 갈망 | 전사 · 생존 | 요청 |
-| `skill/w_charge` | 돌진 | 전사 · 공격 | 요청 |
-| `skill/w_fury` | 분노 폭발 | 전사 · 공격 | 요청 |
-| `skill/w_warcry` | 전쟁의 함성 | 전사 · 파티 | 요청 |
-| `skill/w_ironwall` | 철벽 | 전사 · 생존 | 요청 |
-| `skill/w_quake` | 대지 가르기 | 전사 · 공격 | 요청 |
-| `skill/w_godmode` | 투신 강림 | 전사 · 강화 | 요청 |
-| `skill/w_cataclysm` | 천지 붕괴 | 전사 · 공격 | 요청 |
-| `skill/m_fireball` | 화염구 | 마법사 · 공격 | 요청 |
-| `skill/m_bolt` | 번개 | 마법사 · 공격 | 요청 |
-| `skill/m_manashield` | 마나 보호막 | 마법사 · 생존 | 요청 |
-| `skill/m_icespear` | 얼음 창 | 마법사 · 공격 | 요청 |
-| `skill/m_meteor` | 메테오 | 마법사 · 공격 | 요청 |
-| `skill/m_amplify` | 마력 증폭 | 마법사 · 파티 | 요청 |
-| `skill/m_timestop` | 시간 정지 | 마법사 · 생존 | 요청 |
-| `skill/m_chain` | 연쇄 번개 | 마법사 · 공격 | 요청 |
-| `skill/m_starfall` | 별의 낙하 | 마법사 · 공격 | 요청 |
-| `skill/m_overload` | 원소 폭주 | 마법사 · 강화 | 요청 |
-| `skill/a_rapid` | 연사 | 궁수 · 공격 | 요청 |
-| `skill/a_poison` | 독화살 | 궁수 · 공격 | 요청 |
-| `skill/a_windwalk` | 바람 걸음 | 궁수 · 생존 | 요청 |
-| `skill/a_rain` | 화살비 | 궁수 · 공격 | 요청 |
-| `skill/a_snipe` | 저격 | 궁수 · 공격 | 요청 |
-| `skill/a_mark` | 사냥꾼의 표식 | 궁수 · 파티 | 요청 |
-| `skill/a_firstaid` | 응급 처치 | 궁수 · 생존 | 요청 |
-| `skill/a_pierce` | 관통 사격 | 궁수 · 공격 | 요청 |
-| `skill/a_heaven` | 천궁의 화살 | 궁수 · 공격 | 요청 |
-| `skill/a_storm` | 폭풍 연사 | 궁수 · 강화 | 요청 |
-| `skill/p_judge` | 심판의 빛 | 성직자 · 공격 | 요청 |
-| `skill/p_heal` | 치유의 기도 | 성직자 · 파티 | 요청 |
-| `skill/p_shield` | 신성 보호막 | 성직자 · 생존 | 요청 |
-| `skill/p_smite` | 성스러운 일격 | 성직자 · 공격 | 요청 |
-| `skill/p_storm` | 신성한 폭풍 | 성직자 · 공격 | 요청 |
-| `skill/p_rain` | 축복의 비 | 성직자 · 파티 | 요청 |
-| `skill/p_purge` | 정화의 불길 | 성직자 · 공격 | 요청 |
-| `skill/p_angel` | 수호 천사 | 성직자 · 파티 | 요청 |
-| `skill/p_heaven` | 천상의 심판 | 성직자 · 공격 | 요청 |
-| `skill/p_archangel` | 대천사 강림 | 성직자 · 강화 | 요청 |
+| `skill/w_bash` | 강타 | 전사 · 공격 | 적용됨 |
+| `skill/w_whirl` | 회전 베기 | 전사 · 공격 | 적용됨 |
+| `skill/w_bloodlust` | 피의 갈망 | 전사 · 생존 | 적용됨 |
+| `skill/w_charge` | 돌진 | 전사 · 공격 | 적용됨 |
+| `skill/w_fury` | 분노 폭발 | 전사 · 공격 | 적용됨 |
+| `skill/w_warcry` | 전쟁의 함성 | 전사 · 파티 | 적용됨 |
+| `skill/w_ironwall` | 철벽 | 전사 · 생존 | 적용됨 |
+| `skill/w_quake` | 대지 가르기 | 전사 · 공격 | 적용됨 |
+| `skill/w_godmode` | 투신 강림 | 전사 · 강화 | 적용됨 |
+| `skill/w_cataclysm` | 천지 붕괴 | 전사 · 공격 | 적용됨 |
+| `skill/m_fireball` | 화염구 | 마법사 · 공격 | 적용됨 |
+| `skill/m_bolt` | 번개 | 마법사 · 공격 | 적용됨 |
+| `skill/m_manashield` | 마나 보호막 | 마법사 · 생존 | 적용됨 |
+| `skill/m_icespear` | 얼음 창 | 마법사 · 공격 | 적용됨 |
+| `skill/m_meteor` | 메테오 | 마법사 · 공격 | 적용됨 |
+| `skill/m_amplify` | 마력 증폭 | 마법사 · 파티 | 적용됨 |
+| `skill/m_timestop` | 시간 정지 | 마법사 · 생존 | 적용됨 |
+| `skill/m_chain` | 연쇄 번개 | 마법사 · 공격 | 적용됨 |
+| `skill/m_starfall` | 별의 낙하 | 마법사 · 공격 | 적용됨 |
+| `skill/m_overload` | 원소 폭주 | 마법사 · 강화 | 적용됨 |
+| `skill/a_rapid` | 연사 | 궁수 · 공격 | 적용됨 |
+| `skill/a_poison` | 독화살 | 궁수 · 공격 | 적용됨 |
+| `skill/a_windwalk` | 바람 걸음 | 궁수 · 생존 | 적용됨 |
+| `skill/a_rain` | 화살비 | 궁수 · 공격 | 적용됨 |
+| `skill/a_snipe` | 저격 | 궁수 · 공격 | 적용됨 |
+| `skill/a_mark` | 사냥꾼의 표식 | 궁수 · 파티 | 적용됨 |
+| `skill/a_firstaid` | 응급 처치 | 궁수 · 생존 | 적용됨 |
+| `skill/a_pierce` | 관통 사격 | 궁수 · 공격 | 적용됨 |
+| `skill/a_heaven` | 천궁의 화살 | 궁수 · 공격 | 적용됨 |
+| `skill/a_storm` | 폭풍 연사 | 궁수 · 강화 | 적용됨 |
+| `skill/p_judge` | 심판의 빛 | 성직자 · 공격 | 적용됨 |
+| `skill/p_heal` | 치유의 기도 | 성직자 · 파티 | 적용됨 |
+| `skill/p_shield` | 신성 보호막 | 성직자 · 생존 | 적용됨 |
+| `skill/p_smite` | 성스러운 일격 | 성직자 · 공격 | 적용됨 |
+| `skill/p_storm` | 신성한 폭풍 | 성직자 · 공격 | 적용됨 |
+| `skill/p_rain` | 축복의 비 | 성직자 · 파티 | 적용됨 |
+| `skill/p_purge` | 정화의 불길 | 성직자 · 공격 | 적용됨 |
+| `skill/p_angel` | 수호 천사 | 성직자 · 파티 | 적용됨 |
+| `skill/p_heaven` | 천상의 심판 | 성직자 · 공격 | 적용됨 |
+| `skill/p_archangel` | 대천사 강림 | 성직자 · 강화 | 적용됨 |
 
 ## 10. 시즌 2: UI 키트 (픽셀)
 
@@ -379,31 +379,31 @@ transparent background, no shadow, no ground, centered, same style as the refere
 
 | ID | 이름 | 크기(px) | 메모 | 상태 |
 | --- | --- | --- | --- | --- |
-| `ui/panel` | 기본 패널 (시트·창 바탕) | 48×48, slice 12 | 어두운 나무, 네 모서리 놋쇠 장식 | 요청 |
-| `ui/panel_in` | 안쪽 칸 (목록 한 줄·카드) | 24×24, slice 6 | 패널보다 한 단 어둡고 얇은 테두리 | 요청 |
-| `ui/btn` · `ui/btn_on` | 기본 버튼 | 32×16, slice 6 | 나무 판, `_on`은 1px 눌린 모양 | 요청 |
-| `ui/btn_gold` · `ui/btn_gold_on` | 강조 버튼 (구매·받기) | 32×16, slice 6 | 놋쇠·금색 | 요청 |
-| `ui/btn_red` · `ui/btn_red_on` | 위험 버튼 (보스 도전) | 32×16, slice 6 | 빨간 판, 금 테두리 | 요청 |
-| `ui/tabbar` | 하단 탭바 바탕 | 32×28, slice 8 | 가로로 길게 늘림, 위쪽 놋쇠 띠 | 요청 |
-| `ui/tab_on` | 선택된 탭 바탕 | 24×28, slice 6 | 살짝 밝은 판 | 요청 |
-| `ui/hud_plate` | 위 HUD 캐릭 칸 (얼굴+이름) | 64×20, slice 8 | 왼쪽에 얼굴 들어갈 원형·사각 칸 | 요청 |
-| `ui/res_plate` | 재화 칸 (골드·스킬북) | 32×14, slice 6 | 작은 어두운 판 | 요청 |
-| `ui/bar_frame` | 바 테두리 (HP·경험치) | 32×6, slice 2 | 속은 비움 | 요청 |
-| `ui/skill_ring` · `ui/skill_ring_on` | 스킬 원 테두리 | 32×32 | 가운데 지름 26 원은 투명(아이콘 들어감), `_on` = 쿨 다 참(금빛) | 요청 |
-| `ui/auto` · `ui/auto_on` | AUTO 버튼 | 28×28 | 원형, 글자 없이 ▶▶ 같은 기호 | 요청 |
-| `ui/ico_hero` | 탭 아이콘: 영웅 | 16×16 | 투구 | 요청 |
-| `ui/ico_growth` | 탭 아이콘: 성장 | 16×16 | 위로 화살표 + 근육/주먹 | 요청 |
-| `ui/ico_skill` | 탭 아이콘: 스킬 | 16×16 | 마법서 | 요청 |
-| `ui/ico_gear` | 탭 아이콘: 장비 | 16×16 | 망치와 모루 | 요청 |
-| `ui/ico_dungeon` | 탭 아이콘: 던전 | 16×16 | 성문·지도 | 요청 |
-| `ui/ico_shop` | 탭 아이콘: 상점 | 16×16 | 주머니·물약 | 요청 |
-| `ui/ico_menu` | 메뉴 | 16×16 | 가로줄 셋 대신 두루마리 | 요청 |
-| `ui/ico_gold` | 골드 | 12×12 | 금화 | 요청 |
-| `ui/ico_book` | 스킬 책 | 12×12 | 파란 책 | 요청 |
-| `ui/ico_stone` | 강화석 | 12×12 | 푸른 광석 | 요청 |
-| `ui/ico_power` | 전투력 | 12×12 | 교차한 검 | 요청 |
-| `ui/ico_close` | 닫기 | 12×12 | X | 요청 |
-| `ui/ico_settings` | 설정·스킬 바꾸기 | 12×12 | 톱니 | 요청 |
-| `ui/ico_sound` · `ui/ico_mute` | 소리 켜기·끄기 | 12×12 | 나팔 / 나팔+X | 요청 |
-| `ui/ico_quest` | 퀘스트 | 12×12 | 두루마리+느낌표 | 요청 |
-| `ui/dot` | 알림 빨간 점 | 6×6 | | 요청 |
+| `ui/panel` | 기본 패널 (시트·창 바탕) | 48×48, slice 12 | 어두운 나무, 네 모서리 놋쇠 장식 | 적용됨 |
+| `ui/panel_in` | 안쪽 칸 (목록 한 줄·카드) | 24×24, slice 6 | 패널보다 한 단 어둡고 얇은 테두리 | 적용됨 |
+| `ui/btn` · `ui/btn_on` | 기본 버튼 | 32×16, slice 6 | 나무 판, `_on`은 1px 눌린 모양 | 적용됨 |
+| `ui/btn_gold` · `ui/btn_gold_on` | 강조 버튼 (구매·받기) | 32×16, slice 6 | 놋쇠·금색 | 적용됨 |
+| `ui/btn_red` · `ui/btn_red_on` | 위험 버튼 (보스 도전) | 32×16, slice 6 | 빨간 판, 금 테두리 | 적용됨 |
+| `ui/tabbar` | 하단 탭바 바탕 | 32×28, slice 8 | 가로로 길게 늘림, 위쪽 놋쇠 띠 | 적용됨 |
+| `ui/tab_on` | 선택된 탭 바탕 | 24×28, slice 6 | 살짝 밝은 판 | 적용됨 |
+| `ui/hud_plate` | 위 HUD 캐릭 칸 (얼굴+이름) | 64×20, slice 8 | 왼쪽에 얼굴 들어갈 원형·사각 칸 | 적용됨 |
+| `ui/res_plate` | 재화 칸 (골드·스킬북) | 32×14, slice 6 | 작은 어두운 판 | 적용됨 |
+| `ui/bar_frame` | 바 테두리 (HP·경험치) | 32×6, slice 2 | 속은 비움 | 적용됨 |
+| `ui/skill_ring` · `ui/skill_ring_on` | 스킬 원 테두리 | 32×32 | 가운데 지름 26 원은 투명(아이콘 들어감), `_on` = 쿨 다 참(금빛) | 적용됨 |
+| `ui/auto` · `ui/auto_on` | AUTO 버튼 | 28×28 | 원형, 글자 없이 ▶▶ 같은 기호 | 적용됨 |
+| `ui/ico_hero` | 탭 아이콘: 영웅 | 16×16 | 투구 | 적용됨 |
+| `ui/ico_growth` | 탭 아이콘: 성장 | 16×16 | 위로 화살표 + 근육/주먹 | 적용됨 |
+| `ui/ico_skill` | 탭 아이콘: 스킬 | 16×16 | 마법서 | 적용됨 |
+| `ui/ico_gear` | 탭 아이콘: 장비 | 16×16 | 망치와 모루 | 적용됨 |
+| `ui/ico_dungeon` | 탭 아이콘: 던전 | 16×16 | 성문·지도 | 적용됨 |
+| `ui/ico_shop` | 탭 아이콘: 상점 | 16×16 | 주머니·물약 | 적용됨 |
+| `ui/ico_menu` | 메뉴 | 16×16 | 가로줄 셋 대신 두루마리 | 적용됨 |
+| `ui/ico_gold` | 골드 | 12×12 | 금화 | 적용됨 |
+| `ui/ico_book` | 스킬 책 | 12×12 | 파란 책 | 적용됨 |
+| `ui/ico_stone` | 강화석 | 12×12 | 푸른 광석 | 적용됨 |
+| `ui/ico_power` | 전투력 | 12×12 | 교차한 검 | 적용됨 |
+| `ui/ico_close` | 닫기 | 12×12 | X | 적용됨 |
+| `ui/ico_settings` | 설정·스킬 바꾸기 | 12×12 | 톱니 | 적용됨 |
+| `ui/ico_sound` · `ui/ico_mute` | 소리 켜기·끄기 | 12×12 | 나팔 / 나팔+X | 적용됨 |
+| `ui/ico_quest` | 퀘스트 | 12×12 | 두루마리+느낌표 | 적용됨 |
+| `ui/dot` | 알림 빨간 점 | 6×6 | | 적용됨 |

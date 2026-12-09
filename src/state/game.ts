@@ -17,7 +17,7 @@ import { COSMETICS, COS_BY_ID, FREE_HEADS, MERC_KINDS, raidCosmetics, type Avata
 import { ACHS, ACH_BY_ID, ACH_MS, ACH_REWARD, achPoints, achReady, titleMods, unlockedTitles, TITLE_BY_ID } from '../data/achievements';
 import { EGG_PRICE, PET_BY_ID, PET_EVO_GOLD, PET_GRADE_NAME, PET_MAX_STARS, hatch, petMods, petName, petSellPrice, petValue, type Pet } from '../data/pets';
 import { charPower, partyPower } from '../core/power';
-import { JOBS, s2JobOf } from '../data/jobs';
+import { JOBS, jobAtLevel, s2JobOf } from '../data/jobs';
 import { S2_SKILLS } from '../data/s2skills';
 import { GROWTH_BY_KEY, growthBuy, growthMods, type GrowthKey } from '../data/growth';
 import { SKILLS } from '../data/skills';
@@ -312,6 +312,16 @@ export const petPartyMods = (s: GameState) => [...petMods(activePet(s)), ...card
 export function petStrike(s: GameState): { name: string; power: number } | undefined {
   const p = activePet(s);
   return p ? { name: petName(p), power: +(0.1 + petValue(p) * 0.03).toFixed(2) } : undefined;
+}
+/** 시즌 2 AI 동료: 내 캐릭터 실력을 그대로 따라 하는 다른 직업 용병 (4인 레이드 빈자리) */
+export function aiCompanion(me: Character, base: BaseJob, i: number): Character {
+  const c: Character = JSON.parse(JSON.stringify(me));
+  const t = JOBS[me.jobId].tier;
+  c.uid = `ai_${i}_${base}`; c.isHero = false;
+  c.jobId = jobAtLevel(base, [1, 20, 50, 70, 90][t - 1]);
+  c.name = `용병 ${JOBS[c.jobId].name}`;
+  c.skillSlots = []; c.skillLv = {}; syncSkillSlots(c);
+  return c;
 }
 export const statePower = (s: GameState) => partyPower(partyChars(s), petPartyMods(s));
 function addPet(s: GameState, p: Omit<Pet, 'uid'>): Pet {

@@ -461,6 +461,23 @@ export function joinR4(code: string, onSync: (m: R4Presence[]) => void, onMsg: (
   };
 }
 
+// ───────── 시즌 2 빠른 매칭: 자리 남은 4인 레이드 방 알리기·찾기 (presence만 씀) ─────────
+export interface LobbyRoom { id: string; code: string; diff: string; n: number; at: number }
+export interface LobbyChannel { track: (p: LobbyRoom | null) => void; leave: () => void; rooms: () => LobbyRoom[] }
+export function joinLobby(onSync: () => void): LobbyChannel | null {
+  if (!sb || !session) return null;
+  const ch = sb.channel('r4lobby', { config: { presence: { key: session.user.id } } });
+  let me: LobbyRoom | null = null;
+  const rooms = () => Object.values(ch.presenceState() as Record<string, LobbyRoom[]>).map((v) => v[0]).filter((r) => r && r.code);
+  ch.on('presence', { event: 'sync' }, () => onSync());
+  ch.subscribe(async (status) => { if (status === 'SUBSCRIBED' && me) await ch.track(me); });
+  return {
+    track: (p) => { me = p; if (p) ch.track(p); else ch.untrack(); },
+    leave: () => { ch.untrack(); sb!.removeChannel(ch); },
+    rooms,
+  };
+}
+
 // ───────── 마을 광장 (실시간: 위치·말풍선·감정 표현) ─────────
 export interface PlazaPresence { id: string; name: string; av: unknown; title?: string | null; x: number; y: number }
 export interface PlazaChannel { send: (event: string, payload: unknown) => void; track: (p: PlazaPresence) => void; leave: () => void; members: () => PlazaPresence[] }

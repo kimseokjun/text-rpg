@@ -31,11 +31,11 @@ class Pose:
 
     @property
     def crown(self):
-        return 22 + self.lean, 9 + self.rise
+        return 22 + self.lean, 8 + self.rise
 
     @property
     def shoulder(self):
-        return 23 + self.lean, 26 + self.rise
+        return 23 + self.lean, 27 + self.rise
 
     @property
     def hip(self):
@@ -44,8 +44,8 @@ class Pose:
 
 # Offsets are relative to the fixed origin. Feet may pass across it during a stride.
 POSES = (
-    Pose(0, 0, (8, -11), (-8, -12), (-4, 0), (3, 0), (7, -14)),
-    Pose(0, -1, (8, -12), (-8, -13), (-4, 0), (3, 0), (7, -14)),
+    Pose(0, 0, (9, -9), (-8, -10), (-4, 0), (3, 0), (7, -14)),
+    Pose(0, -1, (9, -10), (-8, -11), (-4, 0), (3, 0), (7, -14)),
     Pose(1, -1, (6, -13), (-9, -11), (-9, -1), (8, 0), (5, -13), -3),
     Pose(1, -2, (9, -14), (-6, -13), (-3, -5), (2, 0), (5, -13), -2),
     Pose(1, -1, (10, -12), (-5, -14), (7, 0), (-7, -2), (4, -13), -4),
@@ -106,92 +106,95 @@ def character(part, name, frame):
         image.poly(s, [(-6+narrow, 0), (-3, -3), (4, -3), (6-narrow, 1),
                        (5-narrow, 10-narrow), (-5+narrow, 10-narrow)], SKIN[1])
         limb(image, at(s, (5-narrow, 1)), hand, 2, SKIN)
-        image.poly(c, [(-9, 4), (-6, 1), (5, 0), (9, 3), (11, 7),
-                       (12, 12), (11, 15), (8, 18), (4, 19), (-1, 19),
-                       (-5, 17), (-8, 16), (-10, 14), (-11, 10)], SKIN[1])
-        image.poly(c, [(-4, 8), (-1, 5), (5, 3), (8, 4), (10, 7),
-                       (11, 12), (10, 15), (7, 17), (4, 18), (0, 18),
-                       (-4, 16), (-5, 13)], SKIN[0], None)
-        image.poly(c, [(-9, 10), (-7, 10), (-5, 12), (-6, 14), (-8, 14),
-                       (-9, 13)], SKIN[0], None)
-        image.line(c, [(-8, 12), (-7, 13)], SKIN[2])
-        image.line(c, [(-4, 14), (-2, 15), (0, 15)], SKIN[1], 2)
-        image.line(c, [(9, 14), (10, 13)], SKIN[1])
+        # Both cheeks are visible. The face center sits two pixels to the right.
+        image.poly(c, [(-12, 4), (-10, 1), (-6, -1), (5, -1), (10, 1),
+                       (13, 5), (14, 9), (14, 14), (12, 17), (8, 20),
+                       (4, 21), (0, 21), (-5, 20), (-9, 18), (-12, 15),
+                       (-13, 12), (-13, 8)], SKIN[1])
+        image.poly(c, [(-10, 7), (-7, 4), (-1, 2), (7, 2), (11, 6),
+                       (13, 9), (13, 14), (11, 17), (7, 19), (4, 20),
+                       (0, 20), (-4, 19), (-8, 17), (-10, 14)],
+                   SKIN[0], None)
+        image.line(c, [(-11, 13), (-10, 16), (-7, 18)], SKIN[2])
+        image.line(c, [(-8, 16), (-6, 17), (-4, 17)], SKIN[1])
+        image.line(c, [(9, 17), (11, 16)], SKIN[1])
     elif part == "face":
-        ink, iris, light = OUTLINE, "#815969", "#fff2e1"
+        ink, iris, light = OUTLINE, "#9e5268", "#fff2e1"
         if frame == 10:
-            image.line(c, [(-2, 12), (0, 11), (2, 12)], ink)
-            image.line(c, [(7, 11), (8, 10), (9, 11)], ink)
-            image.box(c, (4, 15, 5, 16), ink)
+            image.line(c, [(-6, 14), (-4, 12), (-2, 12), (0, 14)], ink)
+            image.line(c, [(6, 13), (8, 11), (10, 13)], ink)
+            image.box(c, (3, 16, 4, 17), ink)
         else:
-            image.poly(c, [(-3, 10), (-2, 9), (1, 9), (3, 10), (3, 13),
-                           (1, 14), (-1, 14), (-3, 13)], ink, None)
-            image.box(c, (-1, 10, 0, 11), light)
-            image.box(c, (0, 12, 2, 13), iris)
-            image.poly(c, [(6, 10), (7, 9), (9, 9), (10, 10), (10, 12),
-                           (9, 13), (7, 13), (6, 12)], ink, None)
-            image.box(c, (7, 10, 7, 11), light)
-            image.box(c, (8, 12, 9, 12), iris)
+            # Offset both pupils to the right to preserve the combat facing.
+            image.poly(c, [(-7, 10), (-5, 9), (-1, 9), (1, 10), (1, 14),
+                           (-1, 16), (-4, 16), (-6, 14)], ink, None)
+            image.line(c, [(-6, 10), (-5, 11)], ink)
+            image.poly(c, [(-5, 11), (-3, 11), (-3, 15), (-4, 15),
+                           (-5, 14)], light, None)
+            image.box(c, (-2, 13, 0, 15), iris)
+            image.box(c, (-2, 11, -1, 11), light)
+            image.poly(c, [(6, 10), (7, 9), (10, 9), (12, 10), (11, 14),
+                           (10, 15), (7, 15), (6, 14)], ink, None)
+            image.box(c, (7, 11, 7, 13), light)
+            image.box(c, (8, 13, 10, 14), iris)
+            image.box(c, (9, 10, 9, 10), light)
             if name == "sharp":
-                image.line(c, [(-3, 8), (-1, 8), (2, 9)], ink)
-                image.line(c, [(7, 8), (9, 7)], ink)
-                image.line(c, [(4, 16), (5, 16)], ink)
+                image.line(c, [(-6, 8), (-4, 8), (-1, 9)], ink)
+                image.line(c, [(7, 8), (10, 7)], ink)
+                image.line(c, [(3, 18), (5, 18)], ink)
             elif name == "smile":
-                image.line(c, [(3, 15), (4, 16), (5, 16), (6, 15)], ink)
-                image.box(c, (4, 15, 5, 15), iris)
+                image.line(c, [(2, 16), (3, 17), (4, 17), (5, 16)], iris)
+                image.box(c, (3, 16, 4, 16), light)
             else:
-                image.line(c, [(4, 16), (5, 16)], iris)
+                image.line(c, [(3, 17), (4, 17)], iris)
     elif part == "hair":
         if name == "short":
-            shape = [(-14, 14), (-13, 10), (-16, 11), (-14, 7), (-16, 7),
-                     (-13, 4), (-15, 2), (-11, 1), (-11, -2), (-8, -1),
-                     (-5, -4), (-1, -4), (-4, -6), (0, -6), (4, -4),
-                     (7, -4), (7, -6), (9, -4), (9, -2), (13, 0),
-                     (15, 4), (12, 3), (12, 7), (9, 7), (8, 4), (7, 3),
-                     (6, 5), (4, 7), (2, 7), (2, 5), (0, 7), (-3, 8),
-                     (-4, 14), (-6, 15), (-7, 11), (-10, 11), (-11, 15),
-                     (-12, 16), (-12, 12)]
-            image.poly(c, shape, dark)
-            image.poly(c, [(-12, 5), (-9, 3), (-8, 0), (-5, 1), (-5, -1),
-                           (-1, -3), (3, -3), (0, -1), (-3, 0), (-7, 4),
-                           (-8, 6), (-10, 6), (-12, 9)], mid, None)
-            image.poly(c, [(-8, 9), (-5, 6), (-2, 5), (0, 2), (3, 0), (6, 0),
-                           (5, 3), (3, 5), (1, 5), (-1, 8), (-3, 8),
-                           (-5, 10), (-6, 13), (-7, 12)], mid, None)
-            image.line(c, [(-4, 1), (-1, -1), (2, -1)], light)
-            image.line(c, [(-4, 6), (-1, 5), (1, 3), (3, 2)], light)
-            image.line(c, [(8, 0), (10, 1), (11, 3)], mid)
+            shape = [(-15, 14), (-17, 10), (-17, 6), (-16, 3), (-17, 1),
+                     (-14, 1), (-12, -2), (-8, -3), (-9, -5), (-5, -4),
+                     (-2, -5), (3, -5), (6, -4), (7, -5), (10, -3),
+                     (13, -1), (15, 2), (16, 6), (15, 10), (13, 13),
+                     (12, 8), (11, 7), (10, 4), (8, 5), (6, 8), (3, 8),
+                     (4, 5), (3, 4), (0, 6), (-3, 7), (-6, 7),
+                     (-8, 9), (-9, 13), (-11, 15), (-12, 12), (-13, 11),
+                     (-13, 14)]
         else:
-            shape = [(-13, 15), (-14, 10), (-14, 5), (-13, 2), (-11, 0),
-                     (-10, -2), (-6, -4), (-1, -5), (4, -5), (9, -3),
-                     (12, 0), (13, 4), (12, 8), (10, 9), (9, 6), (7, 5),
-                     (6, 3), (4, 5), (1, 6), (-1, 7), (-3, 7), (-5, 11),
-                     (-5, 14), (-7, 17), (-9, 16), (-9, 13), (-10, 12),
-                     (-10, 15), (-12, 17)]
-            image.poly(c, shape, dark)
-            image.poly(c, [(-12, 8), (-11, 2), (-8, -1), (-4, -3), (1, -4),
-                           (5, -3), (8, -1), (3, -1), (0, 1), (-4, 2),
-                           (-6, 6), (-8, 8), (-8, 13), (-10, 14), (-10, 10),
-                           (-12, 12)], mid, None)
-            image.line(c, [(-10, 4), (-8, 1), (-5, 0), (-3, -1)], light)
-            image.line(c, [(-6, 7), (-4, 5), (-2, 5), (2, 2), (4, 1)], mid)
-            image.line(c, [(8, 1), (10, 3), (10, 5)], light)
+            shape = [(-16, 16), (-17, 12), (-17, 7), (-16, 2), (-14, 0),
+                     (-13, -2), (-10, -3), (-7, -5), (-2, -5), (3, -5),
+                     (7, -4), (11, -3), (14, -1), (16, 3), (16, 8),
+                     (15, 13), (13, 15), (12, 12), (13, 9), (12, 5),
+                     (10, 7), (8, 7), (7, 5), (6, 7), (3, 7), (2, 5),
+                     (1, 7), (-3, 7), (-4, 5), (-6, 7), (-8, 7),
+                     (-9, 11), (-9, 14), (-11, 17), (-13, 16), (-13, 13),
+                     (-14, 16)]
+        image.poly(c, shape, mid)
+        image.poly(c, [(-16, 8), (-14, 6), (-12, 5), (-12, 7), (-10, 7),
+                       (-11, 11), (-11, 13), (-13, 10), (-14, 12),
+                       (-15, 11)], dark, None)
+        image.poly(c, [(-13, 2), (-10, 0), (-7, -2), (-4, -3), (0, -3),
+                       (-1, -1), (-5, 0), (-7, 2), (-10, 3), (-12, 5),
+                       (-14, 5)], light, None)
+        image.line(c, [(-6, 3), (-3, 1), (0, 1), (3, -1)], light)
+        image.line(c, [(5, 0), (7, 0), (9, 2), (10, 3)], light)
+        image.line(c, [(12, 1), (14, 4), (14, 7)], light)
+        image.line(c, [(1, 4), (0, 5), (-3, 6)], dark)
+        image.line(c, [(7, 3), (6, 5), (5, 6)], dark)
+        image.box(c, (-9, 2, -8, 2), mid)
     elif part == "hairBack":
-        tail = p.sway
+        tail = max(-3, p.sway)
         if name == "ponytail":
             shape = [(-8, 3), (-13, 2), (-17, 5), (-17, 10),
-                     (-16+tail, 17), (-12+tail, 20), (-9+tail, 18),
+                     (-17+tail, 18), (-15+tail, 23), (-11+tail, 24), (-9+tail, 21), (-10+tail, 18),
                      (-12+tail, 14), (-12, 8), (-8, 7)]
         elif name == "long":
             shape = [(-7, 2), (-11, 3), (-12, 10), (-12+tail, 16),
                      (-15+tail, 24), (-13+tail, 27), (-8+tail, 26),
                      (-5+tail, 28), (-3+tail, 24), (-7, 18), (-8, 13), (-6, 9)]
         else:
-            shape = [(-7, 1), (-11, 2), (-13, 6), (-13, 14), (-12+tail, 19),
-                     (-8+tail, 21), (-5+tail, 19), (-3, 16), (-7, 14), (-7, 10)]
+            shape = [(-7, 1), (-11, 2), (-13, 6), (-14, 15), (-14+tail, 21),
+                     (-10+tail, 24), (-6+tail, 23), (-4, 19), (-7, 14), (-7, 10)]
         image.poly(c, shape, mid)
         if name == "ponytail":
-            image.line(c, [(-15, 5), (-16, 8), (-15, 12), (-14+tail, 16)], light)
+            image.line(c, [(-15, 5), (-16, 8), (-15, 12), (-15+tail, 18), (-13+tail, 21)], light)
             image.line(c, [(-13, 7), (-13, 11), (-11+tail, 17)], dark)
             image.box(c, (-11, 4, -9, 5), light)
         else:
@@ -203,7 +206,7 @@ def character(part, name, frame):
             else:
                 image.line(c, [(-10+tail, 17), (-8+tail, 19), (-7+tail, 18)], light)
     elif part == "top":
-        s = at(s, (0, 2))
+        s = at(s, (0, 1))
         if name == "tunic":
             image.poly(s, [(-11, -1), (-6, -3), (-2, -3), (0, -1), (5, -3),
                            (10, -2), (11, 0), (9, 4), (7, 6), (7, 9),
@@ -237,6 +240,10 @@ def character(part, name, frame):
             image.line(s, [(3, 7), (4, 10), (8, 13)], mid, 2)
             image.line(s, [(-8, 13), (-5, 12), (-3, 13), (0, 14)], light)
             image.line(s, [(4, 12), (6, 13), (9, 13)], light)
+        # The chest layer is composited after the body. Cut out the jaw opening.
+        image.poly(c, [(-13, 10), (14, 10), (14, 14), (12, 17), (8, 20),
+                       (4, 21), (0, 21), (-5, 20), (-9, 18), (-12, 15)],
+                   (0, 0, 0, 0), None)
     elif part == "bottom":
         if name == "pants":
             limb(image, at(h, (-3, 0)), at(rear, (0, -4)), 3, GRAY)
@@ -260,14 +267,14 @@ def character(part, name, frame):
     elif part == "cape":
         sweep = p.sway
         image.poly(s, [(-6, -2), (3, 0), (-1, 7), (-2+sweep, 14),
-                       (-8+sweep, 17), (-17+sweep, 16), (-14+sweep, 8)], mid)
+                       (-8+sweep, 16), (-17+sweep, 16), (-14+sweep, 8)], mid)
         image.poly(s, [(-6, 0), (-8, 5), (-12+sweep, 14), (-15+sweep, 15),
                        (-13+sweep, 9)], light, None)
         image.line(s, [(-4, 2), (-5, 8), (-6+sweep, 14), (-9+sweep, 16)], dark)
         image.line(s, [(-12+sweep, 15), (-11+sweep, 16), (-8+sweep, 16)], light)
         image.line(s, [(-14+sweep, 12), (-13+sweep, 10)], dark)
     elif part == "head":
-        c = at(c, (0, 1))
+        c = at(c, (0, 2))
         # The front opening clears both eyes even in the recoil frame.
         image.poly(c, [(-16, 6), (-14, 1), (-12, -3), (-8, -6), (-3, -7),
                        (2, -7), (7, -6), (11, -3), (13, 0), (14, 3),
@@ -532,9 +539,9 @@ def preview(path):
     label = 18
     frames = (0, 2, 8)
     styles = (("short", None), ("bang", "bob"), ("bang", "ponytail"))
-    hair_colors = (("#e4c287", "#a5774b", "#6f4c40"),
-                   ("#88aaad", "#496a7e", "#353e59"),
-                   ("#d5a78c", "#985660", "#614153"))
+    hair_colors = (("#f6daa6", "#c48b5d", "#895747"),
+                   ("#b4c6ed", "#6e83b6", "#4b527c"),
+                   ("#ecbbbd", "#b76579", "#79495e"))
     tunic = ("#adbd9f", "#6b856c", "#485853")
     robe = ("#c09aaa", "#77536e", "#49364f")
     leather = ("#a28977", "#68584e", "#423b3a")

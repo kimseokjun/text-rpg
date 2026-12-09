@@ -17,6 +17,16 @@
 - 승인된 3인 시안에서 머리 윤곽을 분리하고 48px 격자에 맞춰 회색 3단계와 외곽선으로 환원했다. 재생성에 필요한 픽셀은 scripts/px/concept_hair.py에 보관한다. 백발 검사(short·basic·sword1), 민트 등불지기(bang·smile·lantern), 남색 기록사(page·sharp·folio)의 11프레임을 생성했다. 기존 25종에 단발 변형과 등불·책 3장을 더했다. 전체 28장의 크기, 이진 알파, 프레임 내용과 염색 팔레트를 검사했다.
 - 다음 작업은 Claude Code의 시즌 2 레이어 조합 및 실제 게임 화면 검증이다.
 
+## 2026-12-09 · 시즌 2 픽셀 아바타 렌더러
+
+- 담당 및 브랜치는 Claude Code, `claude/season2-avatar`
+- 기준 커밋은 PR #32 병합 후 `origin/main`.
+- `src/ui/pxAvatar.ts`: 부위 시트(528×48, 11프레임)를 ART_SPEC 8-3 순서로 겹치고, 회색 3단계·피부 3단계를 고른 색의 밝음·기본·어둠(`ramp`)으로 바꾼다. `composeFrame`·`composeAnim`·`motion`(달리기 통통, 공격 내딛기, 맞음 밀림)과 머리카락 정리(`cleanSheet`: 외톨이 픽셀 제거 + 명암 다수결)가 있다.
+- `px.html` + `src/ui/pxLab.ts`: 커마 실험실. 부위·염색·동작·정리 전후·배율을 바꿔 본다. Vite 빌드 입력이 `index.html`뿐이라 게임 배포에는 들어가지 않는다(`npm run dev` 후 `/px.html`).
+- Codex 샘플은 정렬·규격이 맞다. 머리카락이 자글자글한 점은 `cleanSheet`로 보완했고, 원본 PNG는 그대로다. 결과가 좋으면 나중에 원본에 굽는다.
+- `docs/ART_SPEC.md` 8-7 상태를 `업로드됨`으로, `docs/TASKS.md`의 #31·#32를 `완료`로 갱신했다.
+- 검증: `npm run typecheck` 통과, `npm run build` 통과(px.html 미포함 확인), Chrome에서 실험실 열어 콘솔 오류 없음·동작 전환·정리 전후 화면 확인.
+
 ## 2026-12-09 · 시즌 2 픽셀 캐릭터 규격
 
 - 담당 및 브랜치는 Claude Code, `claude/season2-pixel-spec`

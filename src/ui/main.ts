@@ -48,7 +48,7 @@ import { townScene } from './art';
 import { charSprite, avatarSprite, AVATAR_HAIRS, AVATAR_PARTS, AVATAR_SKINS, PART_KO } from './pixel';
 import { equipKind, equipSprite, itemSprite, monsterSprite, petSprite } from './sprites';
 
-type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'multi' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun' | 'feedback';
+type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'multi' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun' | 'feedback' | 'more' | 'hero' | 'skills';
 
 let S: G.GameState | null = null;
 let screen: Screen = 'title';
@@ -280,6 +280,12 @@ async function logout() {
 
 function topbar() {
   if (!S) return '';
+  const me = G.hero(S);
+  if (me) return `<header class="top hud">
+    <button class="hme" data-a="go" data-to="hero" aria-label="내 캐릭터">${avatar(me, 34)}<span class="hmt"><b>${esc(me.name)}</b><small>Lv.${me.level} ${esc(JOBS[me.jobId].name)}</small><small class="cp">⚔ ${fmt(G.statePower(S))}</small></span>${canAdvance(me) ? '<em class="sdot"></em>' : ''}</button>
+    <div class="hres"><span class="g" title="골드">🪙 <b>${fmt(S.gold)}</b></span><span title="스킬 책">📘 <b>${fmt(S.skillBooks ?? 0)}</b></span></div>
+    <button class="hmenu" data-a="go" data-to="${screen === 'more' ? 'town' : 'more'}" aria-label="메뉴">☰${G.achReadyCount(S) || mailbox.length ? '<em class="sdot"></em>' : ''}</button>
+  </header>`;
   return `<header class="top"><div class="wrap">
     <h1>지하묘지의 용병단</h1>
     <div class="res">
@@ -341,7 +347,7 @@ function matBar() {
     ${it(equipSprite('accessory', 8, { size: 22, set: 'demon' }), '군단장의 핵', s.cores, screen === 'forge')}${it(monsterSprite('belialFire', { size: 22, tags: ['demon'] }), '벨리알 파편', s.scales, screen === 'forge')}${it(equipSprite('ring', 8, { size: 22, set: 'myth' }), '신화의 정수', s.mythEss ?? 0, screen === 'forge')}
     ${it(itemSprite('gold', { size: 22 }), '골드', s.gold, true)}</div>`;
 }
-const backBtn = () => `<div class="back"><button class="btn ghost sm" data-a="go" data-to="town">← 마을로</button></div>${hubTabs()}`;
+const backBtn = () => `<div class="back"><button class="btn ghost sm" data-a="go" data-to="town">✕ 닫기</button></div>${hubTabs()}`;
 
 /** 각성·초월 표시 */
 const awkTag = (c: Character) => c.transcend ? `<span class="small trs">초월 ${c.transcend}</span>` : c.awakening ? `<span class="small g5">각성 ${c.awakening}</span>` : '';
@@ -504,6 +510,7 @@ function viewTown() {
   ];
   // 자주 가는 곳 4개는 크게, 나머지는 아이콘 줄로 (화면 간소화)
   const MAIN = ['gate', 'smith', 'shop', 'training'];
+  void me; void zone;
   const badge: Record<string, string> = {
     ach: G.achReadyCount(s) ? '<em class="sdot"></em>' : '',
     storage: mailbox.length ? '<em class="sdot"></em>' : '',
@@ -512,16 +519,11 @@ function viewTown() {
   const mains = signs.filter(([to]) => MAIN.includes(to)).sort((a, b) => MAIN.indexOf(a[0]) - MAIN.indexOf(b[0]));
   const minis = signs.filter(([to]) => !MAIN.includes(to));
   return `<div class="wrap">
-    <div class="scene">${townScene()}</div>
+    <div class="back"><button class="btn ghost sm" data-a="go" data-to="town">✕ 닫기</button></div>
     ${noticeStrip()}
-    ${questPanel()}
     ${todoPanel()}
-    <button class="btn huntbtn" data-a="huntStart"><b>⚔️ 자동 사냥</b><span>${s.maxFloor ? `${esc(floorName(Math.min(MAX_FLOOR, s.maxFloor + 1)))}부터` : '1층부터'}${G.huntState(s).farmLeft > 0 ? ' · 강해지는 중' : ''}</span></button>
-    <nav class="signs main4">${mains.map(([to, n, d, c]) => `<button class="sign ${c ?? ''}" data-a="go" data-to="${to}"><span class="sico">${SIGN_ICON[to]?.() ?? ''}</span><b>${n}</b><span>${d}</span>${badge[to] ?? ''}</button>`).join('')}</nav>
+    <nav class="signs main4" hidden>${mains.map(([to, n, d, c]) => `<button class="sign ${c ?? ''}" data-a="go" data-to="${to}"><span class="sico">${SIGN_ICON[to]?.() ?? ''}</span><b>${n}</b><span>${d}</span>${badge[to] ?? ''}</button>`).join('')}</nav>
     <nav class="minis">${minis.map(([to, n, d]) => `<button class="mini" data-a="go" data-to="${to}" title="${d}"><span class="sico">${SIGN_ICON[to]?.() ?? ''}</span><span>${n}</span>${badge[to] ?? ''}</button>`).join('')}<button class="mini" data-a="openSave" title="저장 관리"><span class="sico">💾</span><span>저장</span></button></nav>
-    ${me ? `<section class="grid partyline"><div class="row"><h2>내 캐릭터</h2><span class="mute">${esc(JOBS[me.jobId].name)} Lv.${me.level} · 전투력 <b class="cp">${fmt(G.statePower(s))}</b></span>${canAdvance(me) ? '<em class="sbadge">⚡ 전직 가능</em>' : ''}<button class="btn sm" data-a="openChar" data-uid="${esc(me.uid)}" style="margin-left:auto">캐릭터</button></div>
-      <div class="pfaces"><button class="pface" data-a="openChar" data-uid="${esc(me.uid)}" title="${esc(me.name)}">${avatar(me, 44)}<span>${esc(me.name)}</span></button></div>
-    </section>` : ''}
     <details class="panel news"><summary><h3>마을 소식</h3></summary><ul class="news">${s.news.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></details>
   </div>`;
 }
@@ -1181,7 +1183,7 @@ function startRaidRun() {
   const s = S!;
   const ex = G.startRaid(s, raidDiff, gatePotions);
   if (typeof ex === 'string') { toast(ex, true); return; }
-  EX = ex;
+  setEX(ex);
   gatePotions = [];
   saveGame(s);
   units = {};
@@ -1664,7 +1666,7 @@ async function startDuel(id: string, name: string) {
   const foeState = { pets: t.pets ?? [], activePet: t.activePet ?? null, cards: t.cards ?? {}, deck: t.deck ?? [], title: t.title ?? undefined } as unknown as G.GameState;
   const mine = duelPick.map((u) => s.roster.find((c) => c.uid === u)!).filter(Boolean);
   duelFoe = { id, name: t.username || name };
-  EX = new Expedition(mine, { ...DEFAULT_SETTINGS, insured: true, auto: true, potions: [], petMods: G.petPartyMods(s), duel: { foes, foeMods: G.petPartyMods(foeState), foeName: duelFoe.name } }, new Rng(Date.now() % 1e9));
+  setEX(new Expedition(mine, { ...DEFAULT_SETTINGS, insured: true, auto: true, potions: [], petMods: G.petPartyMods(s), duel: { foes, foeMods: G.petPartyMods(foeState), foeName: duelFoe.name } }, new Rng(Date.now() % 1e9)));
   units = {};
   screen = 'dungeon';
   render();
@@ -1933,7 +1935,7 @@ function startMultiReplay(room: Cloud.Room) {
   mOwners = Object.fromEntries((res.chars as Character[]).map((c) => [c.uid, nameOf[res.owner?.[c.uid]] ?? '']));
   mySpeed = speed;
   speed = (room.speed ?? 1) as 1 | 2 | 0;
-  EX = new Expedition(res.chars, res.settings, new Rng(res.seed));
+  setEX(new Expedition(res.chars, res.settings, new Rng(res.seed)));
   multiRoom = room;
   units = {};
   screen = 'dungeon';
@@ -2603,7 +2605,7 @@ function viewDungeon() {
   return `<div class="wrap">
     <div class="dhead"><div><div class="small mute">${ex.settings.duel ? `친구 결투 · vs ${esc(ex.settings.duel.foeName)}` : ex.settings.rift ? `카드 던전 · ${esc(zoneOf(ex.settings.rift.level).name)}` : ex.settings.tower ? `무한 탑 · ${esc(towerGimmick(ex.floor).icon)} ${esc(towerGimmick(ex.floor).name)}` : ex.settings.raid ? `개인 레이드 · ${esc(raidForm(ex.settings.raid.week).name)}` : ex.daily ? '일일 던전' : `${esc(regionOf(ex.floor).name)} · ${esc(zone.name)}`}</div><h2 id="floorTitle">${floorTitle(ex)}</h2></div>
       <div class="speed" role="group" aria-label="전투 속도">${([1, 2, 0] as const).map((v) => `<button data-a="speed" data-v="${v}" class="${speed === v ? 'on' : ''}" ${EX?.settings.multi ? 'disabled title="멀티에서는 방장이 정한 배속으로 고정돼요"' : ''}>${v === 0 ? '스킵' : `${v}x`}</button>`).join('')}</div></div>
-    ${!ex.settings.multi && !ex.settings.duel ? '<button id="dretreat" class="btn ghost sm" data-a="retreat" hidden>이번 층 정산 후 귀환</button>' : ''}
+    ${!ex.settings.multi && !ex.settings.duel && !ex.settings.hunt ? '<button id="dretreat" class="btn ghost sm" data-a="retreat" hidden>이번 층 정산 후 귀환</button>' : ''}
     ${stageShell(stageTheme(ex))}
     <details class="s2log" ${logOpen ? 'open' : ''}><summary>전투 기록</summary><div class="log" id="log" aria-live="polite"></div></details>
     <div class="dctl" id="dctl"></div>
@@ -2695,7 +2697,7 @@ function applyEvent(e: BattleEvent): boolean {
       return true;
     case 'round': return false;
     case 'attack': if (speed !== 0) fxLunge(e.actor, speed === 2); return false;
-    case 'skill': if (e.mp !== undefined && e.maxMp) statusMp(esc(e.actor), e.mp, e.maxMp); if (speed !== 0) { fxCaption(`${e.actor} · ${e.skill}`, units[e.actor]?.side === 'e' ? 'e' : 'p'); fxLunge(e.actor, speed === 2); } logLine('sk', `${e.actor}의 [${e.skill}]`); return true;
+    case 'skill': skFlash(e.actor, e.skill); if (e.mp !== undefined && e.maxMp) statusMp(esc(e.actor), e.mp, e.maxMp); if (speed !== 0) { fxCaption(`${e.actor} · ${e.skill}`, units[e.actor]?.side === 'e' ? 'e' : 'p'); fxLunge(e.actor, speed === 2); } logLine('sk', `${e.actor}의 [${e.skill}]`); return true;
     case 'damage': if (speed !== 0) fxNumber(e.to, e.crit ? `${fmt(e.amount)}!` : fmt(e.amount), e.crit ? 'crit' : 'dmg'); setHp(e.to, e.hpLeft, e.maxHp, true); logLine(e.crit ? 'cr' : 'dm', `  ${e.from} → ${e.to} ${e.amount}${e.crit ? ' 치명타!' : ''}`); return true;
     case 'evade': if (speed !== 0) fxNumber(e.to, 'MISS', 'miss'); logLine('st', `  ${e.to}이(가) 공격을 피했다`); return true;
     case 'heal': if (speed !== 0) fxNumber(e.to, `+${fmt(e.amount)}`, 'heal'); setHp(e.to, e.hpLeft, e.maxHp, false); logLine('hl', `  ${e.to} +${e.amount} 회복`); return true;
@@ -2780,11 +2782,12 @@ function renderDctl() {
   if (ex.settings.hunt) {
     const h = G.huntState(S!);
     if (phase === 'done' && !huntEnding) { huntEnding = true; setTimeout(() => { huntEnding = false; if (EX === ex) endRun(); }, speed === 0 ? 200 : 900); }
-    const farmTxt = ex.repeating ? (h.farmLeft > 0 ? `강해지는 중 · ${ex.floorsCleared}/${ex.settings.repeatCount}판 뒤 보스 재도전` : `사냥 중 · ${ex.floorsCleared}판`) : '앞으로 나아가는 중';
-    el.innerHTML = `<span class="mute">⚔️ 자동 사냥 · ${farmTxt}</span>
-      <label class="chk"><input type="checkbox" data-a="huntAutoBoss" ${h.autoBoss ? 'checked' : ''}> 보스 자동 도전</label>
+    const farmTxt = ex.repeating ? (h.farmLeft > 0 ? `💪 강해지는 중 ${ex.floorsCleared}/${ex.settings.repeatCount}` : `🔁 사냥 ${ex.floorsCleared}판`) : '▶ 전진 중';
+    el.classList.add('hunt');
+    el.innerHTML = `<span class="htxt">${farmTxt}</span>
+      <label class="chk"><input type="checkbox" data-a="huntAutoBoss" ${h.autoBoss ? 'checked' : ''}> 보스 자동</label>
       ${ex.repeating ? '<button class="btn sm danger" data-a="huntBoss">보스 도전</button>' : ''}
-      <button class="btn ghost sm" data-a="huntStop">사냥 멈추기</button>`;
+      <button class="btn ghost sm" data-a="huntStop" aria-label="사냥 멈추기" title="사냥 멈추기">⏸</button>`;
     return;
   }
   const autoBox = `<label class="chk"><input type="checkbox" data-a="toggleAuto" ${ex.settings.auto ? 'checked' : ''}> ${ex.repeating ? '자동 반복' : '자동 진행'}</label>`;
@@ -2803,7 +2806,7 @@ function startDailyRun(id: string, stage: number) {
   const s = S!;
   const ex = G.startDaily(s, id, stage, []);
   if (typeof ex === 'string') { toast(ex, true); return; }
-  EX = ex;
+  setEX(ex);
   saveGame(s);
   units = {};
   screen = 'dungeon';
@@ -2826,7 +2829,7 @@ function startCardDunRun(diff: CardDunDiff) {
   const s = S!;
   const ex = G.startCardDun(s, diff);
   if (typeof ex === 'string') { toast(ex, true); return; }
-  EX = ex;
+  setEX(ex);
   saveGame(s);
   units = {};
   screen = 'dungeon';
@@ -2838,7 +2841,7 @@ function startTowerRun() {
   const s = S!;
   const ex = G.startTower(s);
   if (typeof ex === 'string') { toast(ex, true); return; }
-  EX = ex;
+  setEX(ex);
   saveGame(s);
   units = {};
   screen = 'dungeon';
@@ -2852,7 +2855,7 @@ function startRun() {
   if (settings.targetFloor < settings.startFloor) settings.targetFloor = settings.startFloor;
   const ex = G.startExpedition(s, settings);
   if (typeof ex === 'string') { toast(ex, true); return; }
-  EX = ex;
+  setEX(ex);
   saveGame(s);
   gatePotions = [];
   units = {};
@@ -2867,13 +2870,13 @@ function startRun() {
 let huntEnding = false;
 function startHuntRun(bossNow = false) {
   const s = S!;
+  if (EX) return;
   G.huntState(s).on = true;
   const ex = G.startHunt(s, bossNow);
   if (typeof ex === 'string') { toast(ex, true); G.huntState(s).on = false; commit(); return; }
   EX = ex;
   saveGame(s);
   units = {};
-  screen = 'dungeon';
   render();
   drawParty();
   logLine('sp', ex.repeating ? `${floorName(ex.floor)}에서 사냥 중 (${ex.settings.repeatCount}판)` : `${floorName(ex.floor)}부터 앞으로 나아간다`);
@@ -2895,8 +2898,8 @@ function endRun() {
     const got = [summary.gold ? `골드 +${fmt(summary.gold)}` : '', summary.exp ? `경험치 +${fmt(summary.exp)}` : '', summary.equips.length ? `장비 ${summary.equips.length}개` : ''].filter(Boolean).join(' · ');
     if (G.huntState(S).on) {
       toast(`${summary.newMaxFloor ? '🎉 최고 기록 갱신! ' : ''}${got || '사냥 한 바퀴'}`);
-      commit();
-      setTimeout(() => { if (S && G.huntState(S).on && !EX) startHuntRun(); }, 600);
+      saveGame(S); achCheck();
+      softRender();
       return;
     }
   }
@@ -2978,12 +2981,13 @@ function dailyResultPanel(ref: { id: string; stage: number; won: boolean }) {
 
 // ───────── 모달 ─────────
 let confirmJobReset: string | null = null;
-let charTab: 'equip' | 'skill' | 'trait' | 'cos' = 'equip';
+let CHAR_TAB: 'equip' | 'skill' | 'trait' | 'cos' = 'equip';
 let skillSel: number | null = null;
 let charSlot: EquipSlot | null = null;
 const JOB_EMBLEM = (c: Character) => ({ warrior: '⚔️', mage: '🔮', archer: '🏹', priest: '✨' } as Record<string, string>)[JOBS[c.jobId].base] ?? '';
-function viewCharModal(uid: string) {
+function viewCharModal(uid: string, as: 'modal' | 'hero' | 'skills' = 'modal') {
   const s = S!;
+  const charTab = as === 'skills' ? 'skill' : as === 'hero' && CHAR_TAB === 'skill' ? 'equip' : CHAR_TAB;
   const c = G.byUid(s, uid);
   if (!c) return '';
   const { stats, extra } = finalStats(c);
@@ -3033,11 +3037,12 @@ function viewCharModal(uid: string) {
     ? `<div class="sec"><h3>${JOBS[c.jobId].tier + 1}차 전직 가능!${advOpts.length > 1 ? ' 하나를 골라주세요' : ''}</h3><p class="small mute">스킬 이름을 누르거나 마우스를 올리면 효과가 보여요. 전직은 되돌릴 수 없어요.</p><div class="advs">${advOpts.map((j) => advCard(j, true)).join('')}</div></div>`
     : `<details class="sec"><summary>Lv.${advLv} ${JOBS[c.jobId].tier + 1}차 전직 미리보기</summary><div class="advs">${advOpts.map((j) => advCard(j, false)).join('')}</div></details>`;
   const ex = [['회피', extra.evade, '%'], ['스킬 데미지', extra.skillDmg, '%'], ['회복량', extra.healPower, '%'], ['받는 피해', extra.dmgTaken, '%']].filter(([, v]) => v).map(([n, v, u]) => `${n} ${Number(v) > 0 ? '+' : ''}${v}${u}`).join(' · ');
-  return `<div class="modal" data-a="closeModal"><div class="mbox" role="dialog" aria-modal="true" aria-label="${esc(c.name)}" data-stop>
+  const tabs = (as === 'hero' ? [['equip', '장비'], ['trait', '특성·전직'], ['cos', '꾸미기']] : [['equip', '장비'], ['skill', '스킬'], ['trait', '특성·전직'], ['cos', '꾸미기']]) as [typeof CHAR_TAB, string][];
+  const inner = `
     <div class="mhead"><div class="ico">${avatar(c)}</div><div style="flex:1"><h2>${esc(c.name)} ${stars(c.grade)}</h2>
       <div class="mute small"><b class="cp">전투력 ${fmt(charPower(c))}</b> · ${GRADE_NAME[c.grade]} · ${esc(JOBS[c.jobId].name)} · Lv.${c.level}${c.transcend ? ` · 초월 ${c.transcend}/5` : c.awakening ? ` · 각성 ${c.awakening}/5` : ''}${c.transShard ? ` (초월 재료 ${c.transShard}/${TRANSCEND_NEED[c.transcend ?? 0]})` : ''}${merc ? ` · ${esc(merc.desc)}` : ''}</div></div>
-      <button class="btn ghost sm" data-a="closeModal" aria-label="닫기">닫기</button></div>
-    <div class="tabs" role="group" aria-label="캐릭터 정보" style="margin:4px 0 12px">${([['equip', '장비'], ['skill', '스킬'], ['trait', '특성·전직'], ['cos', '꾸미기']] as const).map(([k, n]) => `<button class="${charTab === k ? 'on' : ''}" data-a="charTab" data-v="${k}">${n}${k === 'trait' && canAdvance(c) && advOpts.length ? ' ⚡' : ''}</button>`).join('')}</div>
+      <button class="btn ghost sm" data-a="${as === 'modal' ? 'closeModal' : 'go'}" data-to="town" aria-label="닫기">${as === 'modal' ? '닫기' : '✕'}</button></div>
+    ${as === 'skills' ? '' : `<div class="tabs" role="group" aria-label="캐릭터 정보" style="margin:4px 0 12px">${tabs.map(([k, n]) => `<button class="${charTab === k ? 'on' : ''}" data-a="charTab" data-v="${k}">${n}${k === 'trait' && canAdvance(c) && advOpts.length ? ' ⚡' : ''}</button>`).join('')}</div>`}
     ${charTab === 'equip' ? `<div class="cmain">
       <div class="ccol">${(['hat', 'armor', 'bottom', 'weapon'] as EquipSlot[]).map(slotBtn).join('')}</div>
       <div class="cstage"><div class="cfig">${avatar(c, 132)}</div><b>${esc(c.name)}</b><span class="small mute">${esc(JOBS[c.jobId].name)} · Lv.${c.level}</span>
@@ -3060,9 +3065,10 @@ function viewCharModal(uid: string) {
     <p class="small" style="margin:0 0 10px">${esc(JOBS[c.jobId].desc)}</p>
     ${adv}
     ${JOBS[c.jobId].tier > 1 ? `<div class="sec"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="small mute">🔄 전직 초기화권(보유 ${G.ticketCount(S!, 'jobReset')}): 1차 직업으로 돌아가 다른 갈래로 다시 전직 · 레벨·장비 유지</span>${G.ticketCount(S!, 'jobReset') ? (confirmJobReset === c.uid ? `<span class="row" style="gap:6px"><button class="btn danger sm" data-a="jobReset" data-uid="${esc(c.uid)}">정말 초기화</button><button class="btn ghost sm" data-a="jobResetNo">취소</button></span>` : `<button class="btn ghost sm" data-a="jobResetAsk" data-uid="${esc(c.uid)}">전직 초기화</button>`) : '<button class="btn ghost sm" data-a="go" data-to="shop">상점에서 구매</button>'}</div></div>` : ''}
-    <div class="sec"><h3>특성</h3>${traits}</div>`}
-  </div></div>`;
+    <div class="sec"><h3>특성</h3>${traits}</div>`}`;
+  return as === 'modal' ? `<div class="modal" data-a="closeModal"><div class="mbox" role="dialog" aria-modal="true" aria-label="${esc(c.name)}" data-stop>${inner}</div></div>` : `<div class="wrap herosheet">${inner}</div>`;
 }
+const rr = () => (modal ? renderModal() : render());
 function condText(cond?: { type: string; [k: string]: any }) {
   if (!cond) return '';
   switch (cond.type) {
@@ -3094,7 +3100,9 @@ function keepScroll(draw: () => void) {
   const prevModal = lastModalKey;
   const winY = window.scrollY;
   const boxY = document.querySelector('.mbox')?.scrollTop ?? 0;
+  const shY = document.getElementById('sheet')?.scrollTop ?? 0;
   draw();
+  if (sameScreen) { const sh = document.getElementById('sheet'); if (sh) sh.scrollTop = shY; }
   lastView = key;
   const box = document.querySelector('.mbox');
   if (box && modal && prevModal === JSON.stringify(modal)) box.scrollTop = boxY;
@@ -3105,8 +3113,7 @@ function render() { keepScroll(renderNow); Bgm.setScene(bgmScene()); renderBgmBt
 function bgmScene(): Bgm.Scene {
   if (!S || screen === 'title') return 'town';
   if (screen === 'raid4') return r4?.phase === 'battle' ? 'raid' : 'town';
-  if (screen === 'dungeon' || screen === 'duel') return 'battle';
-  return 'town';
+  return EX ? 'battle' : 'town';
 }
 /** 왼쪽 아래 음악 버튼 (화면 다시 그려도 유지되도록 #app 밖에) */
 function renderBgmBtn() {
@@ -3124,32 +3131,109 @@ function renderBgmBtn() {
 }
 document.addEventListener('pointerdown', () => Bgm.unlock(), { capture: true });
 document.addEventListener('toggle', (e) => { const t = e.target as HTMLElement; if (t?.classList?.contains('s2log')) logOpen = (t as HTMLDetailsElement).open; }, true);
+/** 시즌 2 화면 틀: 뒤에서 늘 전투가 돌고(#bstage), 메뉴는 아래 시트로 겹쳐 연다 */
+const HOME = new Set<Screen>(['town', 'dungeon']);
+const FULL = new Set<Screen>(['plaza', 'raid4', 'admin']);
+function ensureShell() {
+  if (document.getElementById('shell')) return;
+  app.innerHTML = '<div class="shell" id="shell"><div class="bgw"><div class="bstage" id="bstage"></div><div class="skbar" id="skbar"></div></div><div id="fgw"></div></div>';
+  bgEx = undefined; skKey = '';
+}
+let bgEx: Expedition | null | undefined;
+function renderBattle() {
+  const bg = document.getElementById('bstage');
+  if (!bg) return;
+  // 사냥 한 판이 끝나고 다음 판이 시작될 때까지는 화면을 그대로 둔다
+  const keep = !EX && !!S && G.huntState(S).on && !!bgEx;
+  if (bgEx !== EX && !keep) { bgEx = EX; bg.innerHTML = EX ? viewDungeon() : viewIdle(); }
+  renderDctl(); renderSkbar();
+}
+function viewIdle() {
+  const s = S!;
+  return `<div class="wrap">${stageShell('forest')}<div class="idlebox"><button class="btn huntbtn" data-a="huntStart"><b>⚔️ 사냥 시작</b><span>${s.maxFloor ? `${esc(floorName(Math.min(MAX_FLOOR, s.maxFloor + 1)))}부터` : '1층부터'}</span></button></div></div>`;
+}
+/** 사냥이 켜져 있고 다른 전투가 없으면 다시 사냥을 이어간다 */
+let resumeT = 0;
+function maybeResume() {
+  if (!S || screen === 'title' || EX || resumeT || !G.huntState(S).on) return;
+  resumeT = window.setTimeout(() => { resumeT = 0; if (S && !EX && screen !== 'title' && G.huntState(S).on) startHuntRun(); }, 500);
+}
+/** 사냥 루프용 가벼운 갱신: 시트에서 입력 중이면 시트는 건드리지 않음 */
+function softRender() {
+  const a = document.activeElement as HTMLElement | null;
+  if (a?.closest('#sheet') && a.matches('input,textarea,select')) {
+    const t = document.querySelector('.top'); if (t) t.outerHTML = topbar();
+    renderBattle(); maybeResume(); renderToast(); checkPower();
+    return;
+  }
+  render();
+}
+const SK_ICON: Record<string, string> = { atk: '⚔️', surv: '🛡️', buff: '✨', party: '🤝' };
+let skKey = '';
+function renderSkbar() {
+  const el = document.getElementById('skbar');
+  const me = S ? G.hero(S) : null;
+  if (!el || !me) return;
+  const key = me.skillSlots.map((x) => `${x.skillId}:${me.skillLv?.[x.skillId] ?? 1}`).join(',');
+  if (key === skKey) return;
+  skKey = key;
+  el.innerHTML = `<span class="skauto" title="스킬은 자동으로 써요">AUTO</span>${me.skillSlots.map((sl) => { const k = SKILLS[sl.skillId]; return `<button class="skb" data-a="go" data-to="skills" data-sk="${esc(k.name)}" title="${esc(describeSkill(k))}"><i>${SK_ICON[S2_SKILLS[sl.skillId]?.kind ?? 'atk']}</i><b>${esc(k.name)}</b><small>Lv.${me.skillLv?.[sl.skillId] ?? 1}${k.cd ? ` · ${k.cd}턴` : ''}</small></button>`; }).join('')}`;
+}
+function skFlash(actor: string, skill: string) {
+  if (!S || G.hero(S)?.name !== actor) return;
+  document.querySelectorAll<HTMLElement>('#skbar .skb').forEach((b) => { if (b.dataset.sk === skill) { b.classList.remove('use'); void b.offsetWidth; b.classList.add('use'); } });
+}
+/** 사냥 중에 다른 전투(일일·탑·레이드·결투…)를 시작하면 사냥 판은 정산하고 넘긴다 */
+function setEX(ex: Expedition) {
+  if (EX && EX !== ex && EX.settings.hunt && S) { playToken++; const old = EX; old.finish('manual'); G.finishExpedition(S, old); }
+  EX = ex;
+}
+function homeBits() { return `<div class="homeq">${questPanel()}</div>`; }
+const TABS: [Screen, string, string, Screen[]][] = [
+  ['hero', '🧝', '영웅', ['hero']],
+  ['training', '💪', '성장', ['training']],
+  ['skills', '📜', '스킬', ['skills']],
+  ['smith', '⚒️', '장비', ['smith', 'refinery', 'forge']],
+  ['gate', '🗺️', '던전', ['gate', 'tower', 'daily', 'carddun', 'raid', 'raid4', 'world', 'duel', 'multi']],
+  ['shop', '🛒', '상점', ['shop']],
+];
+function tabbar() {
+  const me = S ? G.hero(S) : null;
+  return `<nav class="tabbar" aria-label="메뉴">${TABS.map(([to, ic, n, grp]) => { const on = grp.includes(screen); const dot = to === 'hero' && me && canAdvance(me); return `<button class="${on ? 'on' : ''}" data-a="go" data-to="${on ? 'town' : to}" aria-pressed="${on}"><i>${ic}</i><span>${n}</span>${dot ? '<em class="sdot"></em>' : ''}</button>`; }).join('')}</nav>`;
+}
 function renderNow() {
   if (pz && screen !== 'plaza') plazaLeave();
-  if (screen === 'plaza' && pz && document.getElementById('pzbox')?.isConnected) {
-    const t = document.querySelector('.top'); if (t) t.outerHTML = topbar();
-    const side = document.getElementById('pzside'); if (side) side.innerHTML = plazaSide();
-    renderModal(); renderToast();
-    return;
-  }
-  if (screen === 'raid4' && r4?.phase === 'battle' && r4.st && stageMounted()) {
-    const t = document.querySelector('.top'); if (t) t.outerHTML = topbar();
-    renderModal(); renderToast(); r4UpdateUI();
-    return;
-  }
-  if (screen === 'dungeon') {
-    if (!document.getElementById('log')) app.innerHTML = topbar() + viewDungeon();
-    else { const t = document.querySelector('.top'); if (t) t.outerHTML = topbar(); }
-    renderModal(); renderDctl(); renderToast();
-    return;
-  }
-  const body = !S || screen === 'title' ? viewTitle()
-    : screen === 'town' ? viewTown() : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
+  if (!S || screen === 'title') {
+    document.body.classList.remove('shellon'); bgEx = undefined;
+    app.innerHTML = viewTitle();
+  } else {
+    document.body.classList.add('shellon');
+    ensureShell();
+    renderBattle();
+    maybeResume();
+    if (screen === 'plaza' && pz && document.getElementById('pzbox')?.isConnected) {
+      const t = document.querySelector('.top'); if (t) t.outerHTML = topbar();
+      const side = document.getElementById('pzside'); if (side) side.innerHTML = plazaSide();
+      renderModal(); renderToast();
+      return;
+    }
+    if (screen === 'raid4' && r4?.phase === 'battle' && r4.st && stageMounted()) {
+      const t = document.querySelector('.top'); if (t) t.outerHTML = topbar();
+      renderModal(); renderToast(); r4UpdateUI();
+      return;
+    }
+    const home = HOME.has(screen);
+  const me = G.hero(S);
+  const body = home ? homeBits()
+    : screen === 'more' ? viewTown() : screen === 'hero' && me ? viewCharModal(me.uid, 'hero') : screen === 'skills' && me ? viewCharModal(me.uid, 'skills') : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
     : screen === 'shop' ? viewShop() : screen === 'storage' ? viewStorage() : screen === 'training' ? viewTraining() : screen === 'gate' ? viewGate() : screen === 'tower' ? viewTower() : screen === 'admin' ? viewAdmin() : screen === 'notice' ? viewNotice() : screen === 'cards' ? viewCards() : screen === 'rank' ? viewRank() : screen === 'world' ? viewWorld() : screen === 'multi' ? viewMulti() : screen === 'carddun' ? viewCardDun() : screen === 'duel' ? viewDuel() : screen === 'profile' ? viewProfile() : screen === 'raid4' ? viewRaid4() : screen === 'feedback' ? viewFeedback() : viewResult();
-  app.innerHTML = (screen === 'title' ? '' : topbar()) + body;
-  if (screen === 'raid4' && r4?.phase === 'battle' && r4.st) r4Mount();
-  if (screen === 'plaza') plazaMount();
-  document.querySelector('.hubtabs .on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    const sh = document.getElementById('shell')!;
+    sh.classList.toggle('open', !home); sh.classList.toggle('full', FULL.has(screen));
+    document.getElementById('fgw')!.innerHTML = topbar() + (home ? body : `<section class="sheet" id="sheet">${body}</section>`) + tabbar();
+    if (screen === 'raid4' && r4?.phase === 'battle' && r4.st) r4Mount();
+    if (screen === 'plaza') plazaMount();
+    document.querySelector('.hubtabs .on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }
   renderModal();
   renderToast();
   checkPower();
@@ -3210,22 +3294,22 @@ app.addEventListener('click', (ev) => {
   switch (d.a) {
     case 'newGame': {
       const name = (document.getElementById('heroName') as HTMLInputElement).value.trim().slice(0, 8) || '용사';
-      S = G.newGame(name, newJob); screen = 'town'; commit(); break;
+      S = G.newGame(name, newJob); G.huntState(S).on = true; screen = 'town'; commit(); break;
     }
     case 'pickJob': { const v = (document.getElementById('heroName') as HTMLInputElement | null)?.value; newJob = d.v as BaseJob; render(); const el = document.getElementById('heroName') as HTMLInputElement | null; if (el && v !== undefined) el.value = v; break; }
     case 'continue': S = lastSave; screen = 'town'; commit(); break;
     case 'go': if (d.to === 'forge' && screen === 'raid') forgeSet = RAID_SET;
       screen = d.to as Screen; modal = null; boardConfirm = null; if (screen === 'gate') gateRegion = null; if (screen === 'duel') { duelLast = null; loadDuelLog(); } render(); window.scrollTo(0, 0); break;
-    case 'openChar': confirmDismiss = null; charSlot = null; charTab = 'equip'; modal = { kind: 'char', uid: d.uid! }; renderModal(); break;
-    case 'charTab': charTab = d.v as typeof charTab; renderModal(); break;
-    case 'charSlot': charSlot = charSlot === d.v ? null : d.v as EquipSlot; renderModal(); break;
+    case 'openChar': confirmDismiss = null; charSlot = null; CHAR_TAB = 'equip'; modal = { kind: 'char', uid: d.uid! }; renderModal(); break;
+    case 'charTab': CHAR_TAB = d.v as typeof CHAR_TAB; rr(); break;
+    case 'charSlot': charSlot = charSlot === d.v ? null : d.v as EquipSlot; rr(); break;
     case 'openSave': modal = { kind: 'save' }; renderModal(); break;
     case 'closeModal': modal = null; render(); break;
     case 'setRow': commit(G.setRow(s!, d.uid!, d.v as Row)); break;
     case 'setTarget': commit(G.setTarget(s!, d.uid!, d.v as TargetPref)); break;
     case 'advance': commit(G.advance(s!, d.uid!, d.job as any)); break;
     case 'skillLv': commit(G.levelSkill(s!, d.uid!, d.v!)); break;
-    case 'skillSel': skillSel = skillSel === Number(d.i) ? null : Number(d.i); renderModal(); break;
+    case 'skillSel': skillSel = skillSel === Number(d.i) ? null : Number(d.i); rr(); break;
     case 'skillEquip': { const r = G.equipSkill(s!, d.uid!, d.v!, Number(d.i)); skillSel = null; commit(r); break; }
     case 'skillUp': G.moveSkill(s!, d.uid!, Number(d.i), -1); commit(); break;
     case 'skillDown': G.moveSkill(s!, d.uid!, Number(d.i), 1); commit(); break;

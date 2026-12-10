@@ -1,6 +1,7 @@
 import { pxPlay } from './pxHero';
 import { SPRITES } from '../data/spriteManifest';
 import { stageSkillFx } from './r4stage';
+import { fxFor, AREA } from './skillfx';
 /**
  * 모든 전투 공용 2D 무대 (횡스크롤): 왼쪽 적 · 오른쪽 파티, 위 보스 HP, 아래 파티 상태창, 기술 이름 배너, 피해 숫자·돌진·피격 연출.
  * 유닛 DOM 구조(.bar i · small · id)는 기존 setHp/setDead가 그대로 쓰도록 맞춤.
@@ -232,5 +233,32 @@ export async function fxSkill(skill: string, actor: string, targets: string[], o
   if (!host || !layer || !a) return;
   const ts = [...new Set(targets)].map(el).filter((x): x is HTMLElement => !!x);
   const side = (e: HTMLElement) => [...host.querySelectorAll<HTMLElement>(`.s2u.${e.classList.contains('e') ? 'e' : 'p'}:not(.dead)`)];
+  if (a.classList.contains('p')) fxImpact(host, layer, skill, ts, !!o.crit, !!o.heal);
   await stageSkillFx({ host, layer, spr: '.s2spr', side }, skill, a, ts, { ...o, boss: a.classList.contains('boss') });
+}
+/** 시즌 2: 내 스킬은 더 크게 — 화면 번쩍·흔들림, 대상마다 충격파 고리와 파편 */
+function fxImpact(host: HTMLElement, layer: HTMLElement, skill: string, ts: HTMLElement[], crit: boolean, heal: boolean) {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const sp = fxFor(skill, false);
+  const big = !!sp.big || !!AREA[sp.style];
+  const fl = document.createElement('div');
+  fl.className = 'skflash'; fl.style.setProperty('--c1', sp.c1); fl.style.setProperty('--c2', sp.c2);
+  layer.appendChild(fl); setTimeout(() => fl.remove(), 420);
+  if (!heal && (big || crit)) host.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${big ? -6 : -3}px,${big ? 4 : 2}px)` }, { transform: `translate(${big ? 5 : 3}px,${big ? -3 : -2}px)` }, { transform: `translate(${big ? -3 : -2}px,0)` }, { transform: 'translate(0,0)' }], { duration: big ? 320 : 200, easing: 'linear' });
+  for (const t of ts) {
+    const p = at(t), y = p.y - (t.classList.contains('boss') ? 16 : 7);
+    const ring = document.createElement('div');
+    ring.className = `skring${big ? ' big' : ''}`; ring.style.left = `${p.x}%`; ring.style.top = `${y}%`;
+    ring.style.setProperty('--c1', sp.c1); ring.style.setProperty('--c2', sp.c2);
+    layer.appendChild(ring); setTimeout(() => ring.remove(), 600);
+    const n = big ? 10 : 6;
+    for (let i = 0; i < n; i++) {
+      const d = document.createElement('i');
+      d.className = 'skbit'; d.style.left = `${p.x}%`; d.style.top = `${y}%`; d.style.background = i % 2 ? sp.c1 : sp.c2;
+      const ang = (i / n) * Math.PI * 2 + Math.random() * 0.5, r = (big ? 60 : 38) + Math.random() * 20;
+      layer.appendChild(d);
+      d.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(ang) * r}px),calc(-50% + ${Math.sin(ang) * r}px)) scale(.3)`, opacity: 0 }], { duration: 480 + Math.random() * 160, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
+      setTimeout(() => d.remove(), 700);
+    }
+  }
 }

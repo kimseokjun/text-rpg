@@ -566,3 +566,7 @@
 - 아이콘은 `public/sprites/ui/st_<key>.png`(ART_SPEC 10-7, Codex 요청). 없으면 한자 배지가 보임(img onerror 제거).
 - 클래스 이름 `.gcards`(영웅 장비 칸 `.ggrid`와 겹치지 않게).
 - 검증: `npx tsc --noEmit`, `npm run build`, `git diff --check`, 390×780 스크린샷.
+
+### 2026-12-10 · 시즌 2 · 스킬 연출 강화 (claude/season2)
+- `stage2d.fxSkill`: 내 편 스킬이면 `fxImpact` 추가 — 스킬 색(skillfx `fxFor`)으로 화면 번쩍(`.skflash`), 큰 스킬·범위·치명타는 무대 흔들림, 대상마다 충격파 고리(`.skring`)와 파편 6~10개(`.skbit`). 회복 스킬은 흔들림 없음. 움직임 줄이기 설정이면 생략.
+- 검증: `npx tsc --noEmit`, `npm run build`, `git diff --check`, 390px 스크린샷(강타 사용 순간).

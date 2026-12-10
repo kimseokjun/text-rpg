@@ -1460,3 +1460,10 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .gbuy:disabled{filter:grayscale(.85) brightness(.75);cursor:default}
 .gcard.max .gbuy{color:#ffe08a}
 .gtip{text-align:center;margin-top:10px}
+/* 시즌 2 스킬 강화 연출 */
+.skflash{position:absolute;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at 60% 55%,color-mix(in srgb,var(--c1) 55%,transparent),color-mix(in srgb,var(--c2) 25%,transparent) 55%,transparent 80%);mix-blend-mode:screen;animation:skflash .4s ease-out forwards}
+@keyframes skflash{0%{opacity:0}20%{opacity:1}100%{opacity:0}}
+.skring{position:absolute;width:30px;height:30px;border-radius:50%;border:4px solid var(--c1);box-shadow:0 0 12px var(--c2),inset 0 0 10px var(--c2);transform:translate(-50%,-50%) scale(.3);pointer-events:none;z-index:6;animation:skring .55s ease-out forwards}
+.skring.big{width:44px;height:44px;border-width:6px}
+@keyframes skring{0%{opacity:1;transform:translate(-50%,-50%) scale(.3)}100%{opacity:0;transform:translate(-50%,-50%) scale(3.2)}}
+.skbit{position:absolute;width:6px;height:6px;pointer-events:none;z-index:6;box-shadow:0 0 6px currentColor;image-rendering:pixelated}

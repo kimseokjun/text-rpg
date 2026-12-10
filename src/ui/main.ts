@@ -1064,25 +1064,33 @@ function viewShop() {
 
 /** 시즌 2 골드 성장 (훈련소 자리) */
 let growthStep: 1 | 10 | 100 | 0 = 1; // 0 = 최대
+/** 성장 스탯 아이콘 (Codex ART_SPEC 10-7, 없으면 글자 배지) */
+const GROW_GLYPH: Record<GrowthKey, string> = { atk: '攻', hp: 'HP', def: '防', crit: '會', critDmg: '爆', evade: '避' };
+const growIco = (k: GrowthKey) => `<span class="gico g-${k}"><img src="./sprites/ui/st_${k}.png" alt="" onerror="this.remove()"><b>${GROW_GLYPH[k]}</b></span>`;
 function viewTraining() {
   const s = S!;
   const want = growthStep || 1e9;
-  const rows = GROWTH.map((g) => {
+  const pm = G.priceMult(s);
+  const cards = GROWTH.map((g) => {
     const lv = s.growth?.[g.key] ?? 0;
     const maxed = g.max !== undefined && lv >= g.max;
-    const pm = G.priceMult(s), b = growthBuy(g, lv, want, s.gold, pm);
+    const b = growthBuy(g, lv, want, s.gold, pm);
     const next = growthCost(g, lv, pm);
     const flat = g.key === 'atk' || g.key === 'hp' || g.key === 'def';
-    const val = (x: number) => (flat ? fmt(x * g.per * pm) : (x * g.per).toFixed(g.per < 0.1 ? 2 : 1));
-    return `<div class="grow"><div class="gi"><b>${esc(g.name)}</b> <span class="small mute">Lv.${fmt(lv)}${g.max ? ` / ${g.max}` : ''}</span>
-        <div class="small">${esc(g.unit)} +${val(lv)}${maxed ? '' : ` → <b class="okt">+${val(lv + Math.max(1, b.n))}</b>`}</div></div>
-      <button class="btn sm" data-a="growBuy" data-hold="1" data-v="${g.key}" ${maxed || !b.n ? 'disabled' : ''}>${maxed ? '최대' : b.n ? `+${b.n} · ${fmt(b.cost)}G` : `${fmt(next)}G 필요`}</button></div>`;
+    const val = (x: number) => (flat ? fmt(x * g.per * pm) : `${(x * g.per).toFixed(g.per < 0.1 ? 2 : 1)}%`);
+    const step = Math.max(1, b.n);
+    return `<div class="gcard ${maxed ? 'max' : b.n ? 'can' : ''}">
+      <div class="gtop">${growIco(g.key)}<div class="gname"><b>${esc(g.name)}</b><small>Lv.${fmt(lv)}${g.max ? `/${g.max}` : ''}</small></div></div>
+      <div class="gval">+${val(lv)}</div>
+      <div class="gnext">${maxed ? '최대 레벨' : `다음 <b>+${val(lv + step)}</b>`}</div>
+      <button class="gbuy" data-a="growBuy" data-hold="1" data-v="${g.key}" ${maxed || !b.n ? 'disabled' : ''}>${maxed ? 'MAX' : `<span>Lv +${fmt(step)}</span><b>${uiIco('gold', 's')}${fmt(b.n ? b.cost : next)}</b>`}</button>
+    </div>`;
   }).join('');
-  return `<div class="wrap">${backBtn()}
-    <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><h2>성장</h2><span class="mute">골드 <b>${fmt(s.gold)}</b></span></div>
-    <p class="small mute">사냥으로 번 골드로 스탯을 올려요. 올린 스탯은 영원히 남아요.</p>
-    <div class="tabs" role="group" aria-label="한 번에 올릴 양">${([1, 10, 100, 0] as const).map((n) => `<button class="${growthStep === n ? 'on' : ''}" data-a="growStep" data-v="${n}" aria-pressed="${growthStep === n}">${n ? `×${n}` : '최대'}</button>`).join('')}</div>
-    <div class="growlist">${rows}</div>
+  return `<div class="wrap growwrap">${backBtn()}
+    <div class="ghead"><h2>성장</h2><span class="ggold">${uiIco('gold')}<b>${fmt(s.gold)}</b></span></div>
+    <div class="gstep" role="group" aria-label="한 번에 올릴 양">${([1, 10, 100, 0] as const).map((n) => `<button class="${growthStep === n ? 'on' : ''}" data-a="growStep" data-v="${n}" aria-pressed="${growthStep === n}">${n ? `×${n}` : '최대'}</button>`).join('')}</div>
+    <div class="gcards">${cards}</div>
+    <p class="small mute gtip">꾹 누르면 계속 올라가요 · 올린 스탯은 영원히 남아요</p>
   </div>`;
 }
 

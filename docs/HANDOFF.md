@@ -595,3 +595,7 @@
 - 비교 창 개편: 양피지 카드 「현재 ○○」/「NEW」, 장비 그림 칸(등급 색·장비 Lv), 능력치 줄 + 오른 값 ▲(초록)·내린 값 ▼(빨강), 빨강 분해·초록 장착 버튼.
 - 장비 그림 자리: `equipIcon`이 `public/sprites/eq/<id>.png`가 있으면 그 그림, 없으면 기존 단순 그림. ART_SPEC 10-8에 63종(무기 직업별 28 + 갑옷·모자·하의·장신구·반지 각 7) 요청, TASKS 행 추가.
 - 검증: `npx tsc --noEmit`, `npm run smoke`, `npm run build`, `git diff --check`, 390×800 스크린샷(비교 창, 자동 설정 창, 멈춤 후 비교 창, 던전 준비 중, 메뉴).
+
+### 2026-12-10 · 시즌 2 · 석관 자동이 좋은 장비 고른 뒤 다시 돌기 (claude/season2)
+- 「더 좋은 장비가 나오면 멈춤」으로 비교 창이 뜬 뒤 장착·분해를 고르면 자동 열기가 이어짐(`lampResume`). 멈춘 동안 버튼은 「자동 중」, 누르면 완전히 멈춤.
+- 검증: `npx tsc --noEmit`, `npm run build`, `git diff --check`, Playwright(멈춤 → 장착 → 다시 열기 이어짐 확인).

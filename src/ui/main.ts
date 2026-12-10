@@ -3497,14 +3497,14 @@ function lampPanel() {
   const s = S!;
   const g = G.gachaState(s), need = G.gachaNeed(g.lv);
   return `<div class="gearp lamponly"><div class="lamprow">
-      <button class="lbtn ${lampAuto ? 'on' : ''}" data-a="${lampAuto ? 'lampAuto' : 'lampAutoSet'}" aria-pressed="${lampAuto}">${lampAuto ? '자동 중<small>누르면 멈춤</small>' : '자동'}</button>
+      <button class="lbtn ${lampAuto || lampResume ? 'on' : ''}" data-a="${lampAuto || lampResume ? 'lampAuto' : 'lampAutoSet'}" aria-pressed="${lampAuto || lampResume}">${lampAuto || lampResume ? '자동 중<small>누르면 멈춤</small>' : '자동'}</button>
       <button class="lamp ${(s.lamp ?? 0) > 0 ? 'ready' : ''}" data-a="lampRub" data-hold="1" aria-label="석관 열기 (남은 ${s.lamp ?? 0}회)"><span class="limg" aria-hidden="true"></span><b>${uiIco('coffin', 's')}${fmt(s.lamp ?? 0)}</b><small>석관 Lv.${g.lv}</small></button>
       <button class="lxp" data-a="lampOdds" title="석관 레벨별 등급 확률 보기">${g.lv < G.GACHA_MAX ? `<span>진급</span><i><i style="width:${pctW(g.exp, need)}"></i></i><small>${g.exp}/${need} · 확률 ▸</small>` : '<span>최대 · 확률 ▸</span>'}</button>
     </div></div>`;
 }
 function homeBits() { return `<div class="homeq">${questPanel()}</div>${lampPanel()}`; }
 /** 램프 문지르기: 장비 1개 → 비교 창 (자동이면 알아서 장착·분해) */
-let lampAuto = false, lampT = 0;
+let lampAuto = false, lampT = 0, lampResume = false; // lampResume: 좋은 장비로 잠깐 멈춘 자동 → 고르면 다시
 let coffinOpening = false;
 function lampRub() {
   const s = S!;
@@ -3534,7 +3534,7 @@ function lampAutoTick() {
       const r = G.lampAutoOne(s);
       if (r.lvUp) toast(`🎉 석관 진급! Lv.${r.lvUp}`);
       if (r.equipped) toast(`장착! ${EQUIP_BY_ID[r.equipped.baseId].name} (전투력 +${fmt(r.gain ?? 0)})`);
-      if (r.stop) { lampAuto = false; modal = { kind: 'lamp' }; toast('더 좋은 장비가 나와서 멈췄어요'); break; }
+      if (r.stop) { lampAuto = false; lampResume = true; modal = { kind: 'lamp' }; toast('더 좋은 장비가 나왔어요'); break; }
       if (!r.ok) { lampAuto = false; break; }
     }
     commit();
@@ -3950,8 +3950,8 @@ app.addEventListener('click', (ev) => {
     case 'huntStart': startHuntRun(); break;
     case 'lampRub': lampRub(); break;
     case 'lampOdds': modal = { kind: 'odds' }; renderModal(); break;
-    case 'lampKeep': case 'lampScrap': { const r = G.lampResolve(s!, d.a === 'lampKeep'); if (r.msg) toast(r.msg); modal = null; commit(); break; }
-    case 'lampAuto': lampAuto = !lampAuto; if (lampAuto) lampAutoTick(); render(); break;
+    case 'lampKeep': case 'lampScrap': { const r = G.lampResolve(s!, d.a === 'lampKeep'); if (r.msg) toast(r.msg); modal = null; commit(); if (lampResume) { lampResume = false; lampAuto = true; lampT = window.setTimeout(lampAutoTick, 450); render(); } break; }
+    case 'lampAuto': if (lampResume) { lampResume = false; render(); break; } lampAuto = !lampAuto; if (lampAuto) lampAutoTick(); render(); break;
     case 'lampAutoSet': modal = { kind: 'lampAuto' }; renderModal(); break;
     case 'lampAutoOpt': { const a = G.lampAutoSet(s!); if (d.k === 'minR') a.minR = Number(d.v); else if (d.k === 'n') a.n = Number(d.v); else if (d.k === 'stop') a.stop = !a.stop; saveGame(s!); renderModal(); break; }
     case 'lampAutoGo': modal = null; lampAuto = true; lampAutoTick(); render(); break;

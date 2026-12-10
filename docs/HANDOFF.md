@@ -570,3 +570,9 @@
 ### 2026-12-10 · 시즌 2 · 스킬 연출 강화 (claude/season2)
 - `stage2d.fxSkill`: 내 편 스킬이면 `fxImpact` 추가 — 스킬 색(skillfx `fxFor`)으로 화면 번쩍(`.skflash`), 큰 스킬·범위·치명타는 무대 흔들림, 대상마다 충격파 고리(`.skring`)와 파편 6~10개(`.skbit`). 회복 스킬은 흔들림 없음. 움직임 줄이기 설정이면 생략.
 - 검증: `npx tsc --noEmit`, `npm run build`, `git diff --check`, 390px 스크린샷(강타 사용 순간).
+
+### 2026-12-10 · 시즌 2 · 스킬 6칸 + 프리셋 3개 (claude/season2)
+- `SKILL_SLOTS` 4 → 6, `SKILL_PRESETS` = 3. `Character.skillPresets`(스킬 id 목록)·`preset`. `equipSkill`·`moveSkill` 뒤 `keepPreset`이 현재 프리셋에 기록, `setPreset`이 저장 후 불러오기(빈 프리셋은 지금 것 복사). migrate에서 `syncSkillSlots`로 기존 4칸 세이브도 6칸까지 채움.
+- 홈 스킬 줄: 왼쪽 AUTO·속도, 가운데 스킬 6개(최대 56px), 오른쪽 프리셋(P1~P3, 누르면 다음)·스킬 설정. 스킬 화면 위에 「프리셋 1·2·3」.
+- 사냥 중 바꿔도 `commit`이 `rtRefresh`로 바로 반영.
+- 검증: `npx tsc --noEmit`, `npm run smoke`, `npm run build`, `git diff --check`, rtsim(3~43층, 33·43층만 약간 빨라짐), 390×780 스크린샷(스킬 줄·프리셋 전환).

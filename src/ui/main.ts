@@ -1,6 +1,6 @@
 import './style.css';
 import { canAdvance, levelCap, syncSkillSlots, unlockedSkills, MAX_TRANSCEND, TRANSCEND_NEED } from '../core/character';
-import { S2_SKILLS, SKILL_KIND_NAME, SKILL_SLOTS, cdSec } from '../data/s2skills';
+import { S2_SKILLS, SKILL_KIND_NAME, SKILL_SLOTS, SKILL_PRESETS, cdSec } from '../data/s2skills';
 import { GROWTH, growthBuy, growthCost, type GrowthKey } from '../data/growth';
 import { mitigation, rowOf } from '../core/combat';
 import { charPower, floorPower, hasHealer, noHealerFactor, partyPower, powerLevel } from '../core/power';
@@ -3238,6 +3238,7 @@ function viewCharModal(uid: string, as: 'modal' | 'hero' | 'skills' = 'modal') {
     ${slotDetail}
     <div class="row" style="justify-content:space-between;margin-top:10px;flex-wrap:wrap;gap:6px"><details class="help"><summary title="도움말">?</summary><p class="small mute">장비 칸을 누르면 자세히 보고 바꿀 수 있어요. 자동 장착은 가방 장비 중 전투력이 가장 높아지는 걸로 7칸을 채워요.</p></details><span class="row" style="gap:6px"><button class="btn ghost sm" data-a="unequipAll" data-uid="${esc(uid)}">전체 해제</button><button class="btn sm" data-a="autoEquip" data-uid="${esc(uid)}">자동 장착</button></span></div>
     ${setStatus(c)}` : charTab === 'cos' ? (c.look ? pxCosPanel(c) : mercCosPanel(c)) : charTab === 'skill' ? `
+    <div class="presets" role="group" aria-label="스킬 프리셋">${Array.from({ length: SKILL_PRESETS }, (_, i) => `<button class="${(c.preset ?? 0) === i ? 'on' : ''}" data-a="presetSel" data-uid="${esc(uid)}" data-v="${i}" aria-pressed="${(c.preset ?? 0) === i}">프리셋 ${i + 1}</button>`).join('')}</div>
     <div class="sec" style="margin-top:0"><h3>장착 스킬 ${c.skillSlots.length}/${SKILL_SLOTS} <span class="small mute">📘 스킬 책 ${s.skillBooks ?? 0}권</span></h3><p class="small mute">위에서부터 조건이 맞고 재사용 대기가 끝난 스킬을 씁니다. 번호를 눌러 칸을 고르고, 아래에서 바꿀 스킬을 누르세요.</p><div class="slist">${skills}</div></div>
     ${learned ? `<div class="sec"><h3>배운 스킬</h3><div class="slist">${learned}</div></div>` : ''}
     ${locked ? `<div class="sec"><h3>앞으로 배울 스킬</h3><div class="slist">${locked}</div></div>` : ''}
@@ -3395,12 +3396,12 @@ function renderSkbar() {
   const me = S ? G.hero(S) : null;
   if (!el || !me) return;
   const auto = G.huntState(S!).autoSkill !== false;
-  const key = `${auto}|${speed}|${me.skillSlots.map((x) => `${x.skillId}:${me.skillLv?.[x.skillId] ?? 1}`).join(',')}`;
+  const key = `${auto}|${speed}|${me.preset ?? 0}|${me.skillSlots.map((x) => `${x.skillId}:${me.skillLv?.[x.skillId] ?? 1}`).join(',')}`;
   if (key !== skKey) {
     skKey = key;
-    el.innerHTML = `<button class="skauto ${auto ? 'on' : ''}" data-a="skAuto" aria-pressed="${auto}" title="${auto ? '스킬 자동 사용 중 (누르면 직접만)' : '스킬은 누를 때만 (누르면 자동)'}">AUTO</button>
+    el.innerHTML = `<div class="skl"><button class="skauto ${auto ? 'on' : ''}" data-a="skAuto" aria-pressed="${auto}" title="${auto ? '스킬 자동 사용 중 (누르면 직접만)' : '스킬은 누를 때만 (누르면 자동)'}">AUTO</button><button class="skspd" data-a="speed" data-v="${speed === 2 ? 1 : 2}" aria-label="전투 속도 ${speed}배 (누르면 바꿈)">x${speed}</button></div>
       <div class="skrow">${me.skillSlots.map((sl) => { const k = SKILLS[sl.skillId]; return `<button class="skc" data-a="skCast" data-v="${esc(sl.skillId)}" data-sk="${esc(k.name)}" aria-label="${esc(k.name)}" title="${esc(`${k.name} · 쿨타임 ${cdSec(k.cd)}초 · ${describeSkill(k)}`)}">${skillIcon(sl.skillId)}<span class="skcd"></span><em>Lv.${me.skillLv?.[sl.skillId] ?? 1}</em></button>`; }).join('')}</div>
-      <div class="skside"><button class="skspd" data-a="speed" data-v="${speed === 2 ? 1 : 2}" aria-label="전투 속도 ${speed}배 (누르면 바꿈)">x${speed}</button><button class="skset" data-a="go" data-to="skills" aria-label="스킬 바꾸기">⚙</button></div>`;
+      <div class="skside"><button class="skpre" data-a="skPreset" aria-label="스킬 프리셋 ${(me.preset ?? 0) + 1} (누르면 다음)">P${(me.preset ?? 0) + 1}</button><button class="skset" data-a="go" data-to="skills" aria-label="스킬 바꾸기">⚙</button></div>`;
   }
   updSkCd();
 }
@@ -3884,6 +3885,8 @@ app.addEventListener('click', (ev) => {
     case 'lampKeep': case 'lampScrap': { const r = G.lampResolve(s!, d.a === 'lampKeep'); if (r.msg) toast(r.msg); modal = null; commit(); break; }
     case 'lampAuto': lampAuto = !lampAuto; if (lampAuto) lampAutoTick(); render(); break;
     case 'gearSlot': CHAR_TAB = 'equip'; charSlot = d.v as EquipSlot; screen = 'hero'; render(); break;
+    case 'skPreset': { const me = G.hero(s!); if (me) commit(G.setPreset(s!, me.uid, ((me.preset ?? 0) + 1) % SKILL_PRESETS)); break; }
+    case 'presetSel': commit(G.setPreset(s!, d.uid!, Number(d.v))); break;
     case 'skAuto': { const h = G.huntState(s!); h.autoSkill = h.autoSkill === false; saveGame(s!); renderSkbar(); toast(h.autoSkill ? '스킬 자동 사용' : '스킬은 직접 눌러서만 써요'); break; }
     case 'skCast': {
       const u = heroUnit();

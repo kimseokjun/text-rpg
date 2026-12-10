@@ -20,7 +20,7 @@ import { ACHS, ACH_BY_ID, ACH_MS, ACH_REWARD, achPoints, achReady, titleMods, un
 import { EGG_PRICE, PET_BY_ID, PET_EVO_GOLD, PET_GRADE_NAME, PET_MAX_STARS, hatch, petMods, petName, petSellPrice, petValue, type Pet } from '../data/pets';
 import { charPower, partyPower } from '../core/power';
 import { JOBS, jobAtLevel, s2JobOf } from '../data/jobs';
-import { S2_SKILLS } from '../data/s2skills';
+import { S2_SKILLS, SKILL_PRESETS } from '../data/s2skills';
 import { GROWTH_BY_KEY, growthBuy, growthMods, type GrowthKey } from '../data/growth';
 import { SKILLS } from '../data/skills';
 import { AWAKEN_COST, CARD_BY_ID, CARD_SETS, DECK_SIZE, cardValue, MAX_AWAKEN, cardMods, openPack, type OwnedCard } from '../data/cards';
@@ -527,6 +527,7 @@ export function equipSkill(s: GameState, uid: string, skillId: string, idx: numb
   const slot = { skillId, condition: SKILLS[skillId].defaultCondition };
   if (cur >= 0) [c.skillSlots[cur], c.skillSlots[at]] = [c.skillSlots[at], c.skillSlots[cur]];
   else c.skillSlots[at] = slot;
+  keepPreset(c);
   return { ok: true, msg: `${SKILLS[skillId].name} 장착` };
 }
 
@@ -536,6 +537,25 @@ export function moveSkill(s: GameState, uid: string, idx: number, dir: -1 | 1) {
   const j = idx + dir;
   if (j < 0 || j >= c.skillSlots.length) return;
   [c.skillSlots[idx], c.skillSlots[j]] = [c.skillSlots[j], c.skillSlots[idx]];
+  keepPreset(c);
+}
+/** 지금 장착 스킬을 현재 프리셋에 기록 */
+export function keepPreset(c: Character) {
+  const p = (c.skillPresets ??= []);
+  p[c.preset ?? 0] = c.skillSlots.map((x) => x.skillId);
+}
+/** 프리셋 바꾸기: 지금 것을 저장하고 i번을 불러온다 (비어 있으면 지금 것을 복사) */
+export function setPreset(s: GameState, uid: string, i: number): Result {
+  const c = byUid(s, uid);
+  if (!c) return fail('캐릭터를 찾을 수 없습니다');
+  const n = Math.max(0, Math.min(SKILL_PRESETS - 1, i));
+  keepPreset(c);
+  c.preset = n;
+  const ids = c.skillPresets![n];
+  if (ids?.length) c.skillSlots = ids.filter((id) => SKILLS[id]).map((id) => ({ skillId: id, condition: SKILLS[id].defaultCondition }));
+  syncSkillSlots(c);
+  keepPreset(c);
+  return { ok: true, msg: `스킬 프리셋 ${n + 1}` };
 }
 
 // ───────── 장비 ─────────
@@ -1209,6 +1229,7 @@ export function migrate(raw: any): GameState | null {
     convertCritLines(e.add, b.slot, b.tier, e.addG ?? 1, true);
   }
   syncInf(s);
+  for (const c of s.roster) syncSkillSlots(c); // 시즌 2: 스킬 칸 4 → 6
   return s;
 }
 

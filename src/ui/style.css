@@ -1467,3 +1467,18 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .skring.big{width:44px;height:44px;border-width:6px}
 @keyframes skring{0%{opacity:1;transform:translate(-50%,-50%) scale(.3)}100%{opacity:0;transform:translate(-50%,-50%) scale(3.2)}}
 .skbit{position:absolute;width:6px;height:6px;pointer-events:none;z-index:6;box-shadow:0 0 6px currentColor;image-rendering:pixelated}
+/* 스킬 6칸 + 프리셋 */
+.skbar{gap:4px;padding:6px 6px;justify-content:space-between}
+.skl,.shell:not(.open) .skside,.skside{flex:0 0 44px;display:flex;flex-direction:column;gap:4px}
+.skl .skauto,.skl .skauto.on{flex:none;width:44px;height:28px;background-size:44px 28px;background-position:center}
+.skl .skspd,.skside .skpre,.skside .skset{width:44px;height:26px}
+.skpre{border:2px solid #8a6a2a;background:#140c1c;color:#7af0ff;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.skrow{flex:1;min-width:0;gap:3px;justify-content:center}
+.skc{flex:0 1 56px;width:auto;max-width:56px;min-width:0;height:auto;aspect-ratio:1}
+.skc::before{background-size:100% 100%}
+.skc .ski{inset:9%}
+.skc::after{inset:9%}
+.skc em{font-size:9px}
+.presets{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 10px}
+.presets button{min-height:36px;background:#2a1c24;border:2px solid #5a3e2e;color:#c8b090;font:inherit;font-weight:700;cursor:pointer}
+.presets button.on{background:#14303a;border-color:#7af0ff;color:#d8fbff}

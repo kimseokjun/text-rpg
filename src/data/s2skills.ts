@@ -1,12 +1,14 @@
 /**
  * 시즌 2 스킬: 직업마다 액티브 10개 + 패시브 5개, 전직은 갈래 없이 한 줄.
- * 액티브는 4개를 골라 장착한다 (SKILL_SLOTS). MP 대신 재사용 대기(cd, 턴)로 쓴다. 기획서 「스킬 (시즌 2 새로 짬)」.
+ * 액티브는 6개를 골라 장착한다 (SKILL_SLOTS, 프리셋 3개). MP 대신 재사용 대기(cd, 턴)로 쓴다. 기획서 「스킬 (시즌 2 새로 짬)」.
  * 숫자는 src/cli/solosim.ts로 직업 간 차이가 ±10%p 안이 되게 맞춘다.
  */
 import type { BaseJob, JobId, Modifier, SkillDef } from '../core/types';
 import type { PassiveUnlock, SkillUnlock } from './jobs';
 
-export const SKILL_SLOTS = 4;
+export const SKILL_SLOTS = 6;
+/** 스킬 프리셋 수 */
+export const SKILL_PRESETS = 3;
 /** 시즌 2 화면의 실제 쿨타임(초). 데이터의 cd(턴)에서 바꾼다: 2턴 = 5초 */
 export const cdSec = (cd = 0) => (cd ? cd * 2 + 1 : 0);
 

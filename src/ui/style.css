@@ -1261,3 +1261,5 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 @keyframes s2bob{50%{translate:0 -3px}}
 [data-hold]{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 @media (prefers-reduced-motion:reduce){.s2u.e.walkin,.s2u.e.walkin .s2spr{animation:none}}
+.bstage .dctl .bossauto{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border:1px solid #6a4a2e;color:#c8b090}
+.bstage .dctl .bossauto.on{border-color:#d8443a;color:#ffd0c0;background:#4a1a20}

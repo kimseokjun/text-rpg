@@ -144,6 +144,8 @@ export class Expedition {
   manual?: BattleContext['manual'];
   /** floorSteps() 진행 중인 기록 (화면이 앞에서부터 읽어 감) */
   curLog: BattleEvent[] = [];
+  /** 지금 층을 다 깼는지 (floorSteps 안에서 갱신) */
+  floorDone = true;
   /** 차례마다 멈추는 층이 되는지 (결투·레이드·탑·카드 던전은 미리 계산) */
   get steppable() { return !this.settings.duel && !this.settings.raid && !this.settings.tower && !this.settings.rift; }
   runFloor(): FloorResult {
@@ -160,6 +162,7 @@ export class Expedition {
   *floorSteps(manual = true): Generator<void, FloorResult> {
     const log: BattleEvent[] = [];
     this.curLog = log;
+    this.floorDone = false;
     const f = this.floor;
     const zone = zoneOf(f);
     let story: string | undefined;
@@ -230,6 +233,7 @@ export class Expedition {
       story = boss.story;
     }
     this.floorsCleared++;
+    this.floorDone = true;
     this.floorRegen();
     return { floor: f, win: true, log, story };
   }
@@ -435,6 +439,7 @@ export class Expedition {
   /** 이번 탐험에서 끝까지 클리어한 가장 깊은 층 */
   reachedFloor() {
     if (this.settings.huntFarm) return this.floor - 1; // 진 층에서 몹만 잡는 중: 기록 안 올림
+    if (this.settings.hunt && !this.floorDone) return this.floor - 1; // 층 도중에 끊으면(다른 전투·체크 변경) 그 층은 못 깬 것
     if ((this.stopReason === 'wipe' || this.stopReason === 'timeout') && (!this.repeating || this.floorsCleared === 0)) return this.floor - 1;
     return this.floor;
   }

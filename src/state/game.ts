@@ -35,7 +35,7 @@ export interface GameState {
   /** 광장 낚시 도감 (물고기 id → 잡은 수) */
   fish?: { caught: Record<string, number> };
   /** 시즌 2 자동 사냥: 켜짐 · 보스 자동 도전 · 남은 파밍 횟수 */
-  hunt?: { on: boolean; autoBoss: boolean; farmLeft: number; drop?: number; autoSkill?: boolean; farm?: boolean };
+  hunt?: { on: boolean; autoBoss: boolean; farmLeft: number; drop?: number; autoSkill?: boolean; farm?: boolean; ab2?: boolean };
   /** 시즌 2 스킬 책 */
   skillBooks?: number;
   /** 시즌 2 골드 성장 레벨 */
@@ -956,21 +956,26 @@ const REASON: Record<string, string> = {
 };
 
 // ───────── 시즌 2 자동 사냥 ─────────
-export const huntState = (s: GameState) => (s.hunt ??= { on: false, autoBoss: false, farmLeft: 0 });
-/** 다음 사냥: 보통은 아직 못 깬 층부터 계속 전진(층마다 몹 3웨이브 → 층 보스).
- *  보스(또는 몹)에게 지면 그 층에서 몹만 계속 잡고(farm), 「보스 도전」을 눌러야 다시 도전한다. 자동 재도전 없음. */
+export function huntState(s: GameState) {
+  const h = (s.hunt ??= { on: true, autoBoss: true, farmLeft: 0 });
+  // 예전 형식(farm) → 보스 자동 도전 체크로
+  if (!h.ab2) { h.autoBoss = !h.farm; delete h.farm; h.ab2 = true; }
+  return h;
+}
+/** 다음 사냥: 「보스 자동 도전」이 켜져 있으면 아직 못 깬 층부터 전진(층마다 몹 3웨이브 → 층 보스).
+ *  꺼져 있으면 그 층에서 몹만 계속 잡는다. 보스에게 지면 체크가 저절로 풀려 그 층 사냥으로 바뀐다. */
 export function startHunt(s: GameState, bossNow = false): Expedition | string {
   const h = huntState(s);
-  if (bossNow) { h.farm = false; h.drop = 0; }
+  if (bossNow) { h.autoBoss = true; h.drop = 0; }
   const base: ExpeditionSettings = { ...DEFAULT_SETTINGS, potions: [], auto: true, retreatHpPct: 0, retreatOnDown: false, insured: true, hunt: true, stopBeforeBoss: false };
   const next = maxStartFloor(s);
-  if (h.farm) {
+  if (!h.autoBoss) {
     const ff = Math.max(1, next - (h.drop ?? 0));
     return startExpedition(s, { ...base, mode: 'repeat', huntFarm: true, startFloor: ff, targetFloor: ff, repeatCount: MAX_REPEAT });
   }
   return startExpedition(s, { ...base, mode: 'advance', startFloor: next, targetFloor: MAX_FLOOR });
 }
-/** 사냥 한 판이 끝난 뒤: 지면 그 층에 머물러 사냥, 사냥터에서도 몹에게 지면 한 층씩 내려감 */
+/** 사냥 한 판이 끝난 뒤: 전진하다 지면 자동 도전 해제, 사냥터에서도 몹에게 지면 한 층씩 내려감 */
 export function afterHunt(s: GameState, stop: string | null, wasFarm: boolean, runs: number) {
   const h = huntState(s);
   const lost = stop === 'wipe' || stop === 'timeout';
@@ -978,7 +983,7 @@ export function afterHunt(s: GameState, stop: string | null, wasFarm: boolean, r
     if (lost && runs === 0) h.drop = Math.min(Math.max(0, maxStartFloor(s) - 1), (h.drop ?? 0) + 1);
     return;
   }
-  if (lost) { h.farm = true; h.drop = 0; }
+  if (lost) { h.autoBoss = false; h.drop = 0; }
 }
 
 export function finishExpedition(s: GameState, ex: Expedition): ExpeditionSummary {

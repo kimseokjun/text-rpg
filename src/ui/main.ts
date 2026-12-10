@@ -2849,10 +2849,10 @@ function renderDctl() {
   if (ex.settings.hunt) {
     const h = G.huntState(S!);
     if (phase === 'done' && !huntEnding) { huntEnding = true; setTimeout(() => { huntEnding = false; if (EX === ex) endRun(); }, speed === 0 ? 200 : 900); }
-    const farmTxt = ex.settings.huntFarm ? `🔁 ${ex.floor}층 사냥 중 · ${ex.floorsCleared}판` : `▶ ${ex.floor}층 도전 중`;
+    const farmTxt = ex.settings.huntFarm ? `🔁 ${ex.floor}층 사냥 중` : `▶ ${ex.floor}층 도전 중`;
     el.classList.add('hunt');
     el.innerHTML = `<span class="htxt">${farmTxt}</span>${gaugeHtml(ex)}
-      ${ex.settings.huntFarm ? '<button class="btn sm danger" data-a="huntBoss">보스 도전</button>' : ''}`;
+      <label class="chk bossauto ${h.autoBoss ? 'on' : ''}"><input type="checkbox" data-a="huntAutoBoss" ${h.autoBoss ? 'checked' : ''}> 보스 자동 도전</label>`;
     return;
   }
   const autoBox = `<label class="chk"><input type="checkbox" data-a="toggleAuto" ${ex.settings.auto ? 'checked' : ''}> ${ex.repeating ? '자동 반복' : '자동 진행'}</label>`;
@@ -3698,6 +3698,13 @@ app.addEventListener('click', (ev) => {
       if (!EX.steppable || EX.settings.multi) { toast('이 전투에서는 자동으로만 써요', true); break; }
       if (skLeft(d.v!) > 0) { toast(`쿨타임 ${skLeft(d.v!).toFixed(1)}초`, true); break; }
       manualQ = manualQ === d.v ? null : d.v!; updSkCd(); break;
+    }
+    case 'huntAutoBoss': {
+      const h = G.huntState(s!); h.autoBoss = !h.autoBoss; if (h.autoBoss) h.drop = 0; saveGame(s!);
+      // 켜면 바로 보스 층 도전, 끄면 바로 그 층 사냥으로
+      if (EX?.settings.hunt && !!EX.settings.huntFarm === h.autoBoss) { playToken++; EX.finish('manual'); const ex = EX; G.finishExpedition(s!, ex); liveGold = 0; EX = null; startHuntRun(); }
+      else renderDctl();
+      break;
     }
     case 'huntBoss': if (EX?.settings.hunt) { playToken++; EX.finish('manual'); const ex = EX; G.finishExpedition(s!, ex); liveGold = 0; EX = null; startHuntRun(true); } break;
     case 'copySave': {

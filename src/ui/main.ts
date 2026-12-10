@@ -772,6 +772,8 @@ function cosFigure(sprite: string, o: { aura?: string | null; plate?: string | n
   return `<div class="cosfig ${o.size ?? ''}">${o.aura ? `<div class="cosaura" style="--ac:${cosColor(o.aura)}"></div>` : ''}<div class="cosspr">${sprite}</div>${o.name ? `<div class="cosplate ${plate ? `pl-${plate}` : ''}">${esc(o.name)}</div>` : ''}</div>`;
 }
 function avatarFigure(av: AvatarState | undefined, name: string, size = 120) {
+  const px = (av as (AvatarState & { px?: Look }) | undefined)?.px;
+  if (px) return cosFigure(pxCanvas(px, Math.round(size * 1.6)), { aura: av?.aura, plate: av?.plate, name, size: size >= 100 ? 'lg' : 'sm' });
   return cosFigure(avatarSprite(av?.look ?? {}, { size }), { aura: av?.aura, plate: av?.plate, name, size: size >= 100 ? 'lg' : 'sm' });
 }
 let avTab: 'body' | 'head' | 'outfit' | 'weapon' | CosKind = 'body';
@@ -858,7 +860,7 @@ let pzCount = 0;
 let pzLog: string[] = [];
 let pzPick: { id: string; name: string } | null = null;
 let pzSayAt = 0;
-const pzMe = () => ({ id: myId(), name: Cloud.username || '용병단장', av: G.avatarOf(S!), title: S!.title ? TITLE_BY_ID[S!.title]?.name ?? null : null });
+const pzMe = () => ({ id: myId(), name: Cloud.username || '용병단장', av: { ...G.avatarOf(S!), px: G.hero(S!)?.look }, title: S!.title ? TITLE_BY_ID[S!.title]?.name ?? null : null });
 function plazaJoin() {
   if (pz || !CLOUD || !Cloud.session || !S) return;
   const ch = Cloud.joinPlaza((m) => { pzCount = m.length; if (pz?.run) pz.run.sync(m); }, (ev, p) => pz?.run?.msg(ev, p));
@@ -1323,7 +1325,7 @@ function r4FillAi() {
   const have = new Set(r4.members.map((m) => m.pick ? JOBS[m.pick.jobId as JobId]?.base : null).filter(Boolean));
   const order = (['warrior', 'mage', 'archer', 'priest'] as BaseJob[]).sort((a, b) => Number(have.has(a)) - Number(have.has(b)));
   const need = 4 - r4.members.length;
-  r4.ai = order.slice(0, Math.max(0, need)).map((b, i) => ({ owner: `ai:${i}`, ownerName: 'AI 동료', char: G.aiCompanion(me, b, i), mods: G.petPartyMods(S!) }));
+  r4.ai = order.slice(0, Math.max(0, need)).map((b, i) => ({ owner: `ai:${i}`, ownerName: 'AI 동료', char: { ...G.aiCompanion(me, b, i), look: defaultLook(b) }, mods: G.petPartyMods(S!) }));
   lobbyAdvertise(); render();
 }
 function r4Sync(m: Cloud.R4Presence[]) {
@@ -1556,7 +1558,8 @@ function r4Finish(win: boolean, frac: number) {
   commit();
 }
 /** 4인 레이드 무대 아이콘: 그림이 있으면 그림(파티는 오른쪽을 보게 뒤집음), 없으면 도트. size = 예전 도트 크기 */
-const unitIcon = (u: { jobId?: string; name: string; boss?: boolean; mid?: string; owner?: string; cos?: Character['cos'] }, size: number) => {
+const unitIcon = (u: { jobId?: string; name: string; boss?: boolean; mid?: string; owner?: string; cos?: Character['cos']; look?: Character['look'] }, size: number) => {
+  if (u.look) return pxCanvas(u.look, Math.round(size * 2.1));
   // 순서 막대 같은 작은 아이콘(36px 이하)은 기존 도트가 더 잘 보임
   const face = (img: string | null, flip: boolean) => (img && size > 36 ? `<span class="r4face ${flip ? 'flip' : ''}">${img}</span>` : null);
   if (u.boss) return face(spriteImg(`mon/${u.mid ?? 'abyssKing'}`, Math.round(size * 1.45)), false) ?? monsterSprite(u.mid ?? 'abyssKing', { size, boss: true, tags: ['demon'] });
@@ -2708,6 +2711,8 @@ function applyEvent(e: BattleEvent): boolean {
   switch (e.t) {
     case 'wave':
       drawEnemies(e.enemies);
+      waveNow = e.wave; updGauge();
+      if (e.boss && speed !== 0 && EX?.settings.hunt) fxBossWarn(e.enemies.find((x) => x.boss)?.name ?? e.enemies[0]?.name ?? '보스', !!e.enemies.find((x) => x.boss));
       logLine('w', e.boss ? `${runLabel(e.floor)} 보스전 · ${e.enemies.map((x) => x.name).join(', ')}` : `${runLabel(e.floor)} ${e.wave}웨이브${e.elite ? ' · 엘리트 출현' : ''} · ${e.enemies.map((x) => x.name).join(', ')}`);
       return true;
     case 'round': return false;
@@ -2738,6 +2743,7 @@ async function playFloor() {
   renderDctl();
   document.getElementById('floorTitle')!.textContent = floorTitle(ex);
   waveDead = [];
+  waveNow = 0;
   gSet(true);
   let g0 = ex.loot.gold;
   // 일반 층은 차례마다 멈추며 계산해서 직접 시전(스킬 버튼)을 받는다. 멀티 재생은 모두 같은 결과여야 해서 미리 계산
@@ -2801,6 +2807,31 @@ function afterFloor(r: FloorResult) {
   phase = 'between'; renderDctl();
 }
 
+/** 층 진행 게이지: 몹 웨이브 → 보스 (자동 사냥) */
+let waveNow = 0;
+function huntWaves(ex: Expedition) {
+  if (ex.settings.huntFarm) return 3;
+  return ex.isBossFloor() ? 1 : 4;
+}
+function gaugeHtml(ex: Expedition) {
+  const n = huntWaves(ex), boss = !ex.settings.huntFarm;
+  return `<span class="fgauge ${boss ? 'boss' : ''}" id="fgauge" title="층 진행">${Array.from({ length: n }, (_, i) => `<i class="${i < waveNow ? 'done' : ''} ${boss && i === n - 1 ? 'b' : ''}"></i>`).join('')}</span>`;
+}
+function updGauge() {
+  const g = document.getElementById('fgauge');
+  if (!g) return;
+  g.querySelectorAll('i').forEach((x, i) => x.classList.toggle('done', i < waveNow));
+}
+/** 보스 등장 경고: 화면 가운데 띠 + 붉게 번쩍 */
+function fxBossWarn(name: string, zone: boolean) {
+  const host = document.getElementById('s2');
+  if (!host) return;
+  const d = document.createElement('div');
+  d.className = `bosswarn ${zone ? 'zone' : ''}`;
+  d.innerHTML = `<b>${zone ? '⚠ 지역 보스' : '⚠ 층 보스'}</b><span>${esc(name)}</span>`;
+  host.appendChild(d);
+  setTimeout(() => d.remove(), 1700);
+}
 function renderDctl() {
   const el = document.getElementById('dctl');
   if (!el || !EX) return;
@@ -2816,7 +2847,7 @@ function renderDctl() {
     if (phase === 'done' && !huntEnding) { huntEnding = true; setTimeout(() => { huntEnding = false; if (EX === ex) endRun(); }, speed === 0 ? 200 : 900); }
     const farmTxt = ex.settings.huntFarm ? `🔁 ${ex.floor}층 사냥 중 · ${ex.floorsCleared}판` : `▶ ${ex.floor}층 도전 중`;
     el.classList.add('hunt');
-    el.innerHTML = `<span class="htxt">${farmTxt}</span>
+    el.innerHTML = `<span class="htxt">${farmTxt}</span>${gaugeHtml(ex)}
       ${ex.settings.huntFarm ? '<button class="btn sm danger" data-a="huntBoss">보스 도전</button>' : ''}
       <button class="btn ghost sm" data-a="huntStop" title="사냥 멈추기">멈춤</button>`;
     return;

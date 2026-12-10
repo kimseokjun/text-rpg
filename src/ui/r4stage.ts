@@ -1,3 +1,4 @@
+import { pxPlay } from './pxHero';
 /** 4인 레이드 전투 무대: 눈 내리는 밤 숲 배경, 좌측 파티 · 우측 보스, 스킬 이펙트 */
 import type { BattleEvent } from '../core/types';
 import type { R4State, R4Unit } from '../core/raid4battle';
@@ -208,6 +209,7 @@ const COLORS: Record<Kind, [string, string]> = {
   bolt: ['#fffbb0', '#ffe040'], arcane: ['#e8c0ff', '#a050ff'], holy: ['#fff8d0', '#ffe28a'], dark: ['#c080ff', '#5a1aa0'], buff: ['#d0f0ff', '#7fb3ff'],
 };
 async function lunge(actor: HTMLElement, toward: HTMLElement | null) {
+  pxPlay(actor, 'atk');
   const a = center(actor), b = toward ? center(toward) : a;
   const dx = Math.max(-60, Math.min(60, (b.x - a.x) * 0.25));
   actor.querySelector(SPR())?.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${dx}px,-6px)` }, { transform: 'translate(0,0)' }], { duration: 320, easing: 'ease-out' });

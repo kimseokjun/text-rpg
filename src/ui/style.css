@@ -1241,3 +1241,16 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .pxsw{display:flex;gap:6px;flex-wrap:wrap}
 .pxsw button{width:26px;height:26px;border:2px solid #2a1e24;padding:0;cursor:pointer}
 .pxsw button.on{outline:2px solid #ffe08a;outline-offset:1px}
+/* 층 진행 게이지 · 보스 경고 */
+.fgauge{display:inline-flex;gap:2px;align-items:center}
+.fgauge i{width:14px;height:8px;background:#2a1e24;border:1px solid #8a6a2a}
+.fgauge i.done{background:#c8a040}
+.fgauge i.b{width:16px;height:12px;border-color:#d8443a;background:#4a1a20}
+.fgauge i.b.done{background:#d8443a}
+.bosswarn{position:absolute;left:0;right:0;top:38%;z-index:320;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 0;background:linear-gradient(90deg,#0000,#5a0a14e6 20%,#5a0a14e6 80%,#0000);border-top:2px solid #d8443a;border-bottom:2px solid #d8443a;pointer-events:none;animation:bwin 1.7s ease-out forwards}
+.bosswarn b{color:#ffd0c0;font-size:13px;letter-spacing:2px}
+.bosswarn span{color:#fff;font-size:22px;text-shadow:2px 2px 0 #000}
+.bosswarn.zone{border-color:#ffe08a}.bosswarn.zone b{color:#ffe08a}
+@keyframes bwin{0%{transform:scaleY(0);opacity:0}12%{transform:scaleY(1);opacity:1}80%{opacity:1}100%{opacity:0}}
+.shell.open .bosswarn{top:20%}
+@media (prefers-reduced-motion:reduce){.bosswarn{animation:none}}

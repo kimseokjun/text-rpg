@@ -54,7 +54,7 @@ type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'dail
 
 let S: G.GameState | null = null;
 let screen: Screen = 'title';
-let modal: { kind: 'char'; uid: string } | { kind: 'save' } | { kind: 'idle' } | null = null;
+let modal: { kind: 'char'; uid: string } | { kind: 'save' } | { kind: 'idle' } | { kind: 'lamp' } | null = null;
 let toastMsg: { text: string; bad: boolean } | null = null;
 let toastTimer = 0;
 let lastSave: G.GameState | null = null;
@@ -292,7 +292,7 @@ function topbar() {
   const me = G.hero(S);
   if (me) return `<header class="top hud">
     <button class="hme" data-a="go" data-to="hero" aria-label="내 캐릭터">${avatar(me, 34)}<span class="hmt"><b>${esc(me.name)}</b><small>Lv.${me.level} ${esc(JOBS[me.jobId].name)}</small><small class="cp">${uiIco('power', 's')}${fmt(G.statePower(S))}</small><i class="hxp"><i style="width:${pctW(me.exp, expToNext(me.level))}"></i></i></span>${canAdvance(me) ? '<em class="sdot"></em>' : ''}</button>
-    <div class="hres"><span class="g" title="골드">${uiIco('gold')}<b id="hgold">${fmt(S.gold + liveGold)}</b></span><span class="gem" title="보석 (장비 뽑기)">${uiIco('stone', 'gemi')}<b>${fmt(S.gems ?? 0)}</b></span><span title="스킬 책">${uiIco('book')}<b>${fmt(S.skillBooks ?? 0)}</b></span></div>
+    <div class="hres"><span class="g" title="골드">${uiIco('gold')}<b id="hgold">${fmt(S.gold + liveGold)}</b></span><span title="스킬 책">${uiIco('book')}<b>${fmt(S.skillBooks ?? 0)}</b></span></div>
     <button class="hmenu" data-a="go" data-to="${screen === 'more' ? 'town' : 'more'}" aria-label="메뉴">☰${G.achReadyCount(S) || mailbox.length ? '<em class="sdot"></em>' : ''}</button>
   </header>`;
   return `<header class="top"><div class="wrap">
@@ -335,7 +335,7 @@ const traitTag = (id: string, focusable = true) => {
 
 /** 마을 건물 묶음: 건물 안 탭으로 이동 */
 const HUBS: { id: string; name: string; tabs: [string, string][] }[] = [
-  { id: 'smith', name: '장비', tabs: [['summon', '장비 뽑기'], ['smith', '칸 강화'], ['refinery', '제련'], ['forge', '제작']] },
+  { id: 'smith', name: '장비', tabs: [['smith', '칸 강화'], ['refinery', '제련'], ['forge', '제작']] },
   { id: 'adv', name: '모험', tabs: [['gate', '던전'], ['tower', '무한 탑'], ['daily', '일일'], ['carddun', '카드 던전'], ['raid', '레이드']] },
 ];
 if (CLOUD) HUBS[1].tabs.push(...(Cloud.S2TEST ? [['raid4', '4인 레이드']] : [['raid4', '4인 레이드'], ['world', '월드보스'], ['duel', '결투']]) as [Screen, string][]);
@@ -2970,6 +2970,7 @@ function rtStart(ex: Expedition) {
     while (left > 1e-6) { const d = Math.min(0.05, left); evs.push(...ex.rtStep(d)); left -= d; if (ex.rt!.signal === 'clear') break; }
     playRt(evs);
     if (ex.loot.gold > g0) { gainLive(ex.loot.gold - g0); g0 = ex.loot.gold; }
+    if (ex.rt!.lamp) { S.lamp = (S.lamp ?? 0) + ex.rt!.lamp; ex.rt!.lamp = 0; const lb = document.querySelector('.lamp b'); if (lb) lb.textContent = fmt(S.lamp); document.querySelector('.lamp')?.classList.add('ready'); }
     const sig = ex.rt!.signal;
     if (sig === 'clear') { bankHunt(ex, true); g0 = 0; ex.rtAdvance(); }
     else if (sig === 'fail') {
@@ -3414,30 +3415,68 @@ function ensureLook(s: G.GameState) {
   // 시즌 2: 귀환·멈춤 없이 늘 사냥
   G.huntState(s).on = true;
 }
-/** 시즌 2 장비 뽑기 */
-let lastPulls: G.GachaPull[] = [];
-function viewSummon() {
-  const s = S!;
-  const g = G.gachaState(s), w = G.gachaWeights(g.lv), need = G.gachaNeed(g.lv);
-  const btn = (n: 1 | 10 | 30) => `<button class="btn ${n === 30 ? '' : 'ghost'}" data-a="gacha" data-v="${n}" ${n === 1 ? 'data-hold="1"' : ''} ${(s.gems ?? 0) < G.GACHA_COST[n] ? 'disabled' : ''}><b>${n}회</b><span class="small">${uiIco('stone', 's gemi')}${G.GACHA_COST[n]}</span></button>`;
-  return `<div class="wrap">${backBtn()}
-    <div class="sec gacha">
-      <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">장비 뽑기 Lv.${g.lv}${g.lv >= G.GACHA_MAX ? ' (최대)' : ''}</h3><span>${uiIco('stone', 's gemi')}<b>${fmt(s.gems ?? 0)}</b></span></div>
-      ${g.lv < G.GACHA_MAX ? `<div class="gxp"><i style="width:${pctW(g.exp, need)}"></i><span>${g.exp} / ${need}</span></div>` : ''}
-      <p class="small mute">${esc(JOBS[G.hero(s)!.jobId].name)} 장비만 나와요 · ${G.gachaTier(g.lv)}단계 장비 · 뽑을수록 레벨이 올라 좋은 등급이 잘 나와요<br>더 좋으면 바로 장착(칸 강화 그대로), 나머지는 강화석으로 자동 분해</p>
-      <div class="grate">${(['일반', '고급', '희귀', '영웅', '전설'] as const).map((n, i) => `<span class="r${i + 1}">${n} ${w[i]}%</span>`).join('')}</div>
-      <div class="gbtns">${btn(1)}${btn(10)}${btn(30)}</div>
+const SLOT_SHORT: Record<EquipSlot, string> = { weapon: '무기', hat: '모자', armor: '상의', bottom: '하의', accessory: '목걸이', ring1: '반지', ring2: '반지' };
+/** 홈 아래: 장비 칸 판 + 램프 (버섯커 키우기식) */
+function gearPanel() {
+  const s = S!, me = G.hero(s);
+  if (!me) return '';
+  const g = G.gachaState(s), need = G.gachaNeed(g.lv);
+  const cell = (sl: EquipSlot) => {
+    const e = me.equipment[sl], lv = me.slotEnh?.[sl]?.lv ?? 0;
+    return `<button class="gslot ${e ? `r${e.rarity}` : 'gnone'}" data-a="gearSlot" data-v="${sl}" aria-label="${SLOT_SHORT[sl]}${e ? ` ${esc(EQUIP_BY_ID[e.baseId].name)}` : ' 비어 있음'}">${e ? equipIcon(e, 34) : `<span>${SLOT_SHORT[sl]}</span>`}${e?.ilv ? `<em>Lv.${e.ilv}</em>` : ''}${lv ? `<b>+${lv}</b>` : ''}</button>`;
+  };
+  const pet = G.activePet(s);
+  return `<div class="gearp">
+    <div class="ggrid">${EQUIP_SLOTS.map(cell).join('')}<button class="gslot pet" data-a="go" data-to="pets">${pet ? `<span>${esc(PET_BY_ID[pet.kind].name)}</span>` : '<span>펫</span>'}</button></div>
+    <div class="lamprow">
+      <button class="lbtn ${lampAuto ? 'on' : ''}" data-a="lampAuto" aria-pressed="${lampAuto}">자동</button>
+      <button class="lamp ${(s.lamp ?? 0) > 0 ? 'ready' : ''}" data-a="lampRub" data-hold="1" aria-label="램프 문지르기 (남은 ${s.lamp ?? 0}회)"><span class="limg" aria-hidden="true"></span><b>${fmt(s.lamp ?? 0)}</b><small>Lv.${g.lv}</small></button>
+      <div class="lxp" title="진급: 램프를 ${need}번 쓰면 Lv.${g.lv + 1}">${g.lv < G.GACHA_MAX ? `<span>진급</span><i><i style="width:${pctW(g.exp, need)}"></i></i><small>${g.exp}/${need}</small>` : '<span>최대</span>'}</div>
     </div>
-    ${lastPulls.length ? `<div class="sec"><h3>방금 뽑은 장비</h3><div class="gres">${lastPulls.map((p) => `<div class="gitem ${p.worn ? 'worn' : ''}" title="${esc(EQUIP_BY_ID[p.e.baseId].name)}"><span class="eico r${p.e.rarity}e">${equipIcon(p.e, 34)}</span>${p.worn ? '<b>장착</b>' : `<small>+${p.stones}</small>`}</div>`).join('')}</div></div>` : ''}
-    <p class="small mute">보석은 층을 처음 깰 때(지역 보스 ${G.GEM_GAIN.zoneBoss}·층 보스 ${G.GEM_GAIN.floorBoss}), 목표 달성(${G.GEM_GAIN.quest}), 업적(${G.GEM_GAIN.ach}), 일일 던전(${G.GEM_GAIN.daily})에서 얻어요.</p>
   </div>`;
 }
-function homeBits() { return `<div class="homeq">${questPanel()}</div>`; }
+function homeBits() { return `<div class="homeq">${questPanel()}</div>${gearPanel()}`; }
+/** 램프 문지르기: 장비 1개 → 비교 창 (자동이면 알아서 장착·분해) */
+let lampAuto = false, lampT = 0;
+function lampRub() {
+  const s = S!;
+  const r = G.lampRoll(s);
+  if (!r.ok) { toast(r.msg!, true); lampAuto = false; render(); return; }
+  if (r.lvUp) toast(`🎉 램프 진급! Lv.${r.lvUp}`);
+  if (lampAuto) {
+    const c = G.lampCompare(s, r.e!);
+    G.lampResolve(s, c.gain > 0);
+    if (c.gain > 0) toast(`장착! ${EQUIP_BY_ID[r.e!.baseId].name} (전투력 +${fmt(c.gain)})`);
+    commit();
+    return;
+  }
+  modal = { kind: 'lamp' };
+  commit();
+}
+function lampAutoTick() {
+  clearTimeout(lampT);
+  if (!lampAuto || !S || screen === 'title') return;
+  if ((S.lamp ?? 0) < 1) { lampAuto = false; render(); return; }
+  if (!modal) lampRub();
+  lampT = window.setTimeout(lampAutoTick, 450);
+}
+function viewLampModal() {
+  const s = S!, e = s.lampPending;
+  if (!e) return '';
+  const c = G.lampCompare(s, e);
+  const card = (x: Equip | undefined, label: string) => x ? `<div class="lcard"><span class="small mute">${label}</span><div>${equipLine(x)}</div>${x.ilv ? `<span class="small">장비 Lv.${x.ilv}</span>` : ''}</div>` : `<div class="lcard"><span class="small mute">${label}</span><p class="mute">비어 있음</p></div>`;
+  return `<div class="modal"><div class="mbox lampm" role="dialog" aria-modal="true" aria-label="램프 장비">
+    <h3>램프에서 나온 장비</h3>
+    ${card(e, '새 장비')}${card(c.cur, `지금 ${SLOT_SHORT[c.slot]}`)}
+    <p class="lgain ${c.gain > 0 ? 'up' : 'down'}">전투력 ${c.gain > 0 ? '+' : ''}${fmt(c.gain)}</p>
+    <div class="row" style="gap:8px"><button class="btn ghost" data-a="lampScrap" style="flex:1">분해 (강화석 +${G.dismantleValue(e)})</button><button class="btn ${c.gain > 0 ? '' : 'ghost'}" data-a="lampKeep" style="flex:1">장착</button></div>
+  </div></div>`;
+}
 const TABS: [Screen, string, string, Screen[]][] = [
   ['hero', 'hero', '영웅', ['hero']],
   ['training', 'growth', '성장', ['training']],
   ['skills', 'skill', '스킬', ['skills']],
-  ['summon', 'gear', '장비', ['summon', 'smith', 'refinery', 'forge']],
+  ['smith', 'gear', '장비', ['smith', 'refinery', 'forge']],
   ['gate', 'dungeon', '던전', ['gate', 'tower', 'daily', 'carddun', 'raid', 'raid4', 'world', 'duel', 'multi']],
   ['shop', 'shop', '상점', ['shop']],
 ];
@@ -3480,7 +3519,7 @@ function renderNow() {
     const home = HOME.has(screen);
   const me = G.hero(S);
   const body = home ? homeBits()
-    : screen === 'more' ? viewTown() : screen === 'summon' ? viewSummon() : screen === 'hero' && me ? viewCharModal(me.uid, 'hero') : screen === 'skills' && me ? viewCharModal(me.uid, 'skills') : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
+    : screen === 'more' ? viewTown() : screen === 'hero' && me ? viewCharModal(me.uid, 'hero') : screen === 'skills' && me ? viewCharModal(me.uid, 'skills') : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
     : screen === 'shop' ? viewShop() : screen === 'storage' ? viewStorage() : screen === 'training' ? viewTraining() : screen === 'gate' ? viewGate() : screen === 'tower' ? viewTower() : screen === 'admin' ? viewAdmin() : screen === 'notice' ? viewNotice() : screen === 'cards' ? viewCards() : screen === 'rank' ? viewRank() : screen === 'world' ? viewWorld() : screen === 'multi' ? viewMulti() : screen === 'carddun' ? viewCardDun() : screen === 'duel' ? viewDuel() : screen === 'profile' ? viewProfile() : screen === 'raid4' ? viewRaid4() : screen === 'feedback' ? viewFeedback() : viewResult();
     const sh = document.getElementById('shell')!;
     sh.classList.toggle('open', !home); sh.classList.toggle('full', FULL.has(screen));
@@ -3525,7 +3564,7 @@ function renderModal() {
   document.querySelector('.modal')?.remove();
   lastModalKey = modal ? JSON.stringify(modal) : '';
   if (!modal) return;
-  app.insertAdjacentHTML('beforeend', modal.kind === 'char' ? viewCharModal(modal.uid) : modal.kind === 'idle' ? viewIdleModal() : viewSaveModal());
+  app.insertAdjacentHTML('beforeend', modal.kind === 'char' ? viewCharModal(modal.uid) : modal.kind === 'idle' ? viewIdleModal() : modal.kind === 'lamp' ? viewLampModal() : viewSaveModal());
   if (sameModal && boxY != null) { const b = document.querySelector('.mbox'); if (b) b.scrollTop = boxY; }
 }
 let lastModalKey = '';
@@ -3791,7 +3830,10 @@ app.addEventListener('click', (ev) => {
       break;
     case 'endRun': endRun(); break;
     case 'huntStart': startHuntRun(); break;
-    case 'gacha': { const r = G.gachaPull(s!, Number(d.v) as 1 | 10 | 30); if (!r.ok) { toast(r.msg!, true); break; } lastPulls = r.pulls!; if (r.lvUp) toast(`🎉 장비 뽑기 Lv.${r.lvUp}!`); else if (Number(d.v) > 1) toast(r.msg!); commit(); break; }
+    case 'lampRub': lampRub(); break;
+    case 'lampKeep': case 'lampScrap': { const r = G.lampResolve(s!, d.a === 'lampKeep'); if (r.msg) toast(r.msg); modal = null; commit(); break; }
+    case 'lampAuto': lampAuto = !lampAuto; if (lampAuto) lampAutoTick(); render(); break;
+    case 'gearSlot': CHAR_TAB = 'equip'; charSlot = d.v as EquipSlot; screen = 'hero'; render(); break;
     case 'skAuto': { const h = G.huntState(s!); h.autoSkill = h.autoSkill === false; saveGame(s!); renderSkbar(); toast(h.autoSkill ? '스킬 자동 사용' : '스킬은 직접 눌러서만 써요'); break; }
     case 'skCast': {
       const u = heroUnit();

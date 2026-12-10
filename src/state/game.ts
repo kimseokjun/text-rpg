@@ -1,4 +1,5 @@
 import { advanceJob, canAdvance, createHero, gainExp, levelCap, newUid, syncSkillSlots, unlockedSkills } from '../core/character';
+import { tierOfIlv } from '../core/stats';
 import { expToNext, finalStats, partyMods } from '../core/stats';
 import { COMMON_TRAITS } from '../data/traits';
 import { CARD_DUN_DIFF, CARD_DUN_LIMIT, cardDunLevel, type CardDunDiff, DEFAULT_SETTINGS, Expedition, MAX_REPEAT, RIFT_FLOORS, type ExpeditionSettings, rollEquip, rollSetEquip } from '../core/dungeon';
@@ -40,6 +41,10 @@ export interface GameState {
   skillBooks?: number;
   /** 시즌 2 보석 (장비 뽑기) */
   gems?: number;
+  /** 시즌 2 램프 횟수 (몹 1마리 = 1, 보스 = 10) */
+  lamp?: number;
+  /** 램프에서 나와 아직 고르지 않은 장비 */
+  lampPending?: Equip;
   /** 장비 뽑기 레벨·누적 */
   gacha?: { lv: number; exp: number; total: number };
   /** 시즌 2 골드 성장 레벨 */
@@ -148,45 +153,58 @@ export function gachaWeights(lv: number): number[] {
   return w.map((x) => Math.round((x / t) * 1000) / 10);
 }
 export const gachaState = (s: GameState) => (s.gacha ??= { lv: 1, exp: 0, total: 0 });
-export interface GachaPull { e: Equip; worn: boolean; stones: number }
-/** 장비 뽑기: 내 직업이 낄 수 있는 장비만. 더 좋으면 바로 장착(빠진 건 분해), 아니면 바로 분해해 강화석 */
-export function gachaPull(s: GameState, n: 1 | 10 | 30): Result & { pulls?: GachaPull[]; lvUp?: number } {
+/** 램프: 한 번 문지르면 장비 1개 (내 직업 · 캐릭 레벨에 맞춘 장비 레벨 · 램프 레벨에 따른 등급) */
+export function lampRoll(s: GameState): Result & { e?: Equip; lvUp?: number } {
   const me = hero(s);
   if (!me) return fail('캐릭터가 없어요');
-  const cost = GACHA_COST[n];
-  if ((s.gems ?? 0) < cost) return fail(`보석이 모자라요 (${cost} 필요)`);
-  s.gems = (s.gems ?? 0) - cost;
+  if (s.lampPending) return { ok: true, e: s.lampPending };
+  if ((s.lamp ?? 0) < 1) return fail('램프 횟수가 없어요 · 몹을 잡으면 쌓여요');
+  s.lamp = (s.lamp ?? 0) - 1;
   const g = gachaState(s), rng = rngOf(s), lv0 = g.lv;
-  const pulls: GachaPull[] = [];
-  for (let i = 0; i < n; i++) {
-    const tier = gachaTier(g.lv);
-    const cands = EQUIP_BASES.filter((b) => b.tier === tier && !b.set && (!b.jobs || b.jobs.includes(JOBS[me.jobId].base)));
-    const base = rng.pick(cands);
-    const w = gachaWeights(g.lv);
-    const r = rng.weighted([1, 2, 3, 4, 5] as Rarity[], (x) => w[x - 1]);
-    const pot = r === 5 ? 2 : 1;
-    const e: Equip = { uid: newUid('e'), baseId: base.id, rarity: r, enhance: 0, failStack: 0, options: r >= 3 ? rollLines(rng, base.slot, tier, pot, r - 2) : [], ...(r >= 3 ? { pot } : {}) };
-    // 더 좋으면 장착 (빠진 장비와 안 좋은 새 장비는 분해)
-    s.inventory.push(e);
-    const before = charPower(me);
-    let worn = false, junk: Equip | undefined = e;
-    for (const sl of wornSlots(base.slot)) {
-      const cur = me.equipment[sl];
-      me.equipment[sl] = e; wearSlotEnh(me, sl);
-      const gain = charPower(me) - before;
-      if (cur) { me.equipment[sl] = cur; wearSlotEnh(me, sl); } else delete me.equipment[sl];
-      e.enhance = 0; e.failStack = 0;
-      if (gain > 0) { equip(s, me.uid, e.uid, sl); worn = true; junk = cur; break; }
-    }
-    let stones = 0;
-    if (junk) { stones = dismantleValue(junk); s.stones += stones; s.inventory = s.inventory.filter((x) => x !== junk); }
-    pulls.push({ e, worn, stones });
-    g.exp++; g.total++;
-    if (g.lv < GACHA_MAX && g.exp >= gachaNeed(g.lv)) { g.exp = 0; g.lv++; }
+  const ilv = Math.max(1, Math.min(100, me.level + rng.int(-2, 1)));
+  const tier = tierOfIlv(ilv);
+  const cands = EQUIP_BASES.filter((b) => b.tier === tier && !b.set && (!b.jobs || b.jobs.includes(JOBS[me.jobId].base)));
+  const base = rng.pick(cands);
+  const w = gachaWeights(g.lv);
+  const r = rng.weighted([1, 2, 3, 4, 5] as Rarity[], (x) => w[x - 1]);
+  const pot = r === 5 ? 2 : 1;
+  const e: Equip = { uid: newUid('e'), baseId: base.id, rarity: r, enhance: 0, failStack: 0, ilv, options: r >= 3 ? rollLines(rng, base.slot, tier, pot, r - 2) : [], ...(r >= 3 ? { pot } : {}) };
+  g.exp++; g.total++;
+  if (g.lv < GACHA_MAX && g.exp >= gachaNeed(g.lv)) { g.exp = 0; g.lv++; }
+  bump(s, 'gacha');
+  s.lampPending = e;
+  return { ok: true, e, lvUp: g.lv > lv0 ? g.lv : undefined };
+}
+/** 새 장비를 꼈을 때 가장 많이 오르는 칸과 전투력 변화 (반지는 두 칸 중) */
+export function lampCompare(s: GameState, e: Equip): { slot: EquipSlot; gain: number; cur?: Equip } {
+  const me = hero(s)!;
+  const before = charPower(me);
+  let best: { slot: EquipSlot; gain: number; cur?: Equip } | null = null;
+  for (const sl of wornSlots(EQUIP_BY_ID[e.baseId].slot)) {
+    const cur = me.equipment[sl];
+    me.equipment[sl] = e; wearSlotEnh(me, sl);
+    const gain = charPower(me) - before;
+    if (cur) { me.equipment[sl] = cur; wearSlotEnh(me, sl); } else delete me.equipment[sl];
+    e.enhance = 0; e.failStack = 0;
+    if (!best || gain > best.gain) best = { slot: sl, gain, cur };
   }
-  bump(s, 'gacha', n);
-  const st = pulls.reduce((a, p) => a + p.stones, 0);
-  return { ok: true, pulls, lvUp: g.lv > lv0 ? g.lv : undefined, msg: `${n}회 뽑기 · 장착 ${pulls.filter((p) => p.worn).length} · 분해 강화석 +${st}` };
+  return best!;
+}
+/** 램프 장비 처리: 장착(빠진 장비는 분해) 또는 분해 */
+export function lampResolve(s: GameState, keep: boolean): Result & { stones?: number } {
+  const me = hero(s), e = s.lampPending;
+  if (!me || !e) return fail('램프 장비가 없어요');
+  delete s.lampPending;
+  let junk: Equip | undefined = e;
+  if (keep) {
+    const c = lampCompare(s, e);
+    s.inventory.push(e);
+    equip(s, me.uid, e.uid, c.slot);
+    junk = c.cur;
+  }
+  const stones = junk ? dismantleValue(junk) : 0;
+  if (junk) { s.stones += stones; s.inventory = s.inventory.filter((x) => x !== junk); }
+  return { ok: true, stones, msg: keep ? '장착!' : `분해 · 강화석 +${stones}` };
 }
 
 export function newGame(heroName: string, job: BaseJob = 'warrior'): GameState {
@@ -200,7 +218,7 @@ export function newGame(heroName: string, job: BaseJob = 'warrior'): GameState {
     roster: [hero], party: [hero.uid], board: [], boardLocks: [], guildLevel: 1,
     inventory: [], potions: { p_str: 1 }, maxFloor: 0, bossesKilled: [],
     settings: { ...DEFAULT_SETTINGS }, news: ['마을 지하 묘지에서 마물이 올라오기 시작했다. 장비를 챙겨 홀로 던전으로 향하자.'],
-    seed: Math.floor(rng.next() * 1e9), day: 1, deals: [], stoneStock: STONE_STOCK, gems: GEM_START,
+    seed: Math.floor(rng.next() * 1e9), day: 1, deals: [], stoneStock: STONE_STOCK, gems: GEM_START, lamp: 30,
   };
 }
 
@@ -1167,6 +1185,7 @@ export function migrate(raw: any): GameState | null {
   // 시즌 2 칸 강화: 끼고 있는 장비의 강화를 칸으로
   for (const c of s.roster) if (!c.slotEnh) { c.slotEnh = {}; for (const sl of EQUIP_SLOTS) { const e = c.equipment[sl]; if (e) c.slotEnh[sl] = { lv: e.enhance, fail: e.failStack }; } }
   s.gems ??= GEM_START;
+  s.lamp ??= 30;
   if (s.title && !TITLE_BY_ID[s.title]) delete s.title;
   // 잠재 「치명타 확률」 줄 → 치명타 피해 (11/25)
   for (const e of [...s.inventory, ...s.roster.flatMap((c) => Object.values(c.equipment)), ...(s.deals ?? []).map((d) => d.equip)]) {

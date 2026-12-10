@@ -32,9 +32,13 @@ export function baseStats(c: Character): Stats {
   return out;
 }
 
+/** 램프 장비 레벨 → 단계 (14레벨마다 한 단계, 최대 7) */
+export const tierOfIlv = (ilv: number) => Math.min(7, 1 + Math.floor((Math.max(1, ilv) - 1) / 14));
+/** 같은 단계 안에서 레벨마다 +3% */
+export const ilvMult = (ilv?: number) => (ilv ? 1 + ((Math.max(1, ilv) - 1) % 14) * 0.03 + (ilv > 98 ? 0.4 : 0) : 1);
 export function equipStats(e: Equip): Partial<Stats> {
   const base = EQUIP_BY_ID[e.baseId];
-  const mult = RARITY_MULT[e.rarity] * (1 + ENHANCE_STEP * e.enhance);
+  const mult = RARITY_MULT[e.rarity] * (1 + ENHANCE_STEP * e.enhance) * ilvMult(e.ilv);
   const out: Partial<Stats> = {};
   for (const [k, v] of Object.entries(base.stats) as [StatKey, number][]) out[k] = v * mult;
   if (e.enhance > 0) {

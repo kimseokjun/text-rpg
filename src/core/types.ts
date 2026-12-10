@@ -151,6 +151,8 @@ export interface Equip {
   baseId: string;
   rarity: Rarity;
   enhance: number;    // 0~15
+  /** 시즌 2 램프 장비 레벨 (캐릭 레벨에 맞춰 나옴, 같은 단계 안에서 스탯이 커짐) */
+  ilv?: number;
   failStack: number;  // 천장 누적
   options: Modifier[];
   /** 제련 고정된 옵션 칸 */

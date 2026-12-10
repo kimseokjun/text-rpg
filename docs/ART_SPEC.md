@@ -407,3 +407,12 @@ transparent background, no shadow, no ground, centered, same style as the refere
 | `ui/ico_sound` · `ui/ico_mute` | 소리 켜기·끄기 | 12×12 | 나팔 / 나팔+X | 적용됨 |
 | `ui/ico_quest` | 퀘스트 | 12×12 | 두루마리+느낌표 | 적용됨 |
 | `ui/dot` | 알림 빨간 점 | 6×6 | | 적용됨 |
+
+### 10-5. 추가 요청 (램프)
+
+| ID | 이름 | 크기(px) | 메모 | 상태 |
+| --- | --- | --- | --- | --- |
+| `ui/lamp` | 램프 (홈 장비 판 가운데) | 48×32 | 알라딘풍 금 램프, 옆모습. 글자 없음 | 요청 |
+| `ui/lamp_glow` | 램프 쓸 수 있을 때 | 48×32 | 같은 램프 + 주둥이에서 작은 불꽃·반짝임 | 요청 |
+| `ui/ico_lamp` | 램프 횟수 아이콘 | 12×12 | 작은 램프 | 요청 |
+

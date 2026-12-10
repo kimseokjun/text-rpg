@@ -1319,3 +1319,39 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .gitem.worn{border-color:#ffe08a;background:#3a2a10}
 .gitem b{font-size:10px;color:#ffe08a}.gitem small{font-size:10px;color:#8a9ab0}
 .ui-ico.gemi{filter:hue-rotate(160deg) saturate(1.6)}
+/* ── 홈: 위 전투(40vh) ▸ 스킬 줄 ▸ 장비 칸 판 + 램프 ▸ 채팅 띠 ▸ 탭바 (버섯커식) ── */
+.shell{--bh:40vh}
+.shell:not(.open) .bstage{bottom:auto;height:var(--bh)}
+.shell:not(.open) .bstage .s2units,.shell:not(.open) .bstage .s2fx{bottom:var(--qh)}
+.shell:not(.open) .skbar{top:var(--bh);bottom:auto;height:64px;background:#1a1220;border-top:2px solid #8a6a2a;border-bottom:2px solid #6a4a2e}
+.shell:not(.open) .skc{width:52px;height:52px;flex-basis:52px}
+.shell:not(.open) .skc::before{background-size:52px}
+.shell:not(.open) .skauto{width:48px;height:48px;flex-basis:48px;background-size:48px}
+.shell:not(.open) .skside{flex-direction:row}
+.homeq{top:calc(var(--bh) - var(--qh) - 2px);bottom:auto;left:6px;right:6px}
+.gearp{position:absolute;left:0;right:0;top:calc(var(--bh) + 64px);bottom:calc(var(--tabh) + var(--chath));z-index:312;background:#241830;border:0 solid transparent;border-image:url("/sprites/ui/panel.png") 12 fill / 24px round;image-rendering:pixelated;padding:12px 12px 8px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.ggrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.gslot{position:relative;aspect-ratio:1;max-height:64px;display:grid;place-items:center;background:#140c1c;border:2px solid #3a2a40;cursor:pointer;padding:0;color:#8a7a90;font-size:11px}
+.gslot.r1{border-color:#8a8a8a}.gslot.r2{border-color:#5aa85a}.gslot.r3{border-color:#4a8ad8}.gslot.r4{border-color:#a85ad8}.gslot.r5{border-color:#e8a03a;background:#2a1a10}
+.gslot em{position:absolute;left:2px;bottom:1px;font-style:normal;font-size:9px;color:#fff;text-shadow:1px 1px 0 #000}
+.gslot b{position:absolute;right:2px;top:1px;font-size:10px;color:#ffe08a;text-shadow:1px 1px 0 #000}
+.gslot.pet span{font-size:10px;color:#c8b090;text-align:center;padding:2px}
+.lamprow{flex:1;display:grid;grid-template-columns:56px 1fr 96px;align-items:center;gap:8px;min-height:72px}
+.lbtn{height:40px;border:2px solid #6a4a2e;background:#140c1c;color:#8a7a90;cursor:pointer;font-size:12px}
+.lbtn.on{border-color:#ffe08a;color:#ffe08a;background:#3a2a10}
+.lamp{justify-self:center;display:grid;justify-items:center;gap:0;background:none;border:0;cursor:pointer;color:#fff;padding:0;touch-action:manipulation}
+.lamp .limg{width:72px;height:44px;background:radial-gradient(ellipse at 50% 70%,#ffe08a 0 30%,#c8a040 31% 52%,#6a4a2a 53% 60%,transparent 61%);position:relative}
+.lamp .limg::before{content:'';position:absolute;left:50%;top:-6px;width:10px;height:12px;transform:translateX(-50%);background:#ffd04a;box-shadow:0 0 10px #ffb02a}
+.lamp b{font-size:14px;color:#ffe08a;text-shadow:1px 1px 0 #000}.lamp small{font-size:10px;color:#c8b090}
+.lamp.ready .limg{animation:lampglow 1.4s ease-in-out infinite}
+.lamp:active .limg{transform:translateY(2px) rotate(-6deg)}
+@keyframes lampglow{50%{filter:drop-shadow(0 0 8px #ffd04a)}}
+.lxp{display:grid;gap:2px;font-size:10px;color:#c8b090}
+.lxp > i{display:block;height:8px;background:#140c1c;border:1px solid #8a6a2a}.lxp > i > i{display:block;height:100%;background:#4a8ac8}
+.lampm{max-width:380px}.lampm .lcard{background:#140c1c;border:1px solid #3a2a40;padding:8px;margin:6px 0}
+.lgain{text-align:center;font-size:16px;margin:8px 0}.lgain.up{color:#7ae07a}.lgain.down{color:#e07a7a}
+@media (prefers-reduced-motion:reduce){.lamp.ready .limg{animation:none}}
+.ggrid{grid-auto-rows:60px}
+.gslot{aspect-ratio:auto;height:60px;max-height:none;min-width:0;overflow:hidden}
+.gslot > span{font-size:11px}
+.shellon .pwpop{top:calc(40vh - 72px)}

@@ -90,7 +90,7 @@ export const FLOOR_BOSS = { hp: 0.9, dmg: 1.1 };
 
 /** 시즌 2 실시간 사냥 설정 (초) */
 export const RT = { heroIv: 0.8, mobIv: 2.2, round: 1.5, maxMobs: 3, spawnIv: 0.8, kills: 20, bossTime: 30, respawn: 2.5, regen: 0.03 };
-export interface RtState { t: number; ctx: BattleContext; next: Map<Combatant, number>; roundAt: number; spawnAt: number; kills: number; phase: 'mobs' | 'boss' | 'dead'; until: number; signal: 'clear' | 'fail' | null; cursor: number; gone: Map<Combatant, number> }
+export interface RtState { t: number; ctx: BattleContext; next: Map<Combatant, number>; roundAt: number; spawnAt: number; kills: number; phase: 'mobs' | 'boss' | 'dead'; until: number; signal: 'clear' | 'fail' | null; cursor: number; gone: Map<Combatant, number>; lamp: number }
 
 export class Expedition {
   readonly party: Combatant[];
@@ -249,7 +249,7 @@ export class Expedition {
   /** 실시간 사냥 시작 (현재 floor, settings.huntFarm = 몹만) */
   rtBegin() {
     const ctx: BattleContext = { rng: this.rng, log: [], party: this.party, enemies: [], round: 1, hasBoss: false, floor: this.floor, pet: this.settings.pet, manual: this.manual };
-    this.rt = { t: 0, ctx, next: new Map(), roundAt: RT.round, spawnAt: 0.3, kills: 0, phase: 'mobs', until: 0, signal: null, cursor: 0, gone: new Map() };
+    this.rt = { t: 0, ctx, next: new Map(), roundAt: RT.round, spawnAt: 0.3, kills: 0, phase: 'mobs', until: 0, signal: null, cursor: 0, gone: new Map(), lamp: 0 };
     this.floorDone = false;
     for (const p of this.party) this.rt.next.set(p, 0.6);
   }
@@ -368,6 +368,7 @@ export class Expedition {
       if (e.flags.fled) continue;
       this.collect([e], this.floor);
       if (rt.phase === 'mobs') rt.kills++;
+      rt.lamp += rt.phase === 'boss' ? 10 : 1; // 램프 횟수
     }
     for (const [e, at] of rt.gone) if (rt.t - at > 1.2) { rt.gone.delete(e); ctx.enemies = ctx.enemies.filter((x) => x !== e); rt.next.delete(e); }
     // 보스

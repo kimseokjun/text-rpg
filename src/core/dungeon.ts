@@ -6,7 +6,7 @@ import { DIFF_TUNE, MAX_FLOOR, MONSTERS, regionOf, rewardScale, zoneOf } from '.
 import { gainExp, newUid } from './character';
 import { newReport, type Report } from './report';
 import { GIMMICKS, towerBossMult, TOWER_ELITES, TOWER_LEVEL_FLOOR, TOWER_POOL, isTowerBoss, towerBoss, towerGimmick, towerTune } from '../data/tower';
-import { fromCharacter, fromMonster, nameUnique, runBattle, runBattleSteps, snap, type BattleContext, type Combatant } from './combat';
+import { canUseNow, endRound, fromCharacter, fromMonster, nameUnique, runBattle, runBattleSteps, snap, takeTurn, type BattleContext, type Combatant } from './combat';
 import { Rng } from './rng';
 import { partyMods } from './stats';
 import type { BattleEvent, Character, Equip, Modifier, Rarity } from './types';
@@ -87,6 +87,10 @@ export interface FloorResult { floor: number; win: boolean; log: BattleEvent[]; 
 /** 한 번의 던전 탐험. UI는 runFloor()를 한 층씩 호출하고, 자동 모드는 runAuto() */
 /** 시즌 2 층 보스: 정예 기준 HP·공격 배율 */
 export const FLOOR_BOSS = { hp: 0.9, dmg: 1.1 };
+
+/** 시즌 2 실시간 사냥 설정 (초) */
+export const RT = { heroIv: 0.8, mobIv: 2.2, round: 1.5, maxMobs: 3, spawnIv: 0.8, kills: 20, bossTime: 30, respawn: 2.5, regen: 0.03 };
+export interface RtState { t: number; ctx: BattleContext; next: Map<Combatant, number>; roundAt: number; spawnAt: number; kills: number; phase: 'mobs' | 'boss' | 'dead'; until: number; signal: 'clear' | 'fail' | null; cursor: number; gone: Map<Combatant, number> }
 
 export class Expedition {
   readonly party: Combatant[];
@@ -237,6 +241,158 @@ export class Expedition {
     this.floorRegen();
     return { floor: f, win: true, log, story };
   }
+
+  // ───────── 시즌 2 실시간 사냥 ─────────
+  // 각자 정해진 간격마다 행동(takeTurn 재사용), 몹은 끊임없이 걸어 나오고, 처치 수가 차면 보스.
+  // 버프·상태이상 지속(턴)과 몹 쿨타임은 RT.round 초마다 한 번씩 줄어든다.
+  rt?: RtState;
+  /** 실시간 사냥 시작 (현재 floor, settings.huntFarm = 몹만) */
+  rtBegin() {
+    const ctx: BattleContext = { rng: this.rng, log: [], party: this.party, enemies: [], round: 1, hasBoss: false, floor: this.floor, pet: this.settings.pet, manual: this.manual };
+    this.rt = { t: 0, ctx, next: new Map(), roundAt: RT.round, spawnAt: 0.3, kills: 0, phase: 'mobs', until: 0, signal: null, cursor: 0, gone: new Map() };
+    this.floorDone = false;
+    for (const p of this.party) this.rt.next.set(p, 0.6);
+  }
+  /** 몹 하나 (지역 풀 · 10% 정예 · 4% 보물 고블린) */
+  private rtMob(): Combatant {
+    const f = this.floor, zone = zoneOf(f);
+    if (!this.settings.multi && this.rng.chance(GOBLIN_CHANCE / 3)) return fromMonster(MONSTERS.treasureGoblin, f);
+    if (this.rng.chance(8)) return fromMonster(MONSTERS[zone.elite], f);
+    return fromMonster(MONSTERS[this.rng.weighted(zone.pool, (p) => p.weight).id], f);
+  }
+  /** 이 층 보스 (5층마다 지역 보스, 그 밖엔 정예를 키운 층 보스) */
+  private rtBoss(): Combatant {
+    const f = this.floor, zone = zoneOf(f);
+    if (this.isBossFloor()) return fromMonster(MONSTERS[zone.boss.id], f);
+    const def = MONSTERS[zone.elite];
+    const b = fromMonster({ ...def, tags: [...(def.tags ?? []), 'boss'] }, f);
+    b.base = { ...b.base, hp: b.base.hp * FLOOR_BOSS.hp, atk: b.base.atk * FLOOR_BOSS.dmg, mag: b.base.mag * FLOOR_BOSS.dmg };
+    b.maxHp = b.hp = Math.round(b.base.hp);
+    b.mdef = def; b.tags = new Set([...(def.tags ?? []), 'floorBoss']); b.passives = new Set();
+    return b;
+  }
+  /** 보스 바로 소환 (보스 자동 도전을 켰을 때도) */
+  rtSummonBoss() {
+    const rt = this.rt; if (!rt) return;
+    const ctx = rt.ctx;
+    ctx.enemies = [];
+    const b = this.rtBoss();
+    b.name = b.mdef?.name ?? b.name;
+    ctx.enemies.push(b); ctx.hasBoss = true;
+    rt.next.set(b, rt.t + RT.mobIv * 1.2);
+    rt.phase = 'boss'; rt.until = rt.t + RT.bossTime;
+    ctx.log.push({ t: 'wave', floor: this.floor, wave: 9, enemies: [snap(b)], elite: false, boss: true });
+  }
+  /** 보스 그만두고 몹 사냥으로 (체크를 끄거나 실패) */
+  rtToFarm() {
+    const rt = this.rt; if (!rt) return;
+    this.settings.huntFarm = true;
+    if (rt.phase === 'boss') { rt.ctx.enemies = []; rt.ctx.hasBoss = false; rt.ctx.log.push({ t: 'wave', floor: this.floor, wave: 1, enemies: [], elite: false, boss: false }); }
+    rt.phase = 'mobs'; rt.kills = 0; rt.spawnAt = rt.t + 0.5;
+  }
+  /** 층을 깬 뒤 (정산이 끝나면 화면이 부름): 다음 층으로 */
+  rtAdvance() {
+    const rt = this.rt; if (!rt) return;
+    if (this.floor < MAX_FLOOR) this.floor++;
+    rt.ctx.floor = this.floor; rt.ctx.enemies = []; rt.ctx.hasBoss = false;
+    rt.kills = 0; rt.phase = 'mobs'; rt.spawnAt = rt.t + 0.6; rt.signal = null;
+    this.floorDone = false;
+    rt.ctx.log.push({ t: 'wave', floor: this.floor, wave: 1, enemies: [], elite: false, boss: false });
+  }
+  /** 정산 뒤 다시 이어가기 위한 초기화 (전리품·처치 기록 비움) */
+  rtResetLoot() {
+    this.loot = { gold: 0, exp: 0, stones: 0, blessings: 0, refineStones: 0, shards: 0, cores: 0, equips: [] };
+    this.bossesKilled = []; this.coreBosses = []; this.kills = 0; this.goblins = 0; this.floorsCleared = 0;
+    this.finished = false; this.stopReason = null;
+  }
+  /** 캐릭터 능력치가 바뀌었을 때(성장·레벨업·장비) 전투 유닛을 새로 만든다. HP 비율·쿨타임은 유지 */
+  rtRefresh(chars: Character[], petMods: Modifier[]) {
+    const rt = this.rt; if (!rt) return;
+    const shared = [...partyMods(chars), ...petMods];
+    chars.forEach((ch, i) => {
+      const old = this.party[i]; if (!old) return;
+      const c = fromCharacter(ch, shared);
+      c.hp = old.alive ? Math.max(1, Math.round(c.maxHp * old.hp / old.maxHp)) : 0; c.alive = old.alive;
+      c.cds = old.cds; c.name = old.name; c.id = old.id;
+      Object.assign(old, { ...c, buffs: old.buffs, status: old.status, flags: old.flags });
+    });
+  }
+  /** dt초 진행. 새로 생긴 기록을 돌려준다. rt.signal: 'clear'(층 깸, 정산 후 rtAdvance) · 'fail'(보스 실패·쓰러짐 → 몹 사냥) */
+  rtStep(dt: number): BattleEvent[] {
+    const rt = this.rt!; const ctx = rt.ctx;
+    if (rt.signal === 'clear') return [];
+    rt.t += dt;
+    const hero = this.party[0];
+    const foes = () => ctx.enemies.filter((e) => e.alive);
+    // 쓰러짐 → 잠시 뒤 부활, 그 층 몹 사냥
+    if (rt.phase === 'dead') {
+      if (rt.t >= rt.until) {
+        for (const p of this.party) { p.alive = true; p.hp = p.maxHp; p.status = {}; p.buffs = []; }
+        ctx.log.push({ t: 'special', who: hero.name, text: '다시 일어섰다' });
+        this.rtToFarm();
+      }
+      return this.rtDrain();
+    }
+    // 몹 나오기
+    if (rt.phase === 'mobs' && rt.t >= rt.spawnAt) {
+      const target = this.settings.huntFarm ? Infinity : RT.kills;
+      if (foes().length < RT.maxMobs && rt.kills + foes().length < target) {
+        const m = this.rtMob();
+        // 이미 있는 몹 이름은 그대로 두고 새 몹만 겹치지 않게 (화면이 이름으로 유닛을 찾음)
+        const base = m.mdef?.name ?? m.name, taken = new Set(ctx.enemies.map((e) => e.name));
+        m.name = !taken.has(base) ? base : `${base} ${[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].find((l) => !taken.has(`${base} ${l}`)) ?? rt.t.toFixed(1)}`;
+        ctx.enemies.push(m);
+        rt.next.set(m, rt.t + RT.mobIv * this.rng.range(0.8, 1.3) + 0.8);
+        ctx.log.push({ t: 'summon', who: '', summoned: [snap(m)] });
+      }
+      rt.spawnAt = rt.t + RT.spawnIv * this.rng.range(0.7, 1.3);
+    }
+    // 행동
+    for (const c of [...this.party, ...ctx.enemies]) {
+      if (!c.alive) continue;
+      if (!foes().length && c.side === 'party') continue;
+      if ((rt.next.get(c) ?? 0) > rt.t) continue;
+      rt.next.set(c, rt.t + (c.side === 'party' ? RT.heroIv : RT.mobIv) * this.rng.range(0.9, 1.1));
+      if (c.side === 'party') takeTurn(ctx, c, ctx.manual?.take(c, (id) => canUseNow(ctx, c, id)));
+      else if (this.party.some((p) => p.alive)) takeTurn(ctx, c);
+    }
+    // 라운드 단위 처리 (버프·상태·도트·몹 쿨타임·펫)
+    if (rt.t >= rt.roundAt) { rt.roundAt = rt.t + RT.round; ctx.round++; if (foes().length) endRound(ctx); }
+    // 주인공 자연 회복
+    if (hero.alive) hero.hp = Math.min(hero.maxHp, hero.hp + hero.maxHp * RT.regen * dt);
+    // 쓰러진 몹 정산
+    for (const e of ctx.enemies) {
+      if (e.alive || rt.gone.has(e)) continue;
+      rt.gone.set(e, rt.t);
+      if (e.flags.fled) continue;
+      this.collect([e], this.floor);
+      if (rt.phase === 'mobs') rt.kills++;
+    }
+    for (const [e, at] of rt.gone) if (rt.t - at > 1.2) { rt.gone.delete(e); ctx.enemies = ctx.enemies.filter((x) => x !== e); rt.next.delete(e); }
+    // 보스
+    if (rt.phase === 'mobs' && !this.settings.huntFarm && rt.kills >= RT.kills && !foes().length) this.rtSummonBoss();
+    if (rt.phase === 'boss') {
+      const b = ctx.enemies.find((e) => e.tags.has('boss') || e.tags.has('floorBoss'));
+      if (b && !b.alive) {
+        if (this.isBossFloor()) { const z = MONSTERS[zoneOf(this.floor).boss.id]; this.bossesKilled.push(z.id); }
+        this.floorsCleared++; this.floorDone = true;
+        rt.signal = 'clear';
+        ctx.log.push({ t: 'result', win: true, rounds: ctx.round });
+      } else if (rt.t >= rt.until) {
+        ctx.log.push({ t: 'special', who: b?.name ?? '보스', text: '시간 안에 쓰러뜨리지 못했다' });
+        rt.signal = 'fail';
+        this.rtToFarm();
+      }
+    }
+    if (!this.party.some((p) => p.alive)) {
+      if (this.settings.huntFarm && this.floor > 1) { this.floor--; ctx.floor = this.floor; }
+      rt.phase = 'dead'; rt.until = rt.t + RT.respawn; rt.signal = 'fail';
+      ctx.enemies = []; ctx.hasBoss = false;
+      ctx.log.push({ t: 'wave', floor: this.floor, wave: 1, enemies: [], elite: false, boss: false });
+    }
+    return this.rtDrain();
+  }
+  private rtDrain() { const rt = this.rt!; const out = rt.ctx.log.slice(rt.cursor); rt.cursor = rt.ctx.log.length; if (rt.cursor > 2000) { rt.ctx.log = []; rt.cursor = 0; } return out; }
 
   /** 층 클리어 시 HP·MP 회복 (기본 15% + 신앙/근성, 여명의 기도) */
   private floorRegen() {

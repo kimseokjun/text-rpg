@@ -381,7 +381,7 @@ function mpCost(ctx: BattleContext, c: Combatant, sk: SkillDef) {
 }
 
 /** 실시간 쿨타임용: 지금 이 스킬을 쓸 상황인지 (장착·조건·대상) */
-function canUseNow(ctx: BattleContext, c: Combatant, id: string): boolean {
+export function canUseNow(ctx: BattleContext, c: Combatant, id: string): boolean {
   const sk = SKILLS[id], slot = c.slots.find((x) => x.skillId === id);
   return !!sk && !!slot && !c.status.silence && checkCondition(ctx, c, sk, slot.condition ?? sk.defaultCondition) && skillUsable(ctx, c, sk);
 }

@@ -1263,3 +1263,9 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 @media (prefers-reduced-motion:reduce){.s2u.e.walkin,.s2u.e.walkin .s2spr{animation:none}}
 .bstage .dctl .bossauto{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border:1px solid #6a4a2e;color:#c8b090}
 .bstage .dctl .bossauto.on{border-color:#d8443a;color:#ffd0c0;background:#4a1a20}
+/* 실시간 사냥 처치 게이지 */
+.rtbar{display:inline-block;width:70px;height:8px;background:#2a1e24;border:1px solid #8a6a2a;vertical-align:middle}
+.rtbar i{display:block;height:100%;background:#c8a040;transition:width .2s}
+.rtbar.boss{border-color:#d8443a}.rtbar.boss i{background:#d8443a}
+.homeq{top:calc(var(--hudh) + 86px);bottom:auto;left:8px;right:auto;max-width:62%}
+.homeq .quest{font-size:11px;padding:4px 8px}

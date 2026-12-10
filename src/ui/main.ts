@@ -24,7 +24,7 @@ import { TRAITS } from '../data/traits';
 import { QUESTS, rewardText } from '../data/quests';
 import { WB_LIMIT, wbInfo } from '../server/worldboss';
 import { slotsFor } from '../server/multi';
-import { CARD_DUN_DIFF, CARD_DUN_LIMIT, DEFAULT_SETTINGS, Expedition, cardDunLevel, type CardDunDiff } from '../core/dungeon';
+import { CARD_DUN_DIFF, CARD_DUN_LIMIT, DEFAULT_SETTINGS, Expedition, RT, cardDunLevel, type CardDunDiff } from '../core/dungeon';
 import { Raid4Battle, type R4Member, type R4State } from '../core/raid4battle';
 import { mountStage, playEvents, setBanner, setPanel, speech, stageMounted, updateStage } from './r4stage';
 import * as Bgm from './bgm';
@@ -248,6 +248,8 @@ function commit(r?: G.Result) {
   if (r && !r.ok) toast(r.msg, true);
   else if (r?.msg) toast(r.msg);
   if (S) { saveGame(S); achCheck(); }
+  // 실시간 사냥 중이면 바뀐 능력치(성장·장비)를 바로 반영
+  if (S && EX?.rt) EX.rtRefresh(EX.chars, G.petPartyMods(S));
   render();
 }
 
@@ -2592,7 +2594,7 @@ function viewStorage() {
 let EX: Expedition | null = null;
 let speed: 1 | 2 | 0 = 1;
 let playToken = 0;
-let units: Record<string, { id: string; hp: number; max: number; dead: boolean; side: 'p' | 'e'; boss?: boolean }> = {};
+let units: Record<string, { id: string; hp: number; max: number; dead: boolean; side: 'p' | 'e'; boss?: boolean; slot?: number }> = {};
 let logOpen = false;
 let waveDead: string[] = [];
 /** 웨이브를 정리하면 쓰러진 몹 위로 골드 숫자를 띄우고 위 골드를 바로 올린다 (실제 지급은 한 판이 끝날 때) */
@@ -2665,17 +2667,21 @@ function drawEnemies(list: UnitSnap[], append = false) {
   const withBoss = list.some((m) => m.boss) || Object.values(units).some((u) => u.side === 'e' && u.boss);
   // 결투 상대는 각자 전열/후열, 몬스터는 앞줄부터 채움. 싸움 중 소환은 빈자리로
   const mobs = list.filter((m) => !m.boss);
-  const pos = append ? mobs.map((_, i) => SUMMON_POS[(slot + i) % SUMMON_POS.length])
+  // 실시간 사냥: 빈자리(앞에서부터)에 세움
+  const used = new Set(Object.values(units).filter((u) => u.side === 'e' && u.slot !== undefined).map((u) => u.slot));
+  const rtSlots = append && EX?.rt ? mobs.map(() => { const k = [0, 1, 2, 3, 4].find((x) => !used.has(x)) ?? 0; used.add(k); return k; }) : null;
+  const RTP = enemyFormation(5, false);
+  const pos = rtSlots ? rtSlots.map((k) => RTP[k]) : append ? mobs.map((_, i) => SUMMON_POS[(slot + i) % SUMMON_POS.length])
     : EX?.daily && !withBoss ? dailyEnemyFormation(mobs.length)
     : mobs.some((m) => m.row) ? formation('e', mobs.map((m) => m.row ?? 'front')) : enemyFormation(mobs.length, withBoss);
   let mi = 0;
   for (const m of list) {
-    const u = (units[m.name] = { id: `e${uidSeq++}`, hp: m.hp, max: m.maxHp, dead: false, side: 'e', boss: !!m.boss });
+    const u = (units[m.name] = { id: `e${uidSeq++}`, hp: m.hp, max: m.maxHp, dead: false, side: 'e', boss: !!m.boss, slot: rtSlots && !m.boss ? rtSlots[mi] : undefined });
     const icon = m.job ? jobSprite(m.job as JobId, () => charSprite(JOBS[m.job as JobId].base, m.name.replace('(상대)', ''), JOBS[m.job as JobId].tier, { size: 72 })) : spriteImg(`mon/${m.id}`, monSpriteH(m.id ?? '', m.boss, m.elite)) ?? monsterSprite(m.id ?? '', { size: m.boss ? 128 : m.elite ? 80 : 64, boss: m.boss, elite: m.elite, tags: m.tags });
     el.insertAdjacentHTML('beforeend', unitBox({ id: u.id, name: esc(m.name), icon, hp: m.hp, max: m.maxHp, dead: false, side: 'e', boss: !!m.boss, pos: m.boss ? { x: 0, y: 0 } : pos[mi++] }));
     // 새 웨이브: 오른쪽에서 줄지어 걸어 들어옴
     const box = el.lastElementChild as HTMLElement | null;
-    if (box && !append && speed !== 0) { box.classList.add('walkin'); box.style.setProperty('--wi', String(mi)); box.style.setProperty('--wd', speed === 2 ? '.5s' : '.9s'); }
+    if (box && (!append || EX?.rt) && speed !== 0) { box.classList.add('walkin'); box.style.setProperty('--wi', String(mi)); box.style.setProperty('--wd', speed === 2 ? '.5s' : '.9s'); }
     if (m.boss) fxBossBar(m.name, m.hp, m.maxHp);
   }
 }
@@ -2728,7 +2734,7 @@ function applyEvent(e: BattleEvent): boolean {
     case 'status': logLine('st', `  ${e.to}: ${e.label}`); return true;
     case 'dot': setHp(e.to, e.hpLeft, e.maxHp, false); logLine('st', `  ${e.to} ${e.status === 'poison' ? '독' : '화상'} 피해 ${e.amount}`); return true;
     case 'stunned': logLine('st', `  ${e.who}은(는) 기절해 움직이지 못한다`); return true;
-    case 'death': if (units[e.who]?.side === 'e') waveDead.push(e.who); setDead(e.who, true); logLine('de', `  ${e.who} 쓰러짐`); return true;
+    case 'death': if (units[e.who]?.side === 'e') { waveDead.push(e.who); if (EX?.rt) { const n = e.who; setTimeout(() => { const u = units[n]; if (u?.dead && u.side === 'e') { document.getElementById(u.id)?.remove(); delete units[n]; } }, 900); } } setDead(e.who, true); logLine('de', `  ${e.who} 쓰러짐`); return true;
     case 'special':
       if (e.text.includes('다시 일어선다')) { const m = e.text.match(/부활! (.+)이\(가\)/); setDead(m ? m[1] : e.who, false); }
       logLine('sp', `  ✦ ${e.who}: ${e.text}`); return true;
@@ -2846,6 +2852,7 @@ function renderDctl() {
     el.innerHTML = phase === 'done' ? `<button class="btn" data-a="endRun">결과 보기</button>` : `<span class="mute">${phase === 'playing' ? '전투 중…' : '다음 층으로 이동 중…'} · 배속 ${speed ? `${speed}배` : '스킵'} (방장 설정)</span>`;
     return;
   }
+  if (ex.rt) { rtKey = ''; rtDctl(ex); return; }
   if (ex.settings.hunt) {
     const h = G.huntState(S!);
     if (phase === 'done' && !huntEnding) { huntEnding = true; setTimeout(() => { huntEnding = false; if (EX === ex) endRun(); }, speed === 0 ? 200 : 900); }
@@ -2944,8 +2951,81 @@ function startHuntRun(bossNow = false) {
   units = {};
   render();
   drawParty();
-  logLine('sp', ex.repeating ? `${floorName(ex.floor)}에서 사냥 중 (${ex.settings.repeatCount}판)` : `${floorName(ex.floor)}부터 앞으로 나아간다`);
-  playFloor();
+  rtStart(ex);
+}
+/** 시즌 2 실시간 사냥 루프: 게임 시간을 잘게 나눠 진행하고 나온 기록을 바로 연출 */
+function rtStart(ex: Expedition) {
+  ex.manual = MANUAL;
+  ex.rtBegin();
+  phase = 'playing'; gSet(true); renderDctl();
+  const token = ++playToken;
+  let last = performance.now(), bankAt = 0, g0 = 0, fl = ex.floor;
+  const frame = (now: number) => {
+    if (token !== playToken || EX !== ex || !S) return;
+    const real = Math.min(0.25, Math.max(0, (now - last) / 1000)); last = now;
+    let left = real * gRate();
+    const evs: BattleEvent[] = [];
+    while (left > 1e-6) { const d = Math.min(0.05, left); evs.push(...ex.rtStep(d)); left -= d; if (ex.rt!.signal === 'clear') break; }
+    playRt(evs);
+    if (ex.loot.gold > g0) { gainLive(ex.loot.gold - g0); g0 = ex.loot.gold; }
+    const sig = ex.rt!.signal;
+    if (sig === 'clear') { bankHunt(ex, true); g0 = 0; ex.rtAdvance(); }
+    else if (sig === 'fail') {
+      ex.rt!.signal = null;
+      const h = G.huntState(S); if (h.autoBoss) { h.autoBoss = false; saveGame(S); }
+      toast('보스를 넘지 못했어요 · 이 층에서 사냥하며 강해져요');
+    }
+    bankAt += real * gRate();
+    if (bankAt > 15) { bankAt = 0; bankHunt(ex, false); g0 = 0; }
+    if (fl !== ex.floor) { fl = ex.floor; const ft = document.getElementById('floorTitle'); if (ft) ft.textContent = floorTitle(ex); }
+    rtDctl(ex);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+/** 실시간 기록 연출 (기다리지 않고 바로) */
+function playRt(evs: BattleEvent[]) {
+  for (let i = 0; i < evs.length; i++) {
+    const e = evs[i];
+    applyEvent(e);
+    if (e.t === 'skill' && speed !== 0) {
+      const next = evs.findIndex((x, j) => j > i && (x.t === 'skill' || x.t === 'attack'));
+      const seg = evs.slice(i + 1, next < 0 ? undefined : next);
+      const dmg = seg.filter((x): x is Extract<BattleEvent, { t: 'damage' }> => x.t === 'damage');
+      const heal = seg.filter((x): x is Extract<BattleEvent, { t: 'heal' }> => x.t === 'heal');
+      void fxSkill(e.skill, e.actor, (dmg.length ? dmg : heal).map((x) => x.to), { heal: !dmg.length && heal.length > 0, crit: dmg.some((x) => x.crit), fast: true }).catch(() => {});
+    }
+  }
+  if (evs.length) updSkCd();
+}
+/** 사냥 정산: 모인 전리품·경험치를 바로 넣고 이어간다 (층을 깼으면 최고 층도) */
+function bankHunt(ex: Expedition, clear: boolean) {
+  const s = S!;
+  const before = s.maxFloor;
+  const sum = G.finishExpedition(s, ex);
+  ex.rtResetLoot();
+  liveGold = 0;
+  ex.rtRefresh(ex.chars, G.petPartyMods(s));
+  if (sum.levelUps.length) toast(`🎉 레벨 업! Lv.${sum.levelUps[sum.levelUps.length - 1].to}`);
+  if (clear && s.maxFloor > before) toast(`${ex.floor}층 돌파!${sum.books ? ` · 스킬 책 +${sum.books}` : ''}`);
+  saveGame(s); achCheck();
+  softRender();
+}
+/** 위 조작줄 (실시간 사냥) */
+let rtKey = '';
+function rtDctl(ex: Expedition) {
+  const el = document.getElementById('dctl'); const rt = ex.rt;
+  if (!el || !rt || !S) return;
+  const h = G.huntState(S);
+  const farm = !!ex.settings.huntFarm;
+  const txt = rt.phase === 'dead' ? '💫 다시 일어나는 중…' : farm ? `🔁 ${ex.floor}층 사냥 중` : rt.phase === 'boss' ? `👑 ${ex.floor}층 보스 · ${Math.max(0, Math.ceil(rt.until - rt.t))}초` : `▶ ${ex.floor}층 · ${rt.kills}/${RT.kills}`;
+  const pct = farm || rt.phase === 'dead' ? 0 : rt.phase === 'boss' ? Math.max(0, (rt.until - rt.t) / RT.bossTime) * 100 : (rt.kills / RT.kills) * 100;
+  const key = `${txt}|${Math.round(pct)}|${h.autoBoss}|${farm}`;
+  if (key === rtKey && el.childElementCount) return;
+  rtKey = key;
+  el.classList.add('hunt');
+  el.innerHTML = `<span class="htxt">${txt}</span>${farm || rt.phase === 'dead' ? '' : `<span class="rtbar ${rt.phase === 'boss' ? 'boss' : ''}"><i style="width:${pct}%"></i></span>`}
+    <label class="chk bossauto ${h.autoBoss ? 'on' : ''}"><input type="checkbox" data-a="huntAutoBoss" ${h.autoBoss ? 'checked' : ''}> 보스 자동 도전</label>`;
 }
 
 function endRun() {
@@ -3701,6 +3781,12 @@ app.addEventListener('click', (ev) => {
     }
     case 'huntAutoBoss': {
       const h = G.huntState(s!); h.autoBoss = !h.autoBoss; if (h.autoBoss) h.drop = 0; saveGame(s!);
+      // 실시간 사냥: 켜면 바로 다음 층 보스 소환, 끄면 그 층 몹 사냥
+      if (EX?.rt) {
+        if (h.autoBoss) { EX.settings.huntFarm = false; const nf = G.maxStartFloor(s!); if (EX.floor !== nf) { EX.floor = nf; EX.rt.ctx.floor = nf; } EX.rtSummonBoss(); }
+        else EX.rtToFarm();
+        rtKey = ''; rtDctl(EX); break;
+      }
       // 켜면 바로 보스 층 도전, 끄면 바로 그 층 사냥으로
       if (EX?.settings.hunt && !!EX.settings.huntFarm === h.autoBoss) { playToken++; EX.finish('manual'); const ex = EX; G.finishExpedition(s!, ex); liveGold = 0; EX = null; startHuntRun(); }
       else renderDctl();

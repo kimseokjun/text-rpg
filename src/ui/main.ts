@@ -199,7 +199,10 @@ function renderChat(scrollBottom = false) {
   const onlineN = Object.keys(Cloud.online).length;
   const pending = friends.filter((f) => f.status === 'pending' && f.incoming).length;
   if (!chatOpen) {
-    app.insertAdjacentHTML('beforeend', `<button class="chatfab" data-a="chatToggle" aria-label="채팅 열기">💬${chatUnread + pending ? `<span class="badge">${Math.min(99, chatUnread + pending)}</span>` : ''}</button>`);
+    // 시즌 2: 탭바 위 한 줄짜리 채팅 띠 (마지막 메시지), 누르면 펼침
+    const last = chatMsgs[chatMsgs.length - 1];
+    const n = chatUnread + pending;
+    app.insertAdjacentHTML('beforeend', `<button class="chatfab chatbar" data-a="chatToggle" aria-label="채팅 열기"><b>채팅</b><span>${last ? `${esc(last.username ?? '?')}: ${esc(last.body)}` : '전체 채팅에 한마디 남겨보세요'}</span>${n ? `<span class="badge">${Math.min(99, n)}</span>` : ''}</button>`);
     return;
   }
   const me2 = Cloud.session.user.id;
@@ -506,7 +509,7 @@ function viewTown() {
     ['smith', '대장간', `강화·제련·제작 · 강화석 ${s.stones} · 제련석 ${s.refineStones} · 룬석 ${s.runes ?? 0}`],
     ['cards', '카드 보관함', `신비 카드 ${Object.keys(s.cards ?? {}).length}/${CARDS.length}${s.cardPacks ? ` · 팩 ${s.cardPacks}개` : ''}`],
     ['pets', '펫 우리', G.activePet(s) ? `${PET_BY_ID[G.activePet(s)!.kind].name} 동행 · ${s.pets.length}마리` : `펫 알 ${fmt(EGG_PRICE)}G`],
-    ['plaza', '마을 광장', CLOUD && Cloud.session ? (pz ? `${pzCount}명 광장에 있어요` : '용병단장으로 걸어 다니며 다른 사람들과 만나요') : '로그인하면 들어갈 수 있어요'],
+    // 시즌 2: 마을 광장 없음
     ['avatar', '꾸미기', '내 모습 꾸미기 · 망토·오라·날개'],
     ['ach', '업적', (() => { const n = G.achReadyCount(s); return `점수 ${achPoints(s)}${n ? ` · 🎁 받을 보상 ${n}` : ''}${s.title ? ` · 「${esc(TITLE_BY_ID[s.title]?.name ?? '')}」` : ''}`; })()],
     ['shop', '잡화점', `물약 ${Object.values(s.potions).reduce((a, b) => a + b, 0)}개 보유`],

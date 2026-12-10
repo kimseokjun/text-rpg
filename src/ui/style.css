@@ -1292,3 +1292,16 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .shell:not(.open) .bstage{bottom:0}
 .shell:not(.open) .bstage .s2units,.shell:not(.open) .bstage .s2fx{bottom:var(--skh)}
 .skbar{background:none;border-top:0}
+/* ── 아래쪽 정리: 탭바 ▸ 채팅 띠 ▸ 스킬 바 ▸ 퀘스트 띠 ▸ 전투 (서로 안 겹치게) ── */
+.shell{--chath:28px;--qh:26px}
+.bgw{bottom:calc(var(--tabh) + var(--chath))}
+.shell:not(.open) .bstage .s2units,.shell:not(.open) .bstage .s2fx{bottom:calc(var(--skh) + var(--qh))}
+.homeq{left:6px;right:6px;max-width:none;bottom:calc(var(--tabh) + var(--chath) + var(--skh) + 2px)}
+.homeq .quest.slim{justify-content:flex-start}
+.shell.open .homeq{display:none}
+.shellon .chatfab.chatbar{position:fixed;left:max(0px,calc(50vw - 300px));right:max(0px,calc(50vw - 300px));bottom:60px;width:auto;height:28px;border-radius:0;display:flex;align-items:center;gap:8px;padding:0 10px;font-size:12px;text-align:left;background:#140c1cee;border:0;border-top:1px solid #6a4a2e;color:#e8dcc0;box-shadow:none;z-index:345}
+.chatbar b{flex:0 0 auto;color:#ffe08a;font-size:11px;border:1px solid #8a6a2a;padding:0 4px}
+.chatbar span:not(.badge){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chatbar .badge{position:static;flex:0 0 auto;min-width:18px;height:18px;line-height:18px;border-radius:0;background:#d8443a;color:#fff;font-size:11px;text-align:center}
+.shellon .chatbox{left:max(0px,calc(50vw - 300px));right:max(0px,calc(50vw - 300px));bottom:60px;width:auto;height:46vh;border-radius:0;border:2px solid #8a6a2a;z-index:345}
+.shellon .toast{bottom:calc(60px + 28px + 78px + 34px)}

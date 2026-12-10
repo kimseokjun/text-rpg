@@ -1305,3 +1305,17 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .chatbar .badge{position:static;flex:0 0 auto;min-width:18px;height:18px;line-height:18px;border-radius:0;background:#d8443a;color:#fff;font-size:11px;text-align:center}
 .shellon .chatbox{left:max(0px,calc(50vw - 300px));right:max(0px,calc(50vw - 300px));bottom:60px;width:auto;height:46vh;border-radius:0;border:2px solid #8a6a2a;z-index:345}
 .shellon .toast{bottom:calc(60px + 28px + 78px + 34px)}
+/* 장비 뽑기 */
+.gacha .gxp{position:relative;height:14px;background:#140c1c;border:1px solid #8a6a2a;margin:8px 0}
+.gacha .gxp i{display:block;height:100%;background:#4a8ac8}
+.gacha .gxp span{position:absolute;inset:0;text-align:center;font-size:10px;line-height:12px;color:#fff;text-shadow:1px 1px 0 #000}
+.grate{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;margin:6px 0 10px}
+.grate .r1{color:#c8c8c8}.grate .r2{color:#7ac87a}.grate .r3{color:#6aa8ff}.grate .r4{color:#c87aff}.grate .r5{color:#ffb84a}
+.gbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.gbtns .btn{display:grid;justify-items:center;gap:2px;padding:8px 4px}
+.gbtns .btn span{display:inline-flex;align-items:center;gap:2px}
+.gres{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}
+.gitem{display:grid;justify-items:center;gap:2px;padding:4px;background:#140c1c;border:1px solid #3a2a40}
+.gitem.worn{border-color:#ffe08a;background:#3a2a10}
+.gitem b{font-size:10px;color:#ffe08a}.gitem small{font-size:10px;color:#8a9ab0}
+.ui-ico.gemi{filter:hue-rotate(160deg) saturate(1.6)}

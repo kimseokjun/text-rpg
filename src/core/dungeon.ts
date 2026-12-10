@@ -532,10 +532,11 @@ export class Expedition {
           this.loot.cores += BOSS_CORES[0] + this.rng.int(0, BOSS_CORES[1] - BOSS_CORES[0]);
           this.coreBosses.push(d.id);
         }
-        if (this.rng.chance(SET_DROP_CHANCE[k] * this.itemMult)) this.loot.equips.push(rollSetEquip(this.rng));
+        if (!this.settings.hunt && this.rng.chance(SET_DROP_CHANCE[k] * this.itemMult)) this.loot.equips.push(rollSetEquip(this.rng));
       }
       const dropChance = (boss ? DROP_CHANCE.boss : elite ? DROP_CHANCE.elite : DROP_CHANCE.normal) * this.itemMult;
-      if (this.rng.chance(dropChance)) this.loot.equips.push(rollEquip(this.rng, f, boss ? 3 : 1));
+      // 시즌 2: 사냥에서는 장비가 떨어지지 않음 (장비는 뽑기로)
+      if (!this.settings.hunt && this.rng.chance(dropChance)) this.loot.equips.push(rollEquip(this.rng, f, boss ? 3 : 1));
     }
   }
 

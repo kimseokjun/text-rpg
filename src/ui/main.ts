@@ -50,7 +50,7 @@ import { PX_OPTIONS, type Layer } from './pxAvatar';
 import { charSprite, avatarSprite, AVATAR_HAIRS, AVATAR_PARTS, AVATAR_SKINS, PART_KO } from './pixel';
 import { equipKind, equipSprite, itemSprite, monsterSprite, petSprite } from './sprites';
 
-type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'multi' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun' | 'feedback' | 'more' | 'hero' | 'skills';
+type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'multi' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun' | 'feedback' | 'more' | 'hero' | 'skills' | 'summon';
 
 let S: G.GameState | null = null;
 let screen: Screen = 'title';
@@ -292,7 +292,7 @@ function topbar() {
   const me = G.hero(S);
   if (me) return `<header class="top hud">
     <button class="hme" data-a="go" data-to="hero" aria-label="내 캐릭터">${avatar(me, 34)}<span class="hmt"><b>${esc(me.name)}</b><small>Lv.${me.level} ${esc(JOBS[me.jobId].name)}</small><small class="cp">${uiIco('power', 's')}${fmt(G.statePower(S))}</small><i class="hxp"><i style="width:${pctW(me.exp, expToNext(me.level))}"></i></i></span>${canAdvance(me) ? '<em class="sdot"></em>' : ''}</button>
-    <div class="hres"><span class="g" title="골드">${uiIco('gold')}<b id="hgold">${fmt(S.gold + liveGold)}</b></span><span title="스킬 책">${uiIco('book')}<b>${fmt(S.skillBooks ?? 0)}</b></span></div>
+    <div class="hres"><span class="g" title="골드">${uiIco('gold')}<b id="hgold">${fmt(S.gold + liveGold)}</b></span><span class="gem" title="보석 (장비 뽑기)">${uiIco('stone', 'gemi')}<b>${fmt(S.gems ?? 0)}</b></span><span title="스킬 책">${uiIco('book')}<b>${fmt(S.skillBooks ?? 0)}</b></span></div>
     <button class="hmenu" data-a="go" data-to="${screen === 'more' ? 'town' : 'more'}" aria-label="메뉴">☰${G.achReadyCount(S) || mailbox.length ? '<em class="sdot"></em>' : ''}</button>
   </header>`;
   return `<header class="top"><div class="wrap">
@@ -335,7 +335,7 @@ const traitTag = (id: string, focusable = true) => {
 
 /** 마을 건물 묶음: 건물 안 탭으로 이동 */
 const HUBS: { id: string; name: string; tabs: [string, string][] }[] = [
-  { id: 'smith', name: '대장간', tabs: [['smith', '강화'], ['refinery', '제련'], ['forge', '제작']] },
+  { id: 'smith', name: '장비', tabs: [['summon', '장비 뽑기'], ['smith', '칸 강화'], ['refinery', '제련'], ['forge', '제작']] },
   { id: 'adv', name: '모험', tabs: [['gate', '던전'], ['tower', '무한 탑'], ['daily', '일일'], ['carddun', '카드 던전'], ['raid', '레이드']] },
 ];
 if (CLOUD) HUBS[1].tabs.push(...(Cloud.S2TEST ? [['raid4', '4인 레이드']] : [['raid4', '4인 레이드'], ['world', '월드보스'], ['duel', '결투']]) as [Screen, string][]);
@@ -657,14 +657,13 @@ function bagList(mode: 'smith' | 'storage' | 'refine') {
 
 function viewSmith() {
   const s = S!;
-  const tabs: [GroupView, string][] = [['party', '내 캐릭터'], ['bag', `가방 ${s.inventory.length}`]];
-  const body = smithView === 'bag' ? bagList('smith')
-    : (smithView === 'party' ? G.partyChars(s) : orderedRoster(s)).map((c) => equipGroup(c, 'smith')).join('');
+  // 시즌 2: 강화는 칸에 붙으므로 끼고 있는 장비(칸)만
+  const body = G.partyChars(s).map((c) => equipGroup(c, 'smith')).join('');
   return `<div class="wrap">${backBtn()}
-    <h2>대장간</h2>
+    <h2>칸 강화</h2>
+    <p class="small mute">강화는 장비가 아니라 칸(무기·모자·상의…)에 붙어요. 뽑기로 더 좋은 장비를 껴도 강화 단계는 그대로예요.</p>
     <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><details class="help"><summary title="도움말">?</summary><p class="small mute">실패해도 단계는 내려가지 않고 재료만 소모됩니다. 실패할 때마다 다음 성공률 +5%p.</p></details>
     <label class="chk"><input type="checkbox" id="bless" data-a="toggleBless" ${useBlessing ? 'checked' : ''} ${s.blessings ? '' : 'disabled'}> 축복 주문서 사용 (성공률 +10%p)</label></div>
-    <div class="tabs" role="group" aria-label="보기">${tabs.map(([v, n]) => `<button class="${smithView === v ? 'on' : ''}" data-a="smithView" data-v="${v}">${n}</button>`).join('')}</div>
     <div class="groups">${body}</div>
   </div>`;
 }
@@ -3415,12 +3414,30 @@ function ensureLook(s: G.GameState) {
   // 시즌 2: 귀환·멈춤 없이 늘 사냥
   G.huntState(s).on = true;
 }
+/** 시즌 2 장비 뽑기 */
+let lastPulls: G.GachaPull[] = [];
+function viewSummon() {
+  const s = S!;
+  const g = G.gachaState(s), w = G.gachaWeights(g.lv), need = G.gachaNeed(g.lv);
+  const btn = (n: 1 | 10 | 30) => `<button class="btn ${n === 30 ? '' : 'ghost'}" data-a="gacha" data-v="${n}" ${n === 1 ? 'data-hold="1"' : ''} ${(s.gems ?? 0) < G.GACHA_COST[n] ? 'disabled' : ''}><b>${n}회</b><span class="small">${uiIco('stone', 's gemi')}${G.GACHA_COST[n]}</span></button>`;
+  return `<div class="wrap">${backBtn()}
+    <div class="sec gacha">
+      <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">장비 뽑기 Lv.${g.lv}${g.lv >= G.GACHA_MAX ? ' (최대)' : ''}</h3><span>${uiIco('stone', 's gemi')}<b>${fmt(s.gems ?? 0)}</b></span></div>
+      ${g.lv < G.GACHA_MAX ? `<div class="gxp"><i style="width:${pctW(g.exp, need)}"></i><span>${g.exp} / ${need}</span></div>` : ''}
+      <p class="small mute">${esc(JOBS[G.hero(s)!.jobId].name)} 장비만 나와요 · ${G.gachaTier(g.lv)}단계 장비 · 뽑을수록 레벨이 올라 좋은 등급이 잘 나와요<br>더 좋으면 바로 장착(칸 강화 그대로), 나머지는 강화석으로 자동 분해</p>
+      <div class="grate">${(['일반', '고급', '희귀', '영웅', '전설'] as const).map((n, i) => `<span class="r${i + 1}">${n} ${w[i]}%</span>`).join('')}</div>
+      <div class="gbtns">${btn(1)}${btn(10)}${btn(30)}</div>
+    </div>
+    ${lastPulls.length ? `<div class="sec"><h3>방금 뽑은 장비</h3><div class="gres">${lastPulls.map((p) => `<div class="gitem ${p.worn ? 'worn' : ''}" title="${esc(EQUIP_BY_ID[p.e.baseId].name)}"><span class="eico r${p.e.rarity}e">${equipIcon(p.e, 34)}</span>${p.worn ? '<b>장착</b>' : `<small>+${p.stones}</small>`}</div>`).join('')}</div></div>` : ''}
+    <p class="small mute">보석은 층을 처음 깰 때(지역 보스 ${G.GEM_GAIN.zoneBoss}·층 보스 ${G.GEM_GAIN.floorBoss}), 목표 달성(${G.GEM_GAIN.quest}), 업적(${G.GEM_GAIN.ach}), 일일 던전(${G.GEM_GAIN.daily})에서 얻어요.</p>
+  </div>`;
+}
 function homeBits() { return `<div class="homeq">${questPanel()}</div>`; }
 const TABS: [Screen, string, string, Screen[]][] = [
   ['hero', 'hero', '영웅', ['hero']],
   ['training', 'growth', '성장', ['training']],
   ['skills', 'skill', '스킬', ['skills']],
-  ['smith', 'gear', '장비', ['smith', 'refinery', 'forge']],
+  ['summon', 'gear', '장비', ['summon', 'smith', 'refinery', 'forge']],
   ['gate', 'dungeon', '던전', ['gate', 'tower', 'daily', 'carddun', 'raid', 'raid4', 'world', 'duel', 'multi']],
   ['shop', 'shop', '상점', ['shop']],
 ];
@@ -3463,7 +3480,7 @@ function renderNow() {
     const home = HOME.has(screen);
   const me = G.hero(S);
   const body = home ? homeBits()
-    : screen === 'more' ? viewTown() : screen === 'hero' && me ? viewCharModal(me.uid, 'hero') : screen === 'skills' && me ? viewCharModal(me.uid, 'skills') : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
+    : screen === 'more' ? viewTown() : screen === 'summon' ? viewSummon() : screen === 'hero' && me ? viewCharModal(me.uid, 'hero') : screen === 'skills' && me ? viewCharModal(me.uid, 'skills') : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
     : screen === 'shop' ? viewShop() : screen === 'storage' ? viewStorage() : screen === 'training' ? viewTraining() : screen === 'gate' ? viewGate() : screen === 'tower' ? viewTower() : screen === 'admin' ? viewAdmin() : screen === 'notice' ? viewNotice() : screen === 'cards' ? viewCards() : screen === 'rank' ? viewRank() : screen === 'world' ? viewWorld() : screen === 'multi' ? viewMulti() : screen === 'carddun' ? viewCardDun() : screen === 'duel' ? viewDuel() : screen === 'profile' ? viewProfile() : screen === 'raid4' ? viewRaid4() : screen === 'feedback' ? viewFeedback() : viewResult();
     const sh = document.getElementById('shell')!;
     sh.classList.toggle('open', !home); sh.classList.toggle('full', FULL.has(screen));
@@ -3774,6 +3791,7 @@ app.addEventListener('click', (ev) => {
       break;
     case 'endRun': endRun(); break;
     case 'huntStart': startHuntRun(); break;
+    case 'gacha': { const r = G.gachaPull(s!, Number(d.v) as 1 | 10 | 30); if (!r.ok) { toast(r.msg!, true); break; } lastPulls = r.pulls!; if (r.lvUp) toast(`🎉 장비 뽑기 Lv.${r.lvUp}!`); else if (Number(d.v) > 1) toast(r.msg!); commit(); break; }
     case 'skAuto': { const h = G.huntState(s!); h.autoSkill = h.autoSkill === false; saveGame(s!); renderSkbar(); toast(h.autoSkill ? '스킬 자동 사용' : '스킬은 직접 눌러서만 써요'); break; }
     case 'skCast': {
       const u = heroUnit();

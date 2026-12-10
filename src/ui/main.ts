@@ -54,7 +54,7 @@ type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'dail
 
 let S: G.GameState | null = null;
 let screen: Screen = 'title';
-let modal: { kind: 'char'; uid: string } | { kind: 'save' } | { kind: 'idle' } | { kind: 'lamp' } | null = null;
+let modal: { kind: 'char'; uid: string } | { kind: 'save' } | { kind: 'idle' } | { kind: 'lamp' } | { kind: 'odds' } | null = null;
 let toastMsg: { text: string; bad: boolean } | null = null;
 let toastTimer = 0;
 let lastSave: G.GameState | null = null;
@@ -3431,7 +3431,7 @@ function gearPanel() {
     <div class="lamprow">
       <button class="lbtn ${lampAuto ? 'on' : ''}" data-a="lampAuto" aria-pressed="${lampAuto}">자동</button>
       <button class="lamp ${(s.lamp ?? 0) > 0 ? 'ready' : ''}" data-a="lampRub" data-hold="1" aria-label="램프 문지르기 (남은 ${s.lamp ?? 0}회)"><span class="limg" aria-hidden="true"></span><b>${fmt(s.lamp ?? 0)}</b><small>Lv.${g.lv}</small></button>
-      <div class="lxp" title="진급: 램프를 ${need}번 쓰면 Lv.${g.lv + 1}">${g.lv < G.GACHA_MAX ? `<span>진급</span><i><i style="width:${pctW(g.exp, need)}"></i></i><small>${g.exp}/${need}</small>` : '<span>최대</span>'}</div>
+      <button class="lxp" data-a="lampOdds" title="램프 레벨별 등급 확률 보기">${g.lv < G.GACHA_MAX ? `<span>진급</span><i><i style="width:${pctW(g.exp, need)}"></i></i><small>${g.exp}/${need} · 확률 ▸</small>` : '<span>최대 · 확률 ▸</span>'}</button>
     </div>
   </div>`;
 }
@@ -3459,6 +3459,17 @@ function lampAutoTick() {
   if ((S.lamp ?? 0) < 1) { lampAuto = false; render(); return; }
   if (!modal) lampRub();
   lampT = window.setTimeout(lampAutoTick, 450);
+}
+/** 램프 레벨별 등급 확률 표 */
+function viewOddsModal() {
+  const g = G.gachaState(S!);
+  const names = ['일반', '고급', '희귀', '영웅', '전설'];
+  const rows = Array.from({ length: G.GACHA_MAX }, (_, i) => i + 1).map((lv) => `<tr class="${lv === g.lv ? 'me' : ''}"><th>Lv.${lv}</th>${G.gachaWeights(lv).map((p, k) => `<td class="r${k + 1}">${p}%</td>`).join('')}<td class="small mute">${lv < G.GACHA_MAX ? G.gachaNeed(lv) : '-'}</td></tr>`).join('');
+  return `<div class="modal" data-a="closeModal"><div class="mbox oddsm" role="dialog" aria-modal="true" aria-label="램프 등급 확률" data-stop>
+    <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">램프 레벨별 등급 확률</h3><button class="btn ghost sm" data-a="closeModal">닫기</button></div>
+    <p class="small mute">지금 Lv.${g.lv} · 램프를 「진급까지」 횟수만큼 쓰면 다음 레벨. 장비 레벨은 캐릭 레벨 -2~+1로 나와요.</p>
+    <div class="otbl"><table><thead><tr><th>램프</th>${names.map((n, k) => `<th class="r${k + 1}">${n}</th>`).join('')}<th>진급까지</th></tr></thead><tbody>${rows}</tbody></table></div>
+  </div></div>`;
 }
 function viewLampModal() {
   const s = S!, e = s.lampPending;
@@ -3564,7 +3575,7 @@ function renderModal() {
   document.querySelector('.modal')?.remove();
   lastModalKey = modal ? JSON.stringify(modal) : '';
   if (!modal) return;
-  app.insertAdjacentHTML('beforeend', modal.kind === 'char' ? viewCharModal(modal.uid) : modal.kind === 'idle' ? viewIdleModal() : modal.kind === 'lamp' ? viewLampModal() : viewSaveModal());
+  app.insertAdjacentHTML('beforeend', modal.kind === 'char' ? viewCharModal(modal.uid) : modal.kind === 'idle' ? viewIdleModal() : modal.kind === 'lamp' ? viewLampModal() : modal.kind === 'odds' ? viewOddsModal() : viewSaveModal());
   if (sameModal && boxY != null) { const b = document.querySelector('.mbox'); if (b) b.scrollTop = boxY; }
 }
 let lastModalKey = '';
@@ -3831,6 +3842,7 @@ app.addEventListener('click', (ev) => {
     case 'endRun': endRun(); break;
     case 'huntStart': startHuntRun(); break;
     case 'lampRub': lampRub(); break;
+    case 'lampOdds': modal = { kind: 'odds' }; renderModal(); break;
     case 'lampKeep': case 'lampScrap': { const r = G.lampResolve(s!, d.a === 'lampKeep'); if (r.msg) toast(r.msg); modal = null; commit(); break; }
     case 'lampAuto': lampAuto = !lampAuto; if (lampAuto) lampAutoTick(); render(); break;
     case 'gearSlot': CHAR_TAB = 'equip'; charSlot = d.v as EquipSlot; screen = 'hero'; render(); break;

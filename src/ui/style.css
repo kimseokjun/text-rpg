@@ -1355,3 +1355,12 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .gslot{aspect-ratio:auto;height:60px;max-height:none;min-width:0;overflow:hidden}
 .gslot > span{font-size:11px}
 .shellon .pwpop{top:calc(40vh - 72px)}
+.lxp{background:none;border:0;cursor:pointer;text-align:left;padding:0;color:#c8b090}
+.oddsm{max-width:440px}
+.otbl{max-height:60vh;overflow:auto;margin-top:8px}
+.otbl table{width:100%;border-collapse:collapse;font-size:12px;text-align:right}
+.otbl th,.otbl td{padding:4px 6px;border-bottom:1px solid #3a2a40}
+.otbl thead th{position:sticky;top:0;background:#241830}
+.otbl tbody th{text-align:left;color:#c8b090}
+.otbl tr.me{background:#3a2a10;outline:1px solid #ffe08a}
+.otbl .r1{color:#c8c8c8}.otbl .r2{color:#7ac87a}.otbl .r3{color:#6aa8ff}.otbl .r4{color:#c87aff}.otbl .r5{color:#ffb84a}

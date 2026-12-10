@@ -2734,7 +2734,7 @@ function applyEvent(e: BattleEvent): boolean {
     case 'status': logLine('st', `  ${e.to}: ${e.label}`); return true;
     case 'dot': setHp(e.to, e.hpLeft, e.maxHp, false); logLine('st', `  ${e.to} ${e.status === 'poison' ? '독' : '화상'} 피해 ${e.amount}`); return true;
     case 'stunned': logLine('st', `  ${e.who}은(는) 기절해 움직이지 못한다`); return true;
-    case 'death': if (units[e.who]?.side === 'e') { waveDead.push(e.who); if (EX?.rt) { const n = e.who; setTimeout(() => { const u = units[n]; if (u?.dead && u.side === 'e') { document.getElementById(u.id)?.remove(); delete units[n]; } }, 900); } } setDead(e.who, true); logLine('de', `  ${e.who} 쓰러짐`); return true;
+    case 'death': if (units[e.who]?.side === 'e') { waveDead.push(e.who); if (EX?.rt) { const n = e.who, id = units[n].id; setTimeout(() => { document.getElementById(id)?.remove(); if (units[n]?.id === id) delete units[n]; }, 900); } } setDead(e.who, true); logLine('de', `  ${e.who} 쓰러짐`); return true;
     case 'special':
       if (e.text.includes('다시 일어선다')) { const m = e.text.match(/부활! (.+)이\(가\)/); setDead(m ? m[1] : e.who, false); }
       logLine('sp', `  ✦ ${e.who}: ${e.text}`); return true;

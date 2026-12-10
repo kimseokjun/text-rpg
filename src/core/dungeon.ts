@@ -328,7 +328,8 @@ export class Expedition {
     if (rt.phase === 'dead') {
       if (rt.t >= rt.until) {
         for (const p of this.party) { p.alive = true; p.hp = p.maxHp; p.status = {}; p.buffs = []; }
-        ctx.log.push({ t: 'special', who: hero.name, text: '다시 일어섰다' });
+        ctx.log.push({ t: 'special', who: hero.name, text: '다시 일어선다' });
+        for (const p of this.party) ctx.log.push({ t: 'heal', from: p.name, to: p.name, amount: p.maxHp, hpLeft: p.maxHp, maxHp: p.maxHp });
         this.rtToFarm();
       }
       return this.rtDrain();

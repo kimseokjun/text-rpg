@@ -2848,8 +2848,7 @@ function renderDctl() {
     const farmTxt = ex.settings.huntFarm ? `🔁 ${ex.floor}층 사냥 중 · ${ex.floorsCleared}판` : `▶ ${ex.floor}층 도전 중`;
     el.classList.add('hunt');
     el.innerHTML = `<span class="htxt">${farmTxt}</span>${gaugeHtml(ex)}
-      ${ex.settings.huntFarm ? '<button class="btn sm danger" data-a="huntBoss">보스 도전</button>' : ''}
-      <button class="btn ghost sm" data-a="huntStop" title="사냥 멈추기">멈춤</button>`;
+      ${ex.settings.huntFarm ? '<button class="btn sm danger" data-a="huntBoss">보스 도전</button>' : ''}`;
     return;
   }
   const autoBox = `<label class="chk"><input type="checkbox" data-a="toggleAuto" ${ex.settings.auto ? 'checked' : ''}> ${ex.repeating ? '자동 반복' : '자동 진행'}</label>`;
@@ -3308,6 +3307,8 @@ function ensureLook(s: G.GameState) {
   const base = JOBS[me.jobId].base;
   const next = fixLook(me.look ?? defaultLook(base), base);
   if (!me.look || JSON.stringify(next) !== JSON.stringify(me.look)) me.look = next;
+  // 시즌 2: 귀환·멈춤 없이 늘 사냥
+  G.huntState(s).on = true;
 }
 function homeBits() { return `<div class="homeq">${questPanel()}</div>`; }
 const TABS: [Screen, string, string, Screen[]][] = [
@@ -3677,7 +3678,6 @@ app.addEventListener('click', (ev) => {
       manualQ = manualQ === d.v ? null : d.v!; updSkCd(); break;
     }
     case 'huntBoss': if (EX?.settings.hunt) { playToken++; EX.finish('manual'); const ex = EX; G.finishExpedition(s!, ex); liveGold = 0; EX = null; startHuntRun(true); } break;
-    case 'huntStop': { G.huntState(s!).on = false; if (EX?.settings.hunt) { playToken++; EX.finish('manual'); endRun(); } else commit(); break; }
     case 'copySave': {
       const t = document.getElementById('saveOut') as HTMLTextAreaElement;
       navigator.clipboard?.writeText(t.value).then(() => toast('복사했어요'), () => { t.select(); toast('코드를 선택했어요. 직접 복사해 주세요'); });

@@ -441,3 +441,74 @@ transparent background, no shadow, no ground, centered, same style as the refere
 | `ui/st_crit` | 치명타 확률 | 16×16 | 노랑 과녁(중앙 명중) | 적용됨 |
 | `ui/st_critDmg` | 치명타 피해 | 16×16 | 분홍·빨강 폭발 별 | 적용됨 |
 | `ui/st_evade` | 회피 | 16×16 | 보라 날개 깃털 또는 잔상 발 | 적용됨 |
+
+
+### 10-8. 추가 요청 (장비 아이콘 63종)
+
+석관 비교 창·영웅 장비 칸·가방에 쓰는 장비 그림. 20×20 픽셀, 화면에서 ×2(40×40) 정도로 보인다. 배경 투명(등급 색 칸은 화면이 그림), 글자 없음, 외곽선 1px 어두운 색, 3/4 시점, 기존 `ui/ico_*`·`ui/st_*`와 같은 명암 단계. 같은 종류는 단계(1→7)가 오를수록 재질이 좋아 보이게: 1~2 나무·가죽·철, 3~4 강철·은, 5 금·보석, 6 마력이 깃든 빛, 7 전설(불꽃·별빛 같은 작은 효과). 파일은 `public/sprites/eq/<id>.png`(예: `eq/w_sword1` → `public/sprites/eq/w_sword1.png`). 그림이 없으면 화면은 지금의 단순 그림을 대신 보여 준다.
+
+| ID | 이름 | 칸(직업) | 단계 | 상태 |
+| --- | --- | --- | --- | --- |
+| `eq/w_sword1` | 낡은 장검 | weapon(warrior) | 1  | 요청 |
+| `eq/w_sword2` | 기사의 장검 | weapon(warrior) | 2  | 요청 |
+| `eq/w_axe3` | 전투 도끼 | weapon(warrior) | 3  | 요청 |
+| `eq/w_staff1` | 견습 지팡이 | weapon(mage) | 1  | 요청 |
+| `eq/w_staff2` | 수정 지팡이 | weapon(mage) | 2  | 요청 |
+| `eq/w_tome3` | 고대 마도서 | weapon(mage) | 3  | 요청 |
+| `eq/w_bow1` | 사냥용 단궁 | weapon(archer) | 1  | 요청 |
+| `eq/w_bow2` | 복합궁 | weapon(archer) | 2  | 요청 |
+| `eq/w_xbow3` | 정예 석궁 | weapon(archer) | 3  | 요청 |
+| `eq/w_mace1` | 나무 메이스 | weapon(priest) | 1  | 요청 |
+| `eq/w_mace2` | 은 메이스 | weapon(priest) | 2  | 요청 |
+| `eq/w_relic3` | 성스러운 성물 | weapon(priest) | 3  | 요청 |
+| `eq/a_cloth1` | 누빈 옷 | armor | 1  | 요청 |
+| `eq/a_leather2` | 가죽 갑옷 | armor | 2  | 요청 |
+| `eq/a_plate3` | 판금 갑옷 | armor | 3  | 요청 |
+| `eq/c_ring1` | 구리 목걸이 | accessory | 1  | 요청 |
+| `eq/c_amulet2` | 수호 부적 | accessory | 2  | 요청 |
+| `eq/c_charm3` | 바람의 장식 | accessory | 3  | 요청 |
+| `eq/w_sword4` | 미스릴 대검 | weapon(warrior) | 4  | 요청 |
+| `eq/w_halberd5` | 용린 할버드 | weapon(warrior) | 5  | 요청 |
+| `eq/w_holysword6` | 왕가의 성검 | weapon(warrior) | 6  | 요청 |
+| `eq/w_staff4` | 서리불꽃 지팡이 | weapon(mage) | 4  | 요청 |
+| `eq/w_tome5` | 별빛 마도서 | weapon(mage) | 5  | 요청 |
+| `eq/w_staff6` | 태초의 지팡이 | weapon(mage) | 6  | 요청 |
+| `eq/w_bow4` | 엘프 장궁 | weapon(archer) | 4  | 요청 |
+| `eq/w_xbow5` | 폭풍 석궁 | weapon(archer) | 5  | 요청 |
+| `eq/w_bow6` | 천궁의 시위 | weapon(archer) | 6  | 요청 |
+| `eq/w_mace4` | 축성된 메이스 | weapon(priest) | 4  | 요청 |
+| `eq/w_scepter5` | 성광의 홀 | weapon(priest) | 5  | 요청 |
+| `eq/w_relic6` | 여명의 성유물 | weapon(priest) | 6  | 요청 |
+| `eq/a_mithril4` | 미스릴 사슬갑옷 | armor | 4  | 요청 |
+| `eq/a_dragon5` | 용린 갑옷 | armor | 5  | 요청 |
+| `eq/a_sanctum6` | 성역의 판금 | armor | 6  | 요청 |
+| `eq/c_neck4` | 마력석 목걸이 | accessory | 4  | 요청 |
+| `eq/c_fang5` | 맹수의 이빨 | accessory | 5  | 요청 |
+| `eq/c_seal6` | 봉인의 펜던트 | accessory | 6  | 요청 |
+| `eq/w_gram7` | 마검 그람 | weapon(warrior) | 7  | 요청 |
+| `eq/w_abyss7` | 심연의 홀 | weapon(mage) | 7  | 요청 |
+| `eq/w_dragonbow7` | 흑룡의 활 | weapon(archer) | 7  | 요청 |
+| `eq/w_grail7` | 대천사의 성배 | weapon(priest) | 7  | 요청 |
+| `eq/a_slayer7` | 마왕 사냥꾼의 갑주 | armor | 7  | 요청 |
+| `eq/c_crown7` | 타락한 왕의 목걸이 | accessory | 7  | 요청 |
+| `eq/h_hat1` | 가죽 모자 | hat | 1  | 요청 |
+| `eq/b_bottom1` | 누빈 바지 | bottom | 1  | 요청 |
+| `eq/r_ring1` | 은 반지 | ring | 1  | 요청 |
+| `eq/h_hat2` | 철제 투구 | hat | 2  | 요청 |
+| `eq/b_bottom2` | 가죽 각반 | bottom | 2  | 요청 |
+| `eq/r_ring2` | 루비 반지 | ring | 2  | 요청 |
+| `eq/h_hat3` | 기사의 투구 | hat | 3  | 요청 |
+| `eq/b_bottom3` | 판금 각반 | bottom | 3  | 요청 |
+| `eq/r_ring3` | 사파이어 반지 | ring | 3  | 요청 |
+| `eq/h_hat4` | 미스릴 투구 | hat | 4  | 요청 |
+| `eq/b_bottom4` | 미스릴 각반 | bottom | 4  | 요청 |
+| `eq/r_ring4` | 미스릴 반지 | ring | 4  | 요청 |
+| `eq/h_hat5` | 용린 투구 | hat | 5  | 요청 |
+| `eq/b_bottom5` | 용린 각반 | bottom | 5  | 요청 |
+| `eq/r_ring5` | 용의 눈 반지 | ring | 5  | 요청 |
+| `eq/h_hat6` | 성역의 관 | hat | 6  | 요청 |
+| `eq/b_bottom6` | 성역의 각반 | bottom | 6  | 요청 |
+| `eq/r_ring6` | 성광의 반지 | ring | 6  | 요청 |
+| `eq/h_hat7` | 마왕 사냥꾼의 투구 | hat | 7  | 요청 |
+| `eq/b_bottom7` | 마왕 사냥꾼의 각반 | bottom | 7  | 요청 |
+| `eq/r_ring7` | 마왕의 인장 반지 | ring | 7  | 요청 |

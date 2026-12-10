@@ -4,9 +4,9 @@ export interface QuestReward { gold?: number; stones?: number; blessings?: numbe
 export interface Quest { id: string; title: string; hint: string; done: (v: QuestView) => boolean; reward: QuestReward }
 const f = (n: number) => (v: QuestView) => v.maxFloor >= n;
 export const QUESTS: Quest[] = [
-  { id: 'equip1', title: '장비 하나를 +1까지 강화', hint: '대장간 → 강화. 시작 무기부터 키워보세요.', done: (v) => v.maxEnh >= 1, reward: { gold: 500 } },
+  { id: 'equip1', title: '장비 하나를 +1까지 강화', hint: '영웅 → 장비 칸을 눌러 강화. 시작 무기부터 키워보세요.', done: (v) => v.maxEnh >= 1, reward: { gold: 500 } },
   { id: 'f3', title: '마왕숲 3층 클리어', hint: '모험 → 던전 → 마왕숲에서 출발하세요.', done: f(3), reward: { gold: 600, stones: 3 } },
-  { id: 'enh3', title: '장비 하나를 +3까지 강화', hint: '대장간 → 강화. 강화석은 던전에서 모여요.', done: (v) => v.maxEnh >= 3, reward: { stones: 5 } },
+  { id: 'enh3', title: '장비 하나를 +3까지 강화', hint: '영웅 → 장비 칸을 눌러 강화. 강화석은 보스와 석관 분해로 모여요.', done: (v) => v.maxEnh >= 3, reward: { stones: 5 } },
   { id: 'pot', title: '잡화점에서 물약 사기', hint: '던전 입구에서 최대 3종까지 마시고 출발할 수 있어요.', done: (v) => v.potions > 0, reward: { gold: 1000 } },
   { id: 'f5', title: '마왕숲 5층 보스 처치', hint: '보스층은 던전 입구에 뜨는 보스 대비 카드를 확인하세요.', done: f(5), reward: { gold: 1500, blessings: 1 } },
   { id: 'f10', title: '마왕숲 10층 보스 처치', hint: '막히면 전투 리포트의 패배 분석을 보고 세팅을 바꿔보세요.', done: f(10), reward: { gold: 3000, refineStones: 3 } },

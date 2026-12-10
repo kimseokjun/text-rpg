@@ -1,4 +1,5 @@
 import { inf } from '../core/inflate';
+import { questOpen } from '../data/s2open';
 import { advanceJob, canAdvance, createHero, gainExp, levelCap, newUid, syncSkillSlots, unlockedSkills } from '../core/character';
 import { tierOfIlv } from '../core/stats';
 import { expToNext, finalStats, partyMods } from '../core/stats';
@@ -46,6 +47,8 @@ export interface GameState {
   lamp?: number;
   /** 램프에서 나와 아직 고르지 않은 장비 */
   lampPending?: Equip;
+  /** 석관 자동 열기 설정: 최소 등급(아래는 바로 분해) · 한 번에 여는 수 · 더 좋은 장비면 멈춤 */
+  lampAuto?: { minR: number; n: number; stop: boolean };
   /** 장비 뽑기 레벨·누적 */
   gacha?: { lv: number; exp: number; total: number };
   /** 시즌 2 골드 성장 레벨 */
@@ -211,6 +214,22 @@ export function lampResolve(s: GameState, keep: boolean): Result & { stones?: nu
   const stones = junk ? dismantleValue(junk) : 0;
   if (junk) { s.stones += stones; s.inventory = s.inventory.filter((x) => x !== junk); }
   return { ok: true, stones, msg: keep ? '장착!' : `분해 · 강화석 +${stones}` };
+}
+
+/** 자동 열기: 석관 레벨에 따라 한 번에 여는 수 (버섯커 키우기처럼 레벨이 오르면 늘어남) */
+export const LAMP_AUTO_N: { n: number; lv: number }[] = [{ n: 1, lv: 1 }, { n: 2, lv: 4 }, { n: 3, lv: 8 }, { n: 5, lv: 12 }, { n: 10, lv: 16 }];
+export const lampAutoSet = (s: GameState) => (s.lampAuto ??= { minR: 1, n: 1, stop: false });
+/** 자동으로 하나 처리: 등급 미달·전투력 하락은 분해, 오르면 장착 (stop이면 멈추고 비교 창) */
+export function lampAutoOne(s: GameState): Result & { stop?: boolean; equipped?: Equip; gain?: number; lvUp?: number } {
+  const r = lampRoll(s);
+  if (!r.ok || !r.e) return r;
+  const set = lampAutoSet(s);
+  if (r.e.rarity < set.minR) { const x = lampResolve(s, false); return { ok: true, msg: x.msg, lvUp: r.lvUp }; }
+  const c = lampCompare(s, r.e);
+  if (c.gain > 0 && set.stop) return { ok: true, stop: true, lvUp: r.lvUp };
+  const e = r.e;
+  lampResolve(s, c.gain > 0);
+  return { ok: true, equipped: c.gain > 0 ? e : undefined, gain: c.gain, lvUp: r.lvUp };
 }
 
 export function newGame(heroName: string, job: BaseJob = 'warrior'): GameState {
@@ -1317,7 +1336,15 @@ export function questView(s: GameState): QuestView {
   };
 }
 const allEquipsOf = (s: GameState) => [...s.inventory, ...s.roster.flatMap((c) => Object.values(c.equipment).filter(Boolean) as Equip[])];
-export const currentQuest = (s: GameState) => QUESTS[s.questIdx ?? 0];
+export const currentQuest = (s: GameState) => {
+  // 시즌 2: 아직 닫힌 콘텐츠가 필요한 목표는 건너뜀
+  let i = s.questIdx ?? 0;
+  while (QUESTS[i] && !questOpen(QUESTS[i].id)) i++;
+  if (i !== (s.questIdx ?? 0)) s.questIdx = i;
+  return QUESTS[i];
+};
+/** 지금 목표 순번 / 열린 목표 수 */
+export const questProgress = (s: GameState) => { const open = QUESTS.filter((q) => questOpen(q.id)); const q = currentQuest(s); return { n: q ? open.indexOf(q) + 1 : open.length, total: open.length }; };
 /** 목표 골드 보상은 숫자 배율만큼 (받을 때 기준) */
 export const questReward = (s: GameState, r: QuestReward): QuestReward => (r.gold ? { ...r, gold: Math.round(r.gold * priceMult(s)) } : r);
 export function claimQuest(s: GameState): Result {

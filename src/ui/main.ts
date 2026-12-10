@@ -1,5 +1,6 @@
 import './style.css';
 import { canAdvance, levelCap, syncSkillSlots, unlockedSkills, MAX_TRANSCEND, TRANSCEND_NEED } from '../core/character';
+import { S2_OPEN, screenOpen, contentOf, CONTENT_NAME } from '../data/s2open';
 import { S2_SKILLS, SKILL_KIND_NAME, SKILL_SLOTS, SKILL_PRESETS, cdSec } from '../data/s2skills';
 import { GROWTH, growthBuy, growthCost, type GrowthKey } from '../data/growth';
 import { mitigation, rowOf } from '../core/combat';
@@ -54,7 +55,7 @@ type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'dail
 
 let S: G.GameState | null = null;
 let screen: Screen = 'title';
-let modal: { kind: 'char'; uid: string } | { kind: 'save' } | { kind: 'idle' } | { kind: 'lamp' } | { kind: 'odds' } | null = null;
+let modal: { kind: 'char'; uid: string } | { kind: 'save' } | { kind: 'idle' } | { kind: 'lamp' } | { kind: 'odds' } | { kind: 'lampAuto' } | null = null;
 let toastMsg: { text: string; bad: boolean } | null = null;
 let toastTimer = 0;
 let lastSave: G.GameState | null = null;
@@ -362,7 +363,8 @@ const backBtn = () => `<div class="back"><button class="btn ghost sm" data-a="go
 const awkTag = (c: Character) => c.transcend ? `<span class="small trs">초월 ${c.transcend}</span>` : c.awakening ? `<span class="small g5">각성 ${c.awakening}</span>` : '';
 /** 도트 아이콘 */
 const avatar = (c: Character, size = 44) => c.look ? pxCanvas(c.look, size, { still: true, cls: 'pxa' }) : charSprite(JOBS[c.jobId].base, c.name, JOBS[c.jobId].tier, { size, cape: c.cos?.cape ? COS_BY_ID[c.cos.cape]?.value : undefined });
-const equipIcon = (e: Equip, size = 34) => { const b = EQUIP_BY_ID[e.baseId]; return equipSprite(equipKind(b.slot, b.jobs?.[0]), b.tier, { size, set: b.set }); };
+/** 장비 그림: Codex 그림(sprites/eq, ART_SPEC 10-8)이 있으면 그걸, 없으면 단순 그림 */
+const equipIcon = (e: Equip, size = 34) => { const b = EQUIP_BY_ID[e.baseId]; return `<span class="eqi" style="width:${size}px;height:${size}px">${equipSprite(equipKind(b.slot, b.jobs?.[0]), b.tier, { size, set: b.set })}${b.set ? '' : `<img src="./sprites/eq/${b.id}.png" alt="" onload="this.parentNode.classList.add('has')" onerror="this.remove()">`}</span>`; };
 const POTION_COLOR: Record<string, string> = { p_str: '#d8443a', p_str2: '#ff3a2a', p_iron: '#8a94a4', p_iron2: '#c8d0dc', p_sage: '#3f7fd8', p_sage2: '#6a5aff', p_wind: '#6fcf97', p_luck: '#e8c84a', p_life: '#ff70a0', p_greed: '#d8a030' };
 const potionIcon = (id: string, size = 30) => itemSprite('potion', { size, color: POTION_COLOR[id] ?? '#d8443a' });
 function equipLine(e: Equip, opts: { pot?: boolean } = {}) {
@@ -469,10 +471,10 @@ const SIGN_ICON: Record<string, () => string> = {
 function questPanel() {
   const s = S!;
   const q = G.currentQuest(s);
-  const i = s.questIdx ?? 0;
+  const qp = G.questProgress(s);
   if (!q) return `<div class="quest done"><b>🏆 모든 목표 달성!</b> <span class="small mute">이제 무한 탑 기록과 레이드에 도전하세요.</span></div>`;
   const ok = q.done(G.questView(s));
-  return `<div class="quest slim ${ok ? 'ready' : ''}" title="${esc(q.hint ?? '')}"><span class="small mute">목표 ${i + 1}/${QUESTS.length}</span><b>${ok ? '✔ ' : ''}${esc(q.title)}</b><span class="small mute qrw">${esc(rewardText(G.questReward(s, q.reward)))}</span>
+  return `<div class="quest slim ${ok ? 'ready' : ''}" title="${esc(q.hint ?? '')}"><span class="small mute">목표 ${qp.n}/${qp.total}</span><b>${ok ? '✔ ' : ''}${esc(q.title)}</b><span class="small mute qrw">${esc(rewardText(G.questReward(s, q.reward)))}</span>
     ${ok ? `<button class="btn sm" data-a="claimQuest">보상 받기</button>` : ''}</div>`;
 }
 /** 오늘의 할 일: 파견 보상 + 일일 미션 */
@@ -527,12 +529,13 @@ function viewTown() {
     storage: mailbox.length ? '<em class="sdot"></em>' : '',
     cards: s.cardPacks ? '<em class="sdot"></em>' : '',
   };
+  for (let k = signs.length - 1; k >= 0; k--) if (!screenOpen(signs[k][0])) signs.splice(k, 1);
   const mains = signs.filter(([to]) => MAIN.includes(to)).sort((a, b) => MAIN.indexOf(a[0]) - MAIN.indexOf(b[0]));
   const minis = signs.filter(([to]) => !MAIN.includes(to));
   return `<div class="wrap">
     <div class="back"><button class="btn ghost sm" data-a="go" data-to="town">✕ 닫기</button></div>
     ${noticeStrip()}
-    ${todoPanel()}
+    ${S2_OPEN.dungeon ? todoPanel() : ''}
     <nav class="signs main4" hidden>${mains.map(([to, n, d, c]) => `<button class="sign ${c ?? ''}" data-a="go" data-to="${to}"><span class="sico">${SIGN_ICON[to]?.() ?? ''}</span><b>${n}</b><span>${d}</span>${badge[to] ?? ''}</button>`).join('')}</nav>
     <nav class="minis">${minis.map(([to, n, d]) => `<button class="mini" data-a="go" data-to="${to}" title="${d}"><span class="sico">${SIGN_ICON[to]?.() ?? ''}</span><span>${n}</span>${badge[to] ?? ''}</button>`).join('')}<button class="mini" data-a="openSave" title="저장 관리"><span class="sico">💾</span><span>저장</span></button></nav>
     <details class="panel news"><summary><h3>마을 소식</h3></summary><ul class="news">${s.news.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></details>
@@ -1062,6 +1065,14 @@ function viewShop() {
   </div>`;
 }
 
+/** 시즌 2: 아직 열리지 않은 콘텐츠 */
+function viewClosed(sc: string) {
+  const c = contentOf(sc)!;
+  return `<div class="wrap closedv"><div class="back"><button class="btn ghost sm" data-a="go" data-to="town">✕ 닫기</button></div>
+    <div class="closedbox"><span class="lockico" aria-hidden="true">🔒</span><h2>${CONTENT_NAME[c]} 준비 중</h2>
+    <p class="mute">시즌 2는 사냥·성장·스킬·석관부터 시작해요. ${CONTENT_NAME[c]}은(는) 차례로 열릴 예정이에요. 열리면 공지로 알려 드릴게요.</p></div>
+  </div>`;
+}
 /** 시즌 2 골드 성장 (훈련소 자리) */
 let growthStep: 1 | 10 | 100 | 0 = 1; // 0 = 최대
 /** 성장 스탯 아이콘 (Codex ART_SPEC 10-7, 없으면 글자 배지) */
@@ -3486,7 +3497,7 @@ function lampPanel() {
   const s = S!;
   const g = G.gachaState(s), need = G.gachaNeed(g.lv);
   return `<div class="gearp lamponly"><div class="lamprow">
-      <button class="lbtn ${lampAuto ? 'on' : ''}" data-a="lampAuto" aria-pressed="${lampAuto}">자동</button>
+      <button class="lbtn ${lampAuto ? 'on' : ''}" data-a="${lampAuto ? 'lampAuto' : 'lampAutoSet'}" aria-pressed="${lampAuto}">${lampAuto ? '자동 중<small>누르면 멈춤</small>' : '자동'}</button>
       <button class="lamp ${(s.lamp ?? 0) > 0 ? 'ready' : ''}" data-a="lampRub" data-hold="1" aria-label="석관 열기 (남은 ${s.lamp ?? 0}회)"><span class="limg" aria-hidden="true"></span><b>${uiIco('coffin', 's')}${fmt(s.lamp ?? 0)}</b><small>석관 Lv.${g.lv}</small></button>
       <button class="lxp" data-a="lampOdds" title="석관 레벨별 등급 확률 보기">${g.lv < G.GACHA_MAX ? `<span>진급</span><i><i style="width:${pctW(g.exp, need)}"></i></i><small>${g.exp}/${need} · 확률 ▸</small>` : '<span>최대 · 확률 ▸</span>'}</button>
     </div></div>`;
@@ -3501,13 +3512,7 @@ function lampRub() {
   const r = G.lampRoll(s);
   if (!r.ok) { toast(r.msg!, true); lampAuto = false; render(); return; }
   if (r.lvUp) toast(`🎉 석관 진급! Lv.${r.lvUp}`);
-  if (lampAuto) {
-    const c = G.lampCompare(s, r.e!);
-    G.lampResolve(s, c.gain > 0);
-    if (c.gain > 0) toast(`장착! ${EQUIP_BY_ID[r.e!.baseId].name} (전투력 +${fmt(c.gain)})`);
-    commit();
-    return;
-  }
+
   // 수동: 석관 여는 동작(4칸) 뒤에 비교 창
   const img = document.querySelector<HTMLElement>('.lamp .limg');
   if (img && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
@@ -3521,9 +3526,20 @@ function lampRub() {
 function lampAutoTick() {
   clearTimeout(lampT);
   if (!lampAuto || !S || screen === 'title') return;
-  if ((S.lamp ?? 0) < 1) { lampAuto = false; render(); return; }
-  if (!modal) lampRub();
-  lampT = window.setTimeout(lampAutoTick, 450);
+  const s = S;
+  if ((s.lamp ?? 0) < 1) { lampAuto = false; toast('석관을 다 열었어요'); commit(); return; }
+  if (!modal && !s.lampPending) {
+    const n = Math.min(G.lampAutoSet(s).n, s.lamp ?? 0);
+    for (let i = 0; i < n; i++) {
+      const r = G.lampAutoOne(s);
+      if (r.lvUp) toast(`🎉 석관 진급! Lv.${r.lvUp}`);
+      if (r.equipped) toast(`장착! ${EQUIP_BY_ID[r.equipped.baseId].name} (전투력 +${fmt(r.gain ?? 0)})`);
+      if (r.stop) { lampAuto = false; modal = { kind: 'lamp' }; toast('더 좋은 장비가 나와서 멈췄어요'); break; }
+      if (!r.ok) { lampAuto = false; break; }
+    }
+    commit();
+  }
+  if (lampAuto) lampT = window.setTimeout(lampAutoTick, 450);
 }
 /** 석관 레벨별 등급 확률 표 */
 function viewOddsModal() {
@@ -3536,16 +3552,42 @@ function viewOddsModal() {
     <div class="otbl"><table><thead><tr><th>석관</th>${names.map((n, k) => `<th class="r${k + 1}">${n}</th>`).join('')}<th>진급</th></tr></thead><tbody>${rows}</tbody></table></div>
   </div></div>`;
 }
+/** 석관 장비 비교 (버섯커 키우기 비교 창처럼: 현재 장비 / NEW, 오른 수치는 ▲) */
 function viewLampModal() {
   const s = S!, e = s.lampPending;
   if (!e) return '';
   const c = G.lampCompare(s, e);
-  const card = (x: Equip | undefined, label: string) => x ? `<div class="lcard"><span class="small mute">${label}</span><div>${equipLine(x)}</div>${x.ilv ? `<span class="small">장비 Lv.${x.ilv}</span>` : ''}</div>` : `<div class="lcard"><span class="small mute">${label}</span><p class="mute">비어 있음</p></div>`;
-  return `<div class="modal"><div class="mbox lampm" role="dialog" aria-modal="true" aria-label="석관 장비">
-    <h3>석관에서 나온 장비</h3>
-    ${card(e, '새 장비')}${card(c.cur, `지금 ${SLOT_SHORT[c.slot]}`)}
+  const pm = G.priceMult(s), big = new Set(['hp', 'atk', 'mag', 'def', 'res']);
+  const sv = (x: Equip | undefined) => { const o: Record<string, number> = {}; if (x) for (const [k, v] of Object.entries(equipStats(x))) o[k] = (v as number) * (big.has(k) ? pm : 1); return o; };
+  const now = sv(c.cur), nw = sv(e);
+  const keys = [...new Set([...Object.keys(nw), ...Object.keys(now)])];
+  const rows = (o: Record<string, number>, other?: Record<string, number>) => keys.map((k) => {
+    const v = o[k] ?? 0, d = other ? v - (other[k] ?? 0) : 0;
+    return `<div class="lrow"><span>${STAT_LABEL[k as StatKey]}</span><b>${v < 100 && v % 1 ? v.toFixed(1) : fmt(v)}${k === 'crit' ? '%' : ''}</b>${other ? (d > 0 ? '<i class="up">▲</i>' : d < 0 ? '<i class="dn">▼</i>' : '<i></i>') : ''}</div>`;
+  }).join('');
+  const card = (x: Equip | undefined, label: string, other?: Record<string, number>) => `<div class="lpaper ${label === 'NEW' ? 'new' : ''}"><span class="lrib">${label}</span>
+    ${x ? `<div class="lhead"><span class="lico r${x.rarity}b">${equipIcon(x, 40)}<small>Lv.${x.ilv ?? 1}</small></span><b class="iname r${x.rarity}">[${RARITY_NAME[x.rarity]}] ${esc(EQUIP_BY_ID[x.baseId].name)}${x.enhance ? ` +${x.enhance}` : ''}</b></div>
+      <div class="lstats">${rows(label === 'NEW' ? nw : now, other)}</div>${potSummary(x) ? `<div class="lpot">${potSummary(x)}</div>` : ''}` : '<p class="lempty">비어 있음</p>'}</div>`;
+  return `<div class="modal"><div class="mbox lampm2" role="dialog" aria-modal="true" aria-label="석관 장비">
+    ${card(c.cur, `현재 ${SLOT_SHORT[c.slot]}`)}
+    ${card(e, 'NEW', now)}
     <p class="lgain ${c.gain > 0 ? 'up' : 'down'}">전투력 ${c.gain > 0 ? '+' : ''}${fmt(c.gain)}</p>
-    <div class="row" style="gap:8px"><button class="btn ghost" data-a="lampScrap" style="flex:1">분해 (강화석 +${G.dismantleValue(e)})</button><button class="btn ${c.gain > 0 ? '' : 'ghost'}" data-a="lampKeep" style="flex:1">장착</button></div>
+    <div class="lbtns"><button class="lb red" data-a="lampScrap">분해<small>강화석 +${G.dismantleValue(e)}</small></button><button class="lb green" data-a="lampKeep">장착</button></div>
+  </div></div>`;
+}
+/** 석관 자동 열기 설정 (버섯커 키우기 「자동 점등」처럼) */
+function viewLampAutoModal() {
+  const s = S!, a = G.lampAutoSet(s), lv = G.gachaState(s).lv;
+  const rs = ([1, 2, 3, 4, 5, 6] as Rarity[]);
+  return `<div class="modal" data-a="closeModal"><div class="mbox lautom" role="dialog" aria-modal="true" aria-label="석관 자동 열기" data-stop>
+    <h3 class="lautot">자동 열기</h3>
+    <div class="lpaper">
+      <div class="lopt"><span>장비 등급</span><div class="lsel">${rs.map((r) => `<button class="r${r} ${a.minR === r ? 'on' : ''}" data-a="lampAutoOpt" data-k="minR" data-v="${r}" aria-pressed="${a.minR === r}">${RARITY_NAME[r]}</button>`).join('')}</div><small>이상만 비교 · 아래 등급은 바로 분해</small></div>
+      <div class="lopt"><span>한 번에 여는 수</span><div class="lsel">${G.LAMP_AUTO_N.map((o) => lv >= o.lv ? `<button class="${a.n === o.n ? 'on' : ''}" data-a="lampAutoOpt" data-k="n" data-v="${o.n}" aria-pressed="${a.n === o.n}">${o.n}개</button>` : `<button disabled title="석관 Lv.${o.lv}부터">🔒${o.n}<small>Lv.${o.lv}</small></button>`).join('')}</div></div>
+      <label class="lchk"><button class="cb ${a.stop ? 'on' : ''}" data-a="lampAutoOpt" data-k="stop" aria-pressed="${a.stop}" aria-label="더 좋은 장비가 나오면 멈춤">${a.stop ? '✔' : ''}</button><span>더 좋은 장비가 나오면 멈추고 보여 주기</span></label>
+    </div>
+    <p class="lwarn">조건에 맞지 않거나 전투력이 낮은 장비는 자동으로 분해해요</p>
+    <div class="lbtns"><button class="lb" data-a="closeModal">닫기</button><button class="lb green" data-a="lampAutoGo" ${(s.lamp ?? 0) < 1 ? 'disabled' : ''}>시작</button></div>
   </div></div>`;
 }
 const TABS: [Screen, string, string, Screen[]][] = [
@@ -3566,7 +3608,7 @@ function tabDot(to: Screen, s: G.GameState, me: Character | null) {
 }
 function tabbar() {
   const me = S ? G.hero(S) : null;
-  return `<nav class="tabbar" aria-label="메뉴">${TABS.map(([to, ic, n, grp]) => { const on = grp.includes(screen); const dot = !!S && tabDot(to, S, me ?? null); return `<button class="${on ? 'on' : ''}" data-a="go" data-to="${on ? 'town' : to}" aria-pressed="${on}"><i style="background-image:url(./sprites/ui/ico_${ic}.png)"></i><span>${n}</span>${dot ? '<em class="sdot"></em>' : ''}</button>`; }).join('')}</nav>`;
+  return `<nav class="tabbar" aria-label="메뉴">${TABS.map(([to, ic, n, grp]) => { const on = grp.includes(screen); const open = screenOpen(to); const dot = open && !!S && tabDot(to, S, me ?? null); return `<button class="${on ? 'on' : ''} ${open ? '' : 'locked'}" data-a="go" data-to="${on ? 'town' : to}" aria-pressed="${on}"><i style="background-image:url(./sprites/ui/ico_${ic}.png)"></i><span>${n}</span>${dot ? '<em class="sdot"></em>' : ''}</button>`; }).join('')}</nav>`;
 }
 function renderNow() {
   if (pz && screen !== 'plaza') plazaLeave();
@@ -3594,6 +3636,7 @@ function renderNow() {
     const home = HOME.has(screen);
   const me = G.hero(S);
   const body = home ? homeBits()
+    : !screenOpen(screen) ? viewClosed(screen)
     : screen === 'more' ? viewTown() : screen === 'hero' && me ? viewCharModal(me.uid, 'hero') : screen === 'skills' && me ? viewCharModal(me.uid, 'skills') : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
     : screen === 'shop' ? viewShop() : screen === 'storage' ? viewStorage() : screen === 'training' ? viewTraining() : screen === 'gate' ? viewGate() : screen === 'tower' ? viewTower() : screen === 'admin' ? viewAdmin() : screen === 'notice' ? viewNotice() : screen === 'cards' ? viewCards() : screen === 'rank' ? viewRank() : screen === 'world' ? viewWorld() : screen === 'multi' ? viewMulti() : screen === 'carddun' ? viewCardDun() : screen === 'duel' ? viewDuel() : screen === 'profile' ? viewProfile() : screen === 'raid4' ? viewRaid4() : screen === 'feedback' ? viewFeedback() : viewResult();
     const sh = document.getElementById('shell')!;
@@ -3639,7 +3682,7 @@ function renderModal() {
   document.querySelector('.modal')?.remove();
   lastModalKey = modal ? JSON.stringify(modal) : '';
   if (!modal) return;
-  app.insertAdjacentHTML('beforeend', modal.kind === 'char' ? viewCharModal(modal.uid) : modal.kind === 'idle' ? viewIdleModal() : modal.kind === 'lamp' ? viewLampModal() : modal.kind === 'odds' ? viewOddsModal() : viewSaveModal());
+  app.insertAdjacentHTML('beforeend', modal.kind === 'char' ? viewCharModal(modal.uid) : modal.kind === 'idle' ? viewIdleModal() : modal.kind === 'lamp' ? viewLampModal() : modal.kind === 'odds' ? viewOddsModal() : modal.kind === 'lampAuto' ? viewLampAutoModal() : viewSaveModal());
   if (sameModal && boxY != null) { const b = document.querySelector('.mbox'); if (b) b.scrollTop = boxY; }
 }
 let lastModalKey = '';
@@ -3909,6 +3952,9 @@ app.addEventListener('click', (ev) => {
     case 'lampOdds': modal = { kind: 'odds' }; renderModal(); break;
     case 'lampKeep': case 'lampScrap': { const r = G.lampResolve(s!, d.a === 'lampKeep'); if (r.msg) toast(r.msg); modal = null; commit(); break; }
     case 'lampAuto': lampAuto = !lampAuto; if (lampAuto) lampAutoTick(); render(); break;
+    case 'lampAutoSet': modal = { kind: 'lampAuto' }; renderModal(); break;
+    case 'lampAutoOpt': { const a = G.lampAutoSet(s!); if (d.k === 'minR') a.minR = Number(d.v); else if (d.k === 'n') a.n = Number(d.v); else if (d.k === 'stop') a.stop = !a.stop; saveGame(s!); renderModal(); break; }
+    case 'lampAutoGo': modal = null; lampAuto = true; lampAutoTick(); render(); break;
     case 'gearSlot': CHAR_TAB = 'equip'; charSlot = d.v as EquipSlot; screen = 'hero'; render(); break;
     case 'skPreset': { const me = G.hero(s!); if (me) commit(G.setPreset(s!, me.uid, ((me.preset ?? 0) + 1) % SKILL_PRESETS)); break; }
     case 'presetSel': commit(G.setPreset(s!, d.uid!, Number(d.v))); break;

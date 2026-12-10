@@ -30,7 +30,7 @@ import { mountStage, playEvents, setBanner, setPanel, speech, stageMounted, upda
 import * as Bgm from './bgm';
 import { mountPlaza, EMOTES, type PlazaRun } from './plaza';
 import { computeBalance } from './balanceStats';
-import { stageShell, unitBox, fxSkill, statusMp, spriteImg, monSpriteH, JOB_SPRITE_H, formation, enemyFormation, dailyEnemyFormation, SUMMON_POS, fxCaption, fxLunge, fxNumber, fxBossBar, statusPanel, statusHp, type StageTheme } from './stage2d';
+import { stageShell, unitBox, fxSkill, statusMp, spriteImg, monSpriteH, JOB_SPRITE_H, formation, enemyFormation, RT_POS, dailyEnemyFormation, SUMMON_POS, fxCaption, fxLunge, fxNumber, fxBossBar, statusPanel, statusHp, type StageTheme } from './stage2d';
 import { COSMETICS, COS_BY_ID, COS_KIND_KO, FREE_HEADS, MERC_KINDS, OUTFIT_COLORS, TRIM_COLORS, type AvatarState, type CosKind } from '../data/cosmetics';
 import { CHESTS, dRewardText } from '../data/missions';
 import { ACHS, ACH_CAT, ACH_MAX_PTS, ACH_MS, ACH_REWARD, TITLES, TITLE_BY_ID, achPoints, achReady, unlockedTitles, type AchCat } from '../data/achievements';
@@ -2599,11 +2599,9 @@ let playToken = 0;
 let units: Record<string, { id: string; hp: number; max: number; dead: boolean; side: 'p' | 'e'; boss?: boolean; slot?: number }> = {};
 let logOpen = false;
 let waveDead: string[] = [];
-/** 웨이브를 정리하면 쓰러진 몹 위로 골드 숫자를 띄우고 위 골드를 바로 올린다 (실제 지급은 한 판이 끝날 때) */
+/** 웨이브를 정리하면 위 골드를 바로 올린다 (전투 화면엔 피해 숫자만 · 실제 지급은 한 판이 끝날 때) */
 function gainLive(g: number) {
   liveGold += g;
-  const who = waveDead.length ? waveDead : [];
-  if (speed !== 0) for (const w of who) fxNumber(w, `+${fmt(Math.round(g / who.length))}G`, 'gold');
   waveDead = [];
   const el = document.getElementById('hgold'); if (el && S) el.textContent = fmt(Math.round(S.gold + liveGold));
 }
@@ -2672,7 +2670,7 @@ function drawEnemies(list: UnitSnap[], append = false) {
   // 실시간 사냥: 빈자리(앞에서부터)에 세움
   const used = new Set(Object.values(units).filter((u) => u.side === 'e' && u.slot !== undefined).map((u) => u.slot));
   const rtSlots = append && EX?.rt ? mobs.map(() => { const k = [0, 1, 2, 3, 4].find((x) => !used.has(x)) ?? 0; used.add(k); return k; }) : null;
-  const RTP = enemyFormation(5, false);
+  const RTP = RT_POS;
   const pos = rtSlots ? rtSlots.map((k) => RTP[k]) : append ? mobs.map((_, i) => SUMMON_POS[(slot + i) % SUMMON_POS.length])
     : EX?.daily && !withBoss ? dailyEnemyFormation(mobs.length)
     : mobs.some((m) => m.row) ? formation('e', mobs.map((m) => m.row ?? 'front')) : enemyFormation(mobs.length, withBoss);
@@ -2683,7 +2681,7 @@ function drawEnemies(list: UnitSnap[], append = false) {
     el.insertAdjacentHTML('beforeend', unitBox({ id: u.id, name: esc(m.name), icon, hp: m.hp, max: m.maxHp, dead: false, side: 'e', boss: !!m.boss, pos: m.boss ? { x: 0, y: 0 } : pos[mi++] }));
     // 새 웨이브: 오른쪽에서 줄지어 걸어 들어옴
     const box = el.lastElementChild as HTMLElement | null;
-    if (box && (!append || EX?.rt) && speed !== 0) { box.classList.add('walkin'); box.style.setProperty('--wi', String(mi)); box.style.setProperty('--wd', speed === 2 ? '.5s' : '.9s'); }
+    if (box && (!append || EX?.rt) && speed !== 0) { box.classList.add('walkin'); box.style.setProperty('--wi', String(mi)); box.style.setProperty('--wd', speed === 2 ? '1s' : '2s'); box.style.setProperty('--wn', speed === 2 ? '3' : '6'); }
     if (m.boss) fxBossBar(m.name, m.hp, m.maxHp);
   }
 }

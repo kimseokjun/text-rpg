@@ -1255,9 +1255,9 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .shell.open .bosswarn{top:20%}
 @media (prefers-reduced-motion:reduce){.bosswarn{animation:none}}
 /* 몹 줄지어 걸어 들어오기 */
-.s2u.e.walkin{animation:s2walk var(--wd,.9s) ease-out both;animation-delay:calc(var(--wi,0) * .12s)}
-@keyframes s2walk{from{transform:translate(calc(-50% + 280px),-100%)}to{transform:translate(-50%,-100%)}}
-.s2u.e.walkin .s2spr{animation:s2bob .22s steps(2) 4}
+.s2u.e.walkin{animation:s2walk var(--wd,2s) linear both;animation-delay:calc(var(--wi,0) * .25s)}
+@keyframes s2walk{from{transform:translate(calc(-50% + 240px),-100%)}to{transform:translate(-50%,-100%)}}
+.s2u.e.walkin .s2spr{animation:s2bob .34s steps(2) var(--wn,6);animation-delay:calc(var(--wi,0) * .25s)}
 @keyframes s2bob{50%{translate:0 -3px}}
 [data-hold]{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 @media (prefers-reduced-motion:reduce){.s2u.e.walkin,.s2u.e.walkin .s2spr{animation:none}}

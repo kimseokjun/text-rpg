@@ -83,6 +83,8 @@ export function dailyEnemyFormation(n: number): Pos[] {
   const ys = (mobile() ? COL_Y_M : COL_Y)[count];
   return Array.from({ length: n }, (_, i) => ({ x: DAILY_X[count][i % count], y: ys[i % count] }));
 }
+/** 실시간 사냥 몹 자리: 영웅과 같은 땅 높이(84%) 중심으로 앞뒤 엇갈림 (위로 붕 뜨지 않게) */
+export const RT_POS: Pos[] = [{ x: 38, y: 85 }, { x: 25, y: 79 }, { x: 25, y: 92 }, { x: 12, y: 85 }, { x: 12, y: 93 }];
 export const BOSS_POS: Pos = { x: 18, y: 88 };
 /** 싸움 중에 불려 나온 졸개 (빈자리 쪽) */
 export const SUMMON_POS: Pos[] = [{ x: 30, y: 74 }, { x: 30, y: 93 }, { x: 8, y: 76 }, { x: 8, y: 93 }, { x: 46, y: 84 }];

@@ -23,6 +23,22 @@ jobs:
       - run: npm run build
         env:
           VITE_CLOUD: "1"
+      # 시즌 2 테스트 주소 (/s2/): claude/season2 브랜치를 따로 빌드해 dist/s2에 넣는다.
+      # 세이브는 기기에만, 실시간 채널·채팅은 s2- 로 분리 (VITE_S2). 브랜치가 없으면 건너뜀.
+      # 시즌 2 브랜치만 바뀌었을 때는 Actions에서 이 워크플로를 수동 실행(workflow_dispatch)하면 갱신된다.
+      - name: Build season 2 test (/s2/)
+        run: |
+          if git ls-remote --exit-code --heads origin claude/season2 >/dev/null; then
+            git fetch --depth 1 origin claude/season2
+            git worktree add ../s2 FETCH_HEAD
+            cd ../s2
+            npm ci
+            VITE_CLOUD=1 VITE_S2=1 npm run build
+            rm -rf "$GITHUB_WORKSPACE/dist/s2"
+            cp -r dist "$GITHUB_WORKSPACE/dist/s2"
+          else
+            echo "claude/season2 없음: /s2/ 건너뜀"
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

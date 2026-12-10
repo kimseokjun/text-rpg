@@ -157,6 +157,33 @@ export function fxLunge(actor: string, fast: boolean) {
   // 공격 자세 그림이 있으면 그 순간만 바꿔 보임
   if (spr.querySelector('.s2atk')) { spr.classList.add('atking'); setTimeout(() => spr.classList.remove('atking'), ms + 60); }
 }
+/** 기본 공격 이펙트: 전사 베기 · 궁수 화살 · 마법사 마력탄 · 성직자 빛 구슬 · 몹 할퀴기 */
+export type BasicFx = 'warrior' | 'mage' | 'archer' | 'priest' | 'mob';
+export function fxBasic(from: string, to: string, kind: BasicFx, crit: boolean, fast: boolean) {
+  const a = el(from), t = el(to), L = fxLayer(); if (!a || !t || !L) return;
+  const pa = at(a), pt = at(t);
+  const lift = (e: HTMLElement) => (e.classList.contains('boss') ? 16 : 7);
+  const ax = pa.x, ay = pa.y - lift(a), tx = pt.x + (Math.random() * 3 - 1.5), ty = pt.y - lift(t) + (Math.random() * 3 - 1.5);
+  const k = fast ? 0.6 : 1;
+  const put = (cls: string, x: number, y: number) => { const d = document.createElement('div'); d.className = `bfx ${cls}${crit ? ' crit' : ''}`; d.style.left = `${x}%`; d.style.top = `${y}%`; L.appendChild(d); return d; };
+  const burst = (cls: string, delay: number) => setTimeout(() => { const b = put(cls, tx, ty); setTimeout(() => b.remove(), 420 * k); }, delay);
+  if (kind === 'warrior' || kind === 'mob') {
+    const d = put(kind === 'mob' ? 'claw' : 'slash', tx, ty);
+    d.style.setProperty('--r', `${kind === 'mob' ? 200 + Math.random() * 30 : -30 + Math.random() * 40}deg`);
+    setTimeout(() => d.remove(), 380 * k);
+    if (crit) burst('spark', 60 * k);
+    return;
+  }
+  const L2 = L.getBoundingClientRect();
+  const dx = ((tx - ax) / 100) * L2.width, dy = ((ty - ay) / 100) * L2.height;
+  const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+  const cls = kind === 'archer' ? 'arrow' : kind === 'mage' ? 'bolt' : 'holy';
+  const d = put(cls, ax, ay);
+  const ms = (kind === 'archer' ? 160 : 220) * k;
+  d.animate([{ transform: `translate(-50%,-50%) translate(0,0) rotate(${ang}deg)` }, { transform: `translate(-50%,-50%) translate(${dx}px,${dy}px) rotate(${ang}deg)` }], { duration: ms, easing: 'linear', fill: 'forwards' });
+  setTimeout(() => d.remove(), ms);
+  burst(kind === 'archer' ? 'spark' : kind === 'mage' ? 'pop' : 'cross', ms);
+}
 export function fxNumber(target: string, text: string, kind: 'dmg' | 'crit' | 'heal' | 'miss' | 'gold') {
   const t = el(target), L = fxLayer(); if (!t || !L) return;
   const p = at(t);

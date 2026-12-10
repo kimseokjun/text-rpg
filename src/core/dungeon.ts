@@ -248,7 +248,7 @@ export class Expedition {
   rt?: RtState;
   /** 실시간 사냥 시작 (현재 floor, settings.huntFarm = 몹만) */
   rtBegin() {
-    const ctx: BattleContext = { rng: this.rng, log: [], party: this.party, enemies: [], round: 1, hasBoss: false, floor: this.floor, pet: this.settings.pet, manual: this.manual };
+    const ctx: BattleContext = { rng: this.rng, log: [], party: this.party, enemies: [], round: 1, hasBoss: false, floor: this.floor, pet: this.settings.pet, manual: this.manual, front: true };
     this.rt = { t: 0, ctx, next: new Map(), roundAt: RT.round, spawnAt: 0.3, kills: 0, phase: 'mobs', until: 0, signal: null, cursor: 0, gone: new Map(), lamp: 0, incoming: new Map() };
     this.floorDone = false;
     for (const p of this.party) this.rt.next.set(p, 0.6);

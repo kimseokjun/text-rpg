@@ -539,3 +539,9 @@
 - 화면 글자만 「램프」→「석관」(석관 Lv, 석관 열기, 석관 레벨별 등급 확률, 석관에서 나온 장비, 석관 진급 등). 내부 이름(`s.lamp`, `lampRoll`, `data-a="lampRub"` 등)과 저장 데이터는 그대로.
 - 그림은 아직 램프. `docs/ART_SPEC.md` 10-6에 석관 그림 4종 요청(Codex). 들어오면 `.limg` 배경과 `uiIco('lamp')`를 coffin으로 교체.
 - 검증: `npx tsc --noEmit`, `npm run build`, `git diff --check`.
+
+### 2026-12-10 · 시즌 2 · 맨 앞 몹부터 공격, 기본 공격 이펙트 (claude/season2)
+- 타겟팅: `BattleContext.front`(실시간 사냥에서 켬) → 주인공은 먼저 도착한 몹(`ctx.enemies` 첫 생존)부터. 보물 고블린 우선·HP 최저 우선은 실시간에선 안 씀(대상 `보스 우선` 설정은 유지).
+- 화면: 앞 몹이 쓰러지면 남은 몹이 먼저 온 순서대로 앞 칸으로 0.6초 동안 이동(`rtCompact`) → 화면 맨 앞 = 엔진이 때리는 몹. 새 몹 자리 계산에서 쓰러진 몹 제외.
+- 기본 공격 이펙트(`fxBasic`, stage2d.ts): 전사 초승달 베기, 궁수 화살, 마법사 보라 마력탄 + 고리, 성직자 빛 구슬 + 십자, 몹 붉은 할퀴기. 치명타는 더 크고 불꽃 추가. 스킬 피해에는 안 붙음.
+- 검증: `npx tsc --noEmit`, `npm run smoke`, `npm run build`, `git diff --check`, 390px 연속 스크린샷.

@@ -146,6 +146,8 @@ export interface BattleContext {
   hit?: { mag: boolean; bulwark: boolean };
   /** 친구 결투: 양쪽 모두 캐릭터 → 같은 규칙 */
   pvp?: boolean;
+  /** 시즌 2 실시간 사냥: 먼저 도착한(맨 앞) 적부터 때림 */
+  front?: boolean;
   /** 시즌 2 펫 전투 보조: 라운드 끝마다 주인 공격력 × power로 적 하나를 친다 */
   pet?: { name: string; power: number };
   /** 4인 레이드: 파티가 받는 치유 배율 (보스의 압박) */
@@ -433,6 +435,7 @@ export function pickFoe(ctx: BattleContext, c: Combatant, prefer?: 'lowest'): Co
   if (!list.length) return;
   const lowest = (l: Combatant[]) => l.reduce((a, b) => (pctOf(a) <= pctOf(b) ? a : b));
   if (c.side === 'party' && !ctx.pvp) {
+    if (ctx.front && c.pref !== 'boss') return list[0];
     // 보물 고블린이 있으면 먼저 노림 (도망가기 전에)
     const gob = list.find((e) => e.passives.has('flee') || e.tags.has('priority'));
     if (gob) return gob;

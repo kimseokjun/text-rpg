@@ -30,7 +30,7 @@ import { mountStage, playEvents, setBanner, setPanel, speech, stageMounted, upda
 import * as Bgm from './bgm';
 import { mountPlaza, EMOTES, type PlazaRun } from './plaza';
 import { computeBalance } from './balanceStats';
-import { stageShell, unitBox, fxSkill, statusMp, spriteImg, monSpriteH, JOB_SPRITE_H, formation, enemyFormation, RT_POS, dailyEnemyFormation, SUMMON_POS, fxCaption, fxLunge, fxNumber, fxBossBar, statusPanel, statusHp, type StageTheme } from './stage2d';
+import { stageShell, unitBox, fxBasic, type BasicFx, fxSkill, statusMp, spriteImg, monSpriteH, JOB_SPRITE_H, formation, enemyFormation, RT_POS, dailyEnemyFormation, SUMMON_POS, fxCaption, fxLunge, fxNumber, fxBossBar, statusPanel, statusHp, type StageTheme } from './stage2d';
 import { COSMETICS, COS_BY_ID, COS_KIND_KO, FREE_HEADS, MERC_KINDS, OUTFIT_COLORS, TRIM_COLORS, type AvatarState, type CosKind } from '../data/cosmetics';
 import { CHESTS, dRewardText } from '../data/missions';
 import { ACHS, ACH_CAT, ACH_MAX_PTS, ACH_MS, ACH_REWARD, TITLES, TITLE_BY_ID, achPoints, achReady, unlockedTitles, type AchCat } from '../data/achievements';
@@ -2599,6 +2599,13 @@ let playToken = 0;
 let units: Record<string, { id: string; hp: number; max: number; dead: boolean; side: 'p' | 'e'; boss?: boolean; slot?: number }> = {};
 let logOpen = false;
 let waveDead: string[] = [];
+/** 방금 기본 공격한 유닛 (바로 다음 피해에 기본 공격 이펙트) */
+let lastAtk = '';
+function basicKind(name: string): BasicFx {
+  if (units[name]?.side !== 'p') return 'mob';
+  const c = EX?.party.find((p) => p.name === name)?.char;
+  return c ? JOBS[c.jobId].base : 'warrior';
+}
 /** 웨이브를 정리하면 위 골드를 바로 올린다 (전투 화면엔 피해 숫자만 · 실제 지급은 한 판이 끝날 때) */
 function gainLive(g: number) {
   liveGold += g;
@@ -2668,7 +2675,7 @@ function drawEnemies(list: UnitSnap[], append = false) {
   // 결투 상대는 각자 전열/후열, 몬스터는 앞줄부터 채움. 싸움 중 소환은 빈자리로
   const mobs = list.filter((m) => !m.boss);
   // 실시간 사냥: 빈자리(앞에서부터)에 세움
-  const used = new Set(Object.values(units).filter((u) => u.side === 'e' && u.slot !== undefined).map((u) => u.slot));
+  const used = new Set(Object.values(units).filter((u) => u.side === 'e' && !u.dead && u.slot !== undefined).map((u) => u.slot));
   const rtSlots = append && EX?.rt ? mobs.map(() => { const k = [0, 1, 2, 3, 4].find((x) => !used.has(x)) ?? 0; used.add(k); return k; }) : null;
   const RTP = RT_POS;
   const pos = rtSlots ? rtSlots.map((k) => RTP[k]) : append ? mobs.map((_, i) => SUMMON_POS[(slot + i) % SUMMON_POS.length])
@@ -2696,6 +2703,17 @@ function setHp(name: string, hp: number, max: number, hit: boolean) {
   if (hit && speed !== 0) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
   if (u.side === 'p') statusHp(name, hp, max);
   if (u.boss) fxBossBar(name, hp, max);
+}
+/** 실시간 사냥: 앞 몹이 쓰러지면 뒤 몹들이 먼저 온 순서대로 앞으로 한 칸씩 (맨 앞 = 먼저 온 몹 = 엔진이 때리는 몹) */
+function rtCompact() {
+  const live = Object.values(units).filter((u) => u.side === 'e' && !u.dead && u.slot !== undefined).sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)));
+  live.forEach((u, i) => {
+    if (u.slot === i) return;
+    u.slot = i;
+    const box = document.getElementById(u.id); if (!box) return;
+    const p = RT_POS[i];
+    box.style.left = `${100 - p.x}%`; box.style.top = `${p.y}%`; box.style.zIndex = String(Math.round(p.y));
+  });
 }
 function setDead(name: string, dead: boolean) {
   const u = units[name];
@@ -2726,15 +2744,15 @@ function applyEvent(e: BattleEvent): boolean {
       logLine('w', e.boss ? `${runLabel(e.floor)} 보스전 · ${e.enemies.map((x) => x.name).join(', ')}` : `${runLabel(e.floor)} ${e.wave}웨이브${e.elite ? ' · 엘리트 출현' : ''} · ${e.enemies.map((x) => x.name).join(', ')}`);
       return true;
     case 'round': return false;
-    case 'attack': if (speed !== 0) fxLunge(e.actor, speed === 2); return false;
-    case 'skill': skFlash(e.actor, e.skill); if (e.mp !== undefined && e.maxMp) statusMp(esc(e.actor), e.mp, e.maxMp); if (speed !== 0) { fxCaption(`${e.actor} · ${e.skill}`, units[e.actor]?.side === 'e' ? 'e' : 'p'); fxLunge(e.actor, speed === 2); } logLine('sk', `${e.actor}의 [${e.skill}]`); return true;
-    case 'damage': if (speed !== 0) fxNumber(e.to, e.crit ? `${fmt(e.amount)}!` : fmt(e.amount), e.crit ? 'crit' : 'dmg'); setHp(e.to, e.hpLeft, e.maxHp, true); logLine(e.crit ? 'cr' : 'dm', `  ${e.from} → ${e.to} ${e.amount}${e.crit ? ' 치명타!' : ''}`); return true;
-    case 'evade': if (speed !== 0) fxNumber(e.to, 'MISS', 'miss'); logLine('st', `  ${e.to}이(가) 공격을 피했다`); return true;
+    case 'attack': if (speed !== 0) fxLunge(e.actor, speed === 2); lastAtk = e.actor; return false;
+    case 'skill': lastAtk = ''; skFlash(e.actor, e.skill); if (e.mp !== undefined && e.maxMp) statusMp(esc(e.actor), e.mp, e.maxMp); if (speed !== 0) { fxCaption(`${e.actor} · ${e.skill}`, units[e.actor]?.side === 'e' ? 'e' : 'p'); fxLunge(e.actor, speed === 2); } logLine('sk', `${e.actor}의 [${e.skill}]`); return true;
+    case 'damage': if (speed !== 0 && lastAtk === e.from) fxBasic(e.from, e.to, basicKind(e.from), !!e.crit, speed === 2); lastAtk = ''; if (speed !== 0) fxNumber(e.to, e.crit ? `${fmt(e.amount)}!` : fmt(e.amount), e.crit ? 'crit' : 'dmg'); setHp(e.to, e.hpLeft, e.maxHp, true); logLine(e.crit ? 'cr' : 'dm', `  ${e.from} → ${e.to} ${e.amount}${e.crit ? ' 치명타!' : ''}`); return true;
+    case 'evade': lastAtk = ''; if (speed !== 0) fxNumber(e.to, 'MISS', 'miss'); logLine('st', `  ${e.to}이(가) 공격을 피했다`); return true;
     case 'heal': if (speed !== 0) fxNumber(e.to, `+${fmt(e.amount)}`, 'heal'); setHp(e.to, e.hpLeft, e.maxHp, false); logLine('hl', `  ${e.to} +${e.amount} 회복`); return true;
     case 'status': logLine('st', `  ${e.to}: ${e.label}`); return true;
     case 'dot': setHp(e.to, e.hpLeft, e.maxHp, false); logLine('st', `  ${e.to} ${e.status === 'poison' ? '독' : '화상'} 피해 ${e.amount}`); return true;
     case 'stunned': logLine('st', `  ${e.who}은(는) 기절해 움직이지 못한다`); return true;
-    case 'death': if (units[e.who]?.side === 'e') { waveDead.push(e.who); if (EX?.rt) { const n = e.who, id = units[n].id; const box = document.getElementById(id); if (box) { box.classList.remove('walkin'); box.classList.add('fly'); } setTimeout(() => { document.getElementById(id)?.remove(); if (units[n]?.id === id) delete units[n]; }, 750); } } if (!EX?.rt || units[e.who]?.side !== 'e') setDead(e.who, true); else if (units[e.who]) units[e.who].dead = true; logLine('de', `  ${e.who} 쓰러짐`); return true;
+    case 'death': if (units[e.who]?.side === 'e') { waveDead.push(e.who); if (EX?.rt) { const n = e.who, id = units[n].id; const box = document.getElementById(id); if (box) { box.classList.remove('walkin'); box.classList.add('fly'); } setTimeout(() => { document.getElementById(id)?.remove(); if (units[n]?.id === id) delete units[n]; }, 750); } } if (!EX?.rt || units[e.who]?.side !== 'e') setDead(e.who, true); else if (units[e.who]) { units[e.who].dead = true; rtCompact(); } logLine('de', `  ${e.who} 쓰러짐`); return true;
     case 'special':
       if (e.text.includes('다시 일어선다')) { const m = e.text.match(/부활! (.+)이\(가\)/); setDead(m ? m[1] : e.who, false); }
       logLine('sp', `  ✦ ${e.who}: ${e.text}`); return true;

@@ -3193,7 +3193,11 @@ function viewCharModal(uid: string, as: 'modal' | 'hero' | 'skills' = 'modal') {
       <div class="mute small"><b class="cp">전투력 ${fmt(charPower(c))}</b> · ${GRADE_NAME[c.grade]} · ${esc(JOBS[c.jobId].name)} · Lv.${c.level}${c.transcend ? ` · 초월 ${c.transcend}/5` : c.awakening ? ` · 각성 ${c.awakening}/5` : ''}${c.transShard ? ` (초월 재료 ${c.transShard}/${TRANSCEND_NEED[c.transcend ?? 0]})` : ''}${merc ? ` · ${esc(merc.desc)}` : ''}</div></div>
       <button class="btn ghost sm" data-a="${as === 'modal' ? 'closeModal' : 'go'}" data-to="town" aria-label="닫기">${as === 'modal' ? '닫기' : '✕'}</button></div>
     ${as === 'skills' ? '' : `<div class="tabs" role="group" aria-label="캐릭터 정보" style="margin:4px 0 12px">${tabs.map(([k, n]) => `<button class="${charTab === k ? 'on' : ''}" data-a="charTab" data-v="${k}">${n}${k === 'trait' && canAdvance(c) && advOpts.length ? ' ⚡' : ''}</button>`).join('')}</div>`}
-    ${charTab === 'equip' ? `<div class="cmain">
+    ${charTab === 'equip' && as === 'hero' ? `${gearGrid(c, sel)}${slotDetail}
+      <div class="cstats hstats"><div class="cpow"><span class="small">전투력</span><b>${fmt(charPower(c))}</b></div>
+        ${STAT_KEYS.filter((k) => k !== 'crit').map((k) => `<div class="srow"><span>${STAT_LABEL[k]}</span><b>${fmt(Math.round(stats[k]))}</b></div>`).join('')}
+        <div class="srow"><span>치명타 확률</span><b>${Math.min(100, Math.round(stats.crit))}%</b></div><div class="srow"><span>치명타 피해</span><b>${Math.round(150 + extra.critDmg * 100)}%</b></div></div>
+      ${setStatus(c)}` : charTab === 'equip' ? `<div class="cmain">
       <div class="ccol">${(['hat', 'armor', 'bottom', 'weapon'] as EquipSlot[]).map(slotBtn).join('')}</div>
       <div class="cstage"><div class="cfig">${avatar(c, 132)}</div><b>${esc(c.name)}</b><span class="small mute">${esc(JOBS[c.jobId].name)} · Lv.${c.level}</span>
         <div class="bar xp" style="width:100%" title="경험치 ${fmt(c.exp)} / ${fmt(expToNext(c.level))}"><i style="width:${pctW(c.exp, expToNext(c.level))}"></i></div>
@@ -3416,26 +3420,26 @@ function ensureLook(s: G.GameState) {
   G.huntState(s).on = true;
 }
 const SLOT_SHORT: Record<EquipSlot, string> = { weapon: '무기', hat: '모자', armor: '상의', bottom: '하의', accessory: '목걸이', ring1: '반지', ring2: '반지' };
-/** 홈 아래: 장비 칸 판 + 램프 (버섯커 키우기식) */
-function gearPanel() {
-  const s = S!, me = G.hero(s);
-  if (!me) return '';
-  const g = G.gachaState(s), need = G.gachaNeed(g.lv);
+/** 장비 칸 판 (버섯커식, 영웅 → 장비): 아이콘·등급 테두리·장비 Lv·칸 강화 +N. 누르면 아래에 그 칸 자세히 */
+function gearGrid(c: Character, sel: EquipSlot | null) {
   const cell = (sl: EquipSlot) => {
-    const e = me.equipment[sl], lv = me.slotEnh?.[sl]?.lv ?? 0;
-    return `<button class="gslot ${e ? `r${e.rarity}` : 'gnone'}" data-a="gearSlot" data-v="${sl}" aria-label="${SLOT_SHORT[sl]}${e ? ` ${esc(EQUIP_BY_ID[e.baseId].name)}` : ' 비어 있음'}">${e ? equipIcon(e, 34) : `<span>${SLOT_SHORT[sl]}</span>`}${e?.ilv ? `<em>Lv.${e.ilv}</em>` : ''}${lv ? `<b>+${lv}</b>` : ''}</button>`;
+    const e = c.equipment[sl], lv = c.slotEnh?.[sl]?.lv ?? 0;
+    return `<button class="gslot ${e ? `r${e.rarity}` : 'gnone'} ${sel === sl ? 'on' : ''}" data-a="charSlot" data-v="${sl}" aria-pressed="${sel === sl}" aria-label="${SLOT_SHORT[sl]}${e ? ` ${esc(EQUIP_BY_ID[e.baseId].name)}` : ' 비어 있음'}">${e ? equipIcon(e, 34) : `<span>${SLOT_SHORT[sl]}</span>`}${e?.ilv ? `<em>Lv.${e.ilv}</em>` : ''}${lv ? `<b>+${lv}</b>` : ''}</button>`;
   };
-  const pet = G.activePet(s);
-  return `<div class="gearp">
-    <div class="ggrid">${EQUIP_SLOTS.map(cell).join('')}<button class="gslot pet" data-a="go" data-to="pets">${pet ? `<span>${esc(PET_BY_ID[pet.kind].name)}</span>` : '<span>펫</span>'}</button></div>
-    <div class="lamprow">
-      <button class="lbtn ${lampAuto ? 'on' : ''}" data-a="lampAuto" aria-pressed="${lampAuto}">자동</button>
-      <button class="lamp ${(s.lamp ?? 0) > 0 ? 'ready' : ''}" data-a="lampRub" data-hold="1" aria-label="램프 문지르기 (남은 ${s.lamp ?? 0}회)"><span class="limg" aria-hidden="true"></span><b>${fmt(s.lamp ?? 0)}</b><small>Lv.${g.lv}</small></button>
-      <button class="lxp" data-a="lampOdds" title="램프 레벨별 등급 확률 보기">${g.lv < G.GACHA_MAX ? `<span>진급</span><i><i style="width:${pctW(g.exp, need)}"></i></i><small>${g.exp}/${need} · 확률 ▸</small>` : '<span>최대 · 확률 ▸</span>'}</button>
-    </div>
-  </div>`;
+  const pet = S ? G.activePet(S) : null;
+  return `<div class="ggrid">${EQUIP_SLOTS.map(cell).join('')}<button class="gslot pet" data-a="go" data-to="pets"><span>${pet ? esc(PET_BY_ID[pet.kind].name) : '펫'}</span></button></div>`;
 }
-function homeBits() { return `<div class="homeq">${questPanel()}</div>${gearPanel()}`; }
+/** 홈: 램프 줄 (자동 · 램프 · 진급) */
+function lampPanel() {
+  const s = S!;
+  const g = G.gachaState(s), need = G.gachaNeed(g.lv);
+  return `<div class="gearp lamponly"><div class="lamprow">
+      <button class="lbtn ${lampAuto ? 'on' : ''}" data-a="lampAuto" aria-pressed="${lampAuto}">자동</button>
+      <button class="lamp ${(s.lamp ?? 0) > 0 ? 'ready' : ''}" data-a="lampRub" data-hold="1" aria-label="램프 문지르기 (남은 ${s.lamp ?? 0}회)"><span class="limg" aria-hidden="true"></span><b>${fmt(s.lamp ?? 0)}</b><small>램프 Lv.${g.lv}</small></button>
+      <button class="lxp" data-a="lampOdds" title="램프 레벨별 등급 확률 보기">${g.lv < G.GACHA_MAX ? `<span>진급</span><i><i style="width:${pctW(g.exp, need)}"></i></i><small>${g.exp}/${need} · 확률 ▸</small>` : '<span>최대 · 확률 ▸</span>'}</button>
+    </div></div>`;
+}
+function homeBits() { return `<div class="homeq">${questPanel()}</div>${lampPanel()}`; }
 /** 램프 문지르기: 장비 1개 → 비교 창 (자동이면 알아서 장착·분해) */
 let lampAuto = false, lampT = 0;
 function lampRub() {
@@ -3484,10 +3488,9 @@ function viewLampModal() {
   </div></div>`;
 }
 const TABS: [Screen, string, string, Screen[]][] = [
-  ['hero', 'hero', '영웅', ['hero']],
+  ['hero', 'hero', '영웅', ['hero', 'smith', 'refinery', 'forge']],
   ['training', 'growth', '성장', ['training']],
   ['skills', 'skill', '스킬', ['skills']],
-  ['smith', 'gear', '장비', ['smith', 'refinery', 'forge']],
   ['gate', 'dungeon', '던전', ['gate', 'tower', 'daily', 'carddun', 'raid', 'raid4', 'world', 'duel', 'multi']],
   ['shop', 'shop', '상점', ['shop']],
 ];

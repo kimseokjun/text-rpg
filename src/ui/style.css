@@ -1364,3 +1364,12 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .otbl tbody th{text-align:left;color:#c8b090}
 .otbl tr.me{background:#3a2a10;outline:1px solid #ffe08a}
 .otbl .r1{color:#c8c8c8}.otbl .r2{color:#7ac87a}.otbl .r3{color:#6aa8ff}.otbl .r4{color:#c87aff}.otbl .r5{color:#ffb84a}
+/* 탭 5개 · 홈은 램프 줄만 (전투 크게) · 장비 칸 판은 영웅 탭 */
+.tabbar{grid-template-columns:repeat(5,1fr)}
+.shell{--lamph:84px;--bh:calc(100vh - var(--tabh) - var(--chath) - 64px - var(--lamph))}
+.gearp.lamponly{top:calc(var(--bh) + 64px);padding:6px 12px}
+.gearp.lamponly .lamprow{min-height:0;height:100%}
+.herosheet .ggrid{margin:0 0 8px}
+.gslot.on{outline:2px solid #ffe08a;outline-offset:-2px}
+.hstats{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;margin-top:8px}
+.hstats .cpow{grid-column:1 / -1}

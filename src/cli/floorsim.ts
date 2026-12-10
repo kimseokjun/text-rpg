@@ -31,6 +31,7 @@ export function standardParty(floor: number, levelOffset = 0, gearOffset = 0): C
       if (b) c.equipment[slot] = { uid: `${i}${slot}`, baseId: b.id, rarity, enhance: enh, failStack: 0, options: [] };
     }
     c.skillSlots = []; syncSkillSlots(c);
+    c.inf = floor; // 시즌 2 숫자 배율: 도전 층 기준
     return c;
   });
 }

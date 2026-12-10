@@ -195,7 +195,8 @@ export const REFINE_CHANCE = { normal: 5, elite: 25, boss: 100 };
 export const ENHANCE_RATE: number[] = [100, 92, 85, 77, 70, 60, 52, 45, 37, 30, 25, 18, 12, 8, 5];
 export const ENHANCE_PITY = 5; // 실패당 +5%p
 export const BLESSING_BONUS = 10;
-export const enhanceCost = (next: number) => ({ stone: Math.ceil(next / 2), gold: 50 * next * next });
+/** mult: 시즌 2 숫자 배율 (state/game.ts priceMult) */
+export const enhanceCost = (next: number, mult = 1) => ({ stone: Math.ceil(next / 2), gold: Math.round(50 * next * next * mult) });
 
 /** 버프 물약 */
 export interface PotionDef { id: string; name: string; price: number; mod: Modifier; unlockFloor: number }

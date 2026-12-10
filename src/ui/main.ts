@@ -75,8 +75,8 @@ const esc = (v: unknown) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;'
 /** 숫자 표시: 10만 이상은 만·억·조·경 단위로 줄인다 (시즌 2 큰 숫자) */
 const fmt = (n: number) => {
   const a = Math.abs(n);
-  if (a < 1e5) return Math.round(n).toLocaleString('ko-KR');
-  const U: [number, string][] = [[1e16, '경'], [1e12, '조'], [1e8, '억'], [1e4, '만']];
+  if (a < 1e4) return Math.round(n).toLocaleString('ko-KR');
+  const U: [number, string][] = [[1e20, '해'], [1e16, '경'], [1e12, '조'], [1e8, '억'], [1e4, '만']];
   const [v, u] = U.find(([v]) => a >= v)!;
   const x = n / v;
   return `${x >= 100 ? Math.round(x).toLocaleString('ko-KR') : x.toFixed(x >= 10 ? 1 : 2).replace(/\.?0+$/, '')}${u}`;
@@ -367,7 +367,8 @@ const POTION_COLOR: Record<string, string> = { p_str: '#d8443a', p_str2: '#ff3a2
 const potionIcon = (id: string, size = 30) => itemSprite('potion', { size, color: POTION_COLOR[id] ?? '#d8443a' });
 function equipLine(e: Equip, opts: { pot?: boolean } = {}) {
   const b = EQUIP_BY_ID[e.baseId];
-  const st = Object.entries(equipStats(e)).map(([k, v]) => `<span class="nw">${STAT_LABEL[k as StatKey]} +${Math.round(v as number)}${k === 'crit' ? '%p' : ''}</span>`).join(', ');
+  const pm = S ? G.priceMult(S) : 1, big = new Set(['hp', 'atk', 'mag', 'def', 'res']);
+  const st = Object.entries(equipStats(e)).map(([k, v]) => `<span class="nw">${STAT_LABEL[k as StatKey]} +${fmt((v as number) * (big.has(k) ? pm : 1))}${k === 'crit' ? '%p' : ''}</span>`).join(', ');
   const opt = opts.pot === false ? '' : potSummary(e);
   return `<span class="eico r${e.rarity}e ${b.set ? 'setico' : ''}">${equipIcon(e)}</span><span class="iname r${e.rarity}">${esc(b.name)}${e.enhance ? ` +${e.enhance}` : ''}</span>${b.set ? ` <span class="settag">${esc(SET_BY_ID[b.set].name)} 세트</span>` : ''} <span class="small mute">${RARITY_NAME[e.rarity]}${b.jobs ? ` · ${b.jobs.map((j) => JOBS[j].name).join('/')}` : ''}</span><div class="istat">${st}${opt ? ` · ${opt}` : ''}</div>`;
 }
@@ -471,7 +472,7 @@ function questPanel() {
   const i = s.questIdx ?? 0;
   if (!q) return `<div class="quest done"><b>🏆 모든 목표 달성!</b> <span class="small mute">이제 무한 탑 기록과 레이드에 도전하세요.</span></div>`;
   const ok = q.done(G.questView(s));
-  return `<div class="quest slim ${ok ? 'ready' : ''}" title="${esc(q.hint ?? '')}"><span class="small mute">목표 ${i + 1}/${QUESTS.length}</span><b>${ok ? '✔ ' : ''}${esc(q.title)}</b><span class="small mute qrw">${esc(rewardText(q.reward))}</span>
+  return `<div class="quest slim ${ok ? 'ready' : ''}" title="${esc(q.hint ?? '')}"><span class="small mute">목표 ${i + 1}/${QUESTS.length}</span><b>${ok ? '✔ ' : ''}${esc(q.title)}</b><span class="small mute qrw">${esc(rewardText(G.questReward(s, q.reward)))}</span>
     ${ok ? `<button class="btn sm" data-a="claimQuest">보상 받기</button>` : ''}</div>`;
 }
 /** 오늘의 할 일: 파견 보상 + 일일 미션 */
@@ -589,7 +590,7 @@ function refineCtl(e: Equip) {
 /** 강화 정보 한 줄 + 버튼 */
 function enhanceCtl(e: Equip) {
   if (e.enhance >= 15) return `<div class="ectl"><span class="small mute">최대 강화</span>${upgradeRow(e)}</div>`;
-  const cost = enhanceCost(e.enhance + 1);
+  const cost = enhanceCost(e.enhance + 1, G.priceMult(S!));
   const rate = enhanceRate(e, useBlessing);
   return `<div class="ectl"><span class="small mute">+${e.enhance}→+${e.enhance + 1} · 성공 <b class="${rate >= 50 ? 'okt' : rate >= 25 ? 'closet' : 'lowt'}">${rate}%</b> · 강화석 ${cost.stone} · ${fmt(cost.gold)}G${e.failStack ? ` · 천장 +${e.failStack * 5}%p` : ''}</span>
     <span class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-a="enhance" data-e="${esc(e.uid)}">강화</button>${[5, 10, 15].filter((t) => e.enhance < t).slice(0, 2).map((t) => `<button class="btn ghost sm" data-a="autoEnh" data-e="${esc(e.uid)}" data-v="${t}" title="성공할 때까지 자동으로 강화 (재료가 떨어지면 멈춤)">+${t}까지</button>`).join('')}</span>${upgradeRow(e)}</div>`;
@@ -1069,9 +1070,10 @@ function viewTraining() {
   const rows = GROWTH.map((g) => {
     const lv = s.growth?.[g.key] ?? 0;
     const maxed = g.max !== undefined && lv >= g.max;
-    const b = growthBuy(g, lv, want, s.gold);
-    const next = growthCost(g, lv);
-    const val = (x: number) => (g.per < 1 ? (x * g.per).toFixed(g.per < 0.1 ? 2 : 1) : fmt(x * g.per));
+    const pm = G.priceMult(s), b = growthBuy(g, lv, want, s.gold, pm);
+    const next = growthCost(g, lv, pm);
+    const flat = g.key === 'atk' || g.key === 'hp' || g.key === 'def';
+    const val = (x: number) => (flat ? fmt(x * g.per * pm) : (x * g.per).toFixed(g.per < 0.1 ? 2 : 1));
     return `<div class="grow"><div class="gi"><b>${esc(g.name)}</b> <span class="small mute">Lv.${fmt(lv)}${g.max ? ` / ${g.max}` : ''}</span>
         <div class="small">${esc(g.unit)} +${val(lv)}${maxed ? '' : ` → <b class="okt">+${val(lv + Math.max(1, b.n))}</b>`}</div></div>
       <button class="btn sm" data-a="growBuy" data-hold="1" data-v="${g.key}" ${maxed || !b.n ? 'disabled' : ''}>${maxed ? '최대' : b.n ? `+${b.n} · ${fmt(b.cost)}G` : `${fmt(next)}G 필요`}</button></div>`;
@@ -3523,7 +3525,7 @@ const TABS: [Screen, string, string, Screen[]][] = [
 function tabDot(to: Screen, s: G.GameState, me: Character | null) {
   if (!me) return false;
   if (to === 'hero') return canAdvance(me);
-  if (to === 'training') return GROWTH.some((g) => (g.max === undefined || (s.growth?.[g.key] ?? 0) < g.max) && growthCost(g, s.growth?.[g.key] ?? 0) <= s.gold);
+  if (to === 'training') return GROWTH.some((g) => (g.max === undefined || (s.growth?.[g.key] ?? 0) < g.max) && growthCost(g, s.growth?.[g.key] ?? 0, G.priceMult(s)) <= s.gold);
   if (to === 'skills') return unlockedSkills(me).some((id) => S2_SKILLS[id] && (me.skillLv?.[id] ?? 1) < G.SKILL_LV_MAX && (s.skillBooks ?? 0) >= G.skillLvCost(me.skillLv?.[id] ?? 1));
   if (to === 'gate') return DAILIES.some((d) => G.dailyOpen(s, d) && G.dailyLeft(s, d.id) > 0);
   return false;

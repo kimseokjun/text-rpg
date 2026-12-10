@@ -108,7 +108,8 @@ export class Raid4Battle {
   constructor(members: R4Member[], readonly diff: R4Diff, seed: number, tune = R4_TUNE, readonly bossId: R4BossId = 'abaddon') {
     const shared = partyMods(members.map((m) => m.char));
     const party = members.map((m) => {
-      const c = fromCharacter(m.char, [...shared, ...m.mods]);
+      // 레이드는 숫자 배율 없이 (보스가 고정 층 기준)
+      const c = fromCharacter({ ...m.char, inf: 1 }, [...shared, ...m.mods]);
       c.id = `${m.owner.slice(0, 8)}_${c.id}`;
       this.owners[c.id] = { owner: m.owner, ownerName: m.ownerName };
       return c;

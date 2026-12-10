@@ -94,6 +94,8 @@ export interface RtState { t: number; ctx: BattleContext; next: Map<Combatant, n
 
 export class Expedition {
   readonly party: Combatant[];
+  /** 파티 숫자 배율 기준 층 (일일·탑·균열 몹을 여기에 맞춤) */
+  readonly pinf: number;
   floor: number;
   loot: Loot = { gold: 0, exp: 0, stones: 0, blessings: 0, refineStones: 0, shards: 0, cores: 0, equips: [] };
   bossesKilled: string[] = [];
@@ -112,6 +114,7 @@ export class Expedition {
       .filter(Boolean) as Modifier[];
     const shared = [...partyMods(chars), ...potionMods, ...(settings.petMods ?? [])];
     this.party = chars.map((c) => fromCharacter(c, shared));
+    this.pinf = Math.max(1, ...chars.map((c) => c.inf ?? 1));
     // 시작 HP 지정 (현재 게임에서는 미사용: 마을 귀환 시 전원 회복)
     for (const p of this.party) {
       const pct = hpPct[p.id];
@@ -183,8 +186,8 @@ export class Expedition {
         // 일일 던전: 웨이브마다 2~4마리, 마지막 웨이브에 수호자(엘리트)
         const n = this.rng.int(2, Math.min(4, 2 + Math.ceil(this.settings.daily!.stage / 4)));
         const tune = DAILY_TUNE[dd.id]?.[this.settings.daily!.stage - 1] ?? 1;
-        enemies = Array.from({ length: n }, () => fromMonster(MONSTERS[this.rng.pick(dd.pool)], f, tune));
-        if (w === waves) { elite = true; enemies[0] = fromMonster(MONSTERS[dd.elite], f, tune); }
+        enemies = Array.from({ length: n }, () => fromMonster(MONSTERS[this.rng.pick(dd.pool)], f, tune, this.pinf));
+        if (w === waves) { elite = true; enemies[0] = fromMonster(MONSTERS[dd.elite], f, tune, this.pinf); }
       } else if (zoneBoss) {
         // 시즌 2: 보스는 혼자 나온다 (단순하게)
         enemies = [fromMonster(MONSTERS[zone.boss.id], f)];
@@ -218,7 +221,7 @@ export class Expedition {
       nameUnique(enemies);
       const bossWave = zoneBoss || (floorBoss && w === waves);
       log.push({ t: 'wave', floor: f, wave: w, enemies: enemies.map(snap), elite, boss: bossWave });
-      const ctx: BattleContext = { rng: this.rng, log, party: this.party, enemies, round: 0, hasBoss: bossWave, floor: f, rep: this.report, pet: this.settings.pet, manual: manual ? this.manual : undefined };
+      const ctx: BattleContext = { rng: this.rng, log, party: this.party, enemies, round: 0, hasBoss: bossWave, floor: f, infFloor: this.daily ? this.pinf : f, rep: this.report, pet: this.settings.pet, manual: manual ? this.manual : undefined };
       const win = ctx.manual ? yield* runBattleSteps(ctx) : runBattle(ctx);
       if (!this.daily) this.collect(ctx.enemies.filter((e) => !e.alive), f);
       if (!win) {
@@ -421,17 +424,17 @@ export class Expedition {
     let enemies: Combatant[];
     if (isTowerBoss(t)) {
       const b = towerBoss(t);
-      enemies = [fromMonster(MONSTERS[b.id], F, tune * towerBossMult(t)), ...b.adds.map((id) => fromMonster(MONSTERS[id], F, tune * towerBossMult(t)))];
+      enemies = [fromMonster(MONSTERS[b.id], F, tune * towerBossMult(t), this.pinf), ...b.adds.map((id) => fromMonster(MONSTERS[id], F, tune * towerBossMult(t), this.pinf))];
     } else {
       const n = Math.min(4, 2 + Math.floor(t / 15) + rng.int(0, 1));
-      enemies = [fromMonster(MONSTERS[rng.pick(TOWER_ELITES)], F, tune * 0.6), ...Array.from({ length: n - 1 }, () => fromMonster(MONSTERS[rng.pick(TOWER_POOL)], F, tune))];
+      enemies = [fromMonster(MONSTERS[rng.pick(TOWER_ELITES)], F, tune * 0.6, this.pinf), ...Array.from({ length: n - 1 }, () => fromMonster(MONSTERS[rng.pick(TOWER_POOL)], F, tune, this.pinf))];
     }
     const g = towerGimmick(t);
     g.apply(enemies);
     nameUnique(enemies);
     log.push({ t: 'wave', floor: t, wave: 1, enemies: enemies.map(snap), elite: !isTowerBoss(t), boss: isTowerBoss(t) });
     log.push({ t: 'special', who: `${t}층`, text: `${g.icon} ${g.name} — ${g.desc}` });
-    const ctx = { rng: this.rng, log, party: this.party, enemies, round: 0, hasBoss: enemies.some((e) => e.tags.has('boss')), floor: F, rep: this.report, pet: this.settings.pet };
+    const ctx = { rng: this.rng, log, party: this.party, enemies, round: 0, hasBoss: enemies.some((e) => e.tags.has('boss')), floor: F, infFloor: this.pinf, rep: this.report, pet: this.settings.pet };
     const win = runBattle(ctx);
     if (!win) { this.finish(this.party.some((c) => c.alive) ? 'timeout' : 'wipe'); return { floor: t, win: false, log }; }
     this.towerCleared = t;
@@ -452,20 +455,20 @@ export class Expedition {
     let enemies: Combatant[];
     if (t === RIFT_FLOORS) {
       const bt = (DIFF_TUNE[zone.boss.floor] ?? 1) * RIFT_TUNE.boss * K;
-      enemies = [fromMonster(MONSTERS[zone.boss.id], F, bt), ...zone.boss.adds.map((id) => fromMonster(MONSTERS[id], F, bt))];
+      enemies = [fromMonster(MONSTERS[zone.boss.id], F, bt, this.pinf), ...zone.boss.adds.map((id) => fromMonster(MONSTERS[id], F, bt, this.pinf))];
     } else if (t === 5) {
-      enemies = [fromMonster(MONSTERS[zone.elite], F, baseTune * RIFT_TUNE.elite * K), fromMonster(MONSTERS[zone.elite], F, baseTune * RIFT_TUNE.elite * K), fromMonster(MONSTERS[this.rng.weighted(zone.pool, (p) => p.weight).id], F, baseTune * ramp)];
+      enemies = [fromMonster(MONSTERS[zone.elite], F, baseTune * RIFT_TUNE.elite * K, this.pinf), fromMonster(MONSTERS[zone.elite], F, baseTune * RIFT_TUNE.elite * K, this.pinf), fromMonster(MONSTERS[this.rng.weighted(zone.pool, (p) => p.weight).id], F, baseTune * ramp, this.pinf)];
     } else {
       const n = this.rng.int(2, t >= 6 ? 4 : 3);
-      enemies = Array.from({ length: n }, () => fromMonster(MONSTERS[this.rng.weighted(zone.pool, (p) => p.weight).id], F, baseTune * ramp));
-      if (this.rng.chance(15)) enemies[0] = fromMonster(MONSTERS[zone.elite], F, baseTune * RIFT_TUNE.elite * K);
+      enemies = Array.from({ length: n }, () => fromMonster(MONSTERS[this.rng.weighted(zone.pool, (p) => p.weight).id], F, baseTune * ramp, this.pinf));
+      if (this.rng.chance(15)) enemies[0] = fromMonster(MONSTERS[zone.elite], F, baseTune * RIFT_TUNE.elite * K, this.pinf);
     }
     const g = t >= 3 && t !== RIFT_FLOORS ? GIMMICKS[1 + this.rng.int(0, GIMMICKS.length - 2)] : null;
     if (g) g.apply(enemies);
     nameUnique(enemies);
     log.push({ t: 'wave', floor: t, wave: 1, enemies: enemies.map(snap), elite: t === 5, boss: t === RIFT_FLOORS });
     if (g) log.push({ t: 'special', who: `카드 던전 ${t}층`, text: `${g.icon} ${g.name} — ${g.desc}` });
-    const ctx = { rng: this.rng, log, party: this.party, enemies, round: 0, hasBoss: enemies.some((e) => e.tags.has('boss')), floor: F, rep: this.report, pet: this.settings.pet };
+    const ctx = { rng: this.rng, log, party: this.party, enemies, round: 0, hasBoss: enemies.some((e) => e.tags.has('boss')), floor: F, infFloor: this.pinf, rep: this.report, pet: this.settings.pet };
     const win = runBattle(ctx);
     this.collect(ctx.enemies.filter((e) => !e.alive), F);
     if (!win) { this.finish(this.party.some((c) => c.alive) ? 'timeout' : 'wipe'); return { floor: t, win: false, log }; }
@@ -513,7 +516,7 @@ export class Expedition {
       if (d.id === 'treasureGoblin') {
         // 잡으면 대박: 골드 대량 + 강화석·제련석, 확률로 룬석·카드 팩
         const sc = rewardScale(f);
-        this.loot.gold += Math.round(900 * sc * this.goldMult);
+        this.loot.gold += Math.round(900 * sc * this.goldMult * (m.inf ?? 1));
         this.loot.stones += 5 + Math.floor(f / 5); this.loot.refineStones += 2 + Math.floor(f / 20);
         if (this.rng.chance(50)) this.loot.runes = (this.loot.runes ?? 0) + 2;
         if (this.rng.chance(20)) this.loot.cardPacks = (this.loot.cardPacks ?? 0) + 1;
@@ -525,7 +528,7 @@ export class Expedition {
       const sc = boss ? Math.sqrt(rewardScale(f)) : rewardScale(f);
       const low = lowFloorRate(f, this.settings.bestFloor);
       this.loot.exp += d.exp * sc * low;
-      this.loot.gold += d.gold * sc * this.goldMult * low;
+      this.loot.gold += d.gold * sc * this.goldMult * low * (m.inf ?? 1);
       if (this.settings.rift) continue; // 카드 던전: 몬스터는 골드·경험치만
       if (boss) { this.loot.stones += 3 + Math.floor(f / 2); this.loot.blessings += 1 + Math.floor(f / 20); if (f > 70) this.loot.ess = (this.loot.ess ?? 0) + (f >= 80 ? 25 : 10); }
       else if (elite) { if (this.rng.chance(STONE_CHANCE(f).elite)) this.loot.stones += 1; if (this.rng.chance(BLESS_CHANCE(f).elite)) this.loot.blessings += 1; }

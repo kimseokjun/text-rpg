@@ -1,3 +1,4 @@
+import { inf, deflate } from './inflate';
 import { MONSTERS, defComp, difficulty, floorLevel, refStats, type MonsterDef } from '../data/monsters';
 import { S2_LINES } from '../data/s2skills';
 import { S2_CURVE, S2_SHAPE } from '../data/s2curve';
@@ -28,6 +29,8 @@ export interface Combatant {
   id: string;
   name: string;
   side: 'party' | 'enemy';
+  /** 시즌 2 숫자 배율 (몹: 이 배율로 골드도 커짐) */
+  inf?: number;
   base: Stats;            // 전투 밖 최종 스탯
   extra: Extras;
   conditional: Modifier[];
@@ -76,7 +79,8 @@ let monSeq = 0;
 const S2_NO_GIMMICK = new Set<string>(['bulwark', 'rampage', 'mender']);
 const S2_BOSS_STATS: Stats = { hp: 7, mp: 0, atk: 1.3, mag: 1.3, def: 1, res: 1, agi: 1, crit: 5 };
 export const S2_MON = { hp: 0.11, dmg: 0.15 };
-export function fromMonster(def: MonsterDef, floor: number, tune?: number): Combatant {
+/** infFloor: 숫자 배율 기준 층 (기본 = floor. 일일·탑·균열은 파티 배율에 맞춤) */
+export function fromMonster(def: MonsterDef, floor: number, tune?: number, infFloor = floor): Combatant {
   const ref = refStats(floorLevel(floor));
   const d0 = difficulty(floor, tune);
   const k = S2_CURVE[floor] ?? 1;
@@ -90,10 +94,13 @@ export function fromMonster(def: MonsterDef, floor: number, tune?: number): Comb
     hp: st.hp * ref.hp * d.hp, mp: 0, atk: st.atk * ref.atk * d.dmg, mag: st.mag * ref.mag * d.dmg, def: st.def * ref.def, res: st.res * ref.res,
     agi: st.agi * ref.agi, crit: st.crit,
   };
+  // 시즌 2 숫자 인플레이션 (층 배율)
+  const kf = inf(infFloor);
+  base.hp *= kf; base.atk *= kf; base.mag *= kf; base.def *= kf; base.res *= kf;
   const maxHp = Math.round(base.hp);
   return {
     id: `${def.id}#${monSeq++}`, name: def.name, side: 'enemy', base, extra: zeroExtras(), conditional: [],
-    hp: maxHp, maxHp, mp: 0, maxMp: 0, buffs: [], status: {}, taunt: 0, slots: boss ? [] : def.skills, cds: {}, skillChance: boss ? 0 : def.skillChance,
+    inf: kf, hp: maxHp, maxHp, mp: 0, maxMp: 0, buffs: [], status: {}, taunt: 0, slots: boss ? [] : def.skills, cds: {}, skillChance: boss ? 0 : def.skillChance,
     attackScale: boss ? 'atk' : def.attackScale, evadeBase: def.evade ?? 0, tags: new Set(def.tags), alive: true, flags: {}, mdef: def,
     // 시즌 2: 보스 기믹(결계·광폭·치유) 없이 단순하게 — 더 센 몬스터일 뿐
     passives: new Set((def.passives ?? []).filter((p) => !S2_NO_GIMMICK.has(p))), lvl: floorLevel(floor), dmgComp: defComp(floor),
@@ -146,6 +153,8 @@ export interface BattleContext {
   hit?: { mag: boolean; bulwark: boolean };
   /** 친구 결투: 양쪽 모두 캐릭터 → 같은 규칙 */
   pvp?: boolean;
+  /** 숫자 배율 기준 층 (소환용, 없으면 floor) */
+  infFloor?: number;
   /** 시즌 2 실시간 사냥: 먼저 도착한(맨 앞) 적부터 때림 */
   front?: boolean;
   /** 시즌 2 펫 전투 보조: 라운드 끝마다 주인 공격력 × power로 적 하나를 친다 */
@@ -538,7 +547,7 @@ function useSkill(ctx: BattleContext, c: Combatant, sk0: SkillDef) {
         const def = MONSTERS[e.monsterId];
         const summoned: Combatant[] = [];
         for (let i = 0; i < e.count; i++) {
-          const m = fromMonster(def, ctx.floor);
+          const m = fromMonster(def, ctx.floor, undefined, ctx.infFloor ?? ctx.floor);
           ctx.enemies.push(m);
           summoned.push(m);
         }
@@ -592,7 +601,7 @@ export function dealDamage(ctx: BattleContext, a: Combatant, t: Combatant, e: Ex
     return;
   }
   // 파티원이 맞을 때: 방어·마저 비율 감소 (몬스터 레벨 기준) / 몬스터가 맞을 때: 기존 차감식
-  let dmg = (t.side === 'party' || (ctx.pvp && t.char) ? raw * mitigation(defVal, a.lvl ?? a.char?.level ?? 1) * (a.dmgComp ?? 1) : Math.max(raw * 0.15, raw - defVal * 0.5)) * rng.range(0.9, 1.1);
+  let dmg = (t.side === 'party' || (ctx.pvp && t.char) ? raw * mitigation(t.char ? deflate(defVal, t.char.inf) : defVal, a.lvl ?? a.char?.level ?? 1) * (a.dmgComp ?? 1) : Math.max(raw * 0.15, raw - defVal * 0.5)) * rng.range(0.9, 1.1);
   if (ctx.pvp) dmg *= PVP_DMG;
   const crit = sure || rng.chance(sa.stats.crit + (e.critBonus ?? 0));
   a.flags.firstHitDone = true;
@@ -637,8 +646,10 @@ export function applyHpLoss(ctx: BattleContext, t: Combatant, dmg: number, src: 
   }
   // 마나 실드
   if (t.buffs.some((b) => b.flag === 'manaShield') && t.mp > 0) {
-    const absorbed = Math.min(t.mp, dmg);
-    t.mp -= absorbed;
+    // MP는 숫자 배율을 받지 않으므로 MP 1 = 배율만큼의 피해
+    const k = inf(t.char?.inf);
+    const absorbed = Math.min(t.mp * k, dmg);
+    t.mp -= absorbed / k;
     dmg -= absorbed;
     if (absorbed) log.push({ t: 'special', who: t.name, text: `마나 실드가 ${Math.round(absorbed)} 피해를 흡수` });
   }

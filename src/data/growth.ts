@@ -36,13 +36,14 @@ export const GROWTH: GrowthDef[] = [
 export const GROWTH_BY_KEY = Object.fromEntries(GROWTH.map((g) => [g.key, g])) as Record<GrowthKey, GrowthDef>;
 
 /** lv → lv+1 비용 */
-export const growthCost = (g: GrowthDef, lv: number) => Math.round(g.base * (1 + lv * 0.1) * Math.pow(g.rate, lv));
+/** mult: 시즌 2 숫자 배율 (state/game.ts priceMult) */
+export const growthCost = (g: GrowthDef, lv: number, mult = 1) => Math.round(g.base * (1 + lv * 0.1) * Math.pow(g.rate, lv) * mult);
 
 /** 지금 레벨에서 n번(또는 골드가 허락하는 만큼) 올릴 때: 실제로 올리는 횟수와 총비용 */
-export function growthBuy(g: GrowthDef, lv: number, want: number, gold: number): { n: number; cost: number } {
+export function growthBuy(g: GrowthDef, lv: number, want: number, gold: number, mult = 1): { n: number; cost: number } {
   let n = 0, cost = 0;
   while (n < want && (g.max === undefined || lv + n < g.max)) {
-    const c = growthCost(g, lv + n);
+    const c = growthCost(g, lv + n, mult);
     if (cost + c > gold) break;
     cost += c; n++;
   }

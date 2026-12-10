@@ -1,3 +1,4 @@
+import { inf } from '../core/inflate';
 import { advanceJob, canAdvance, createHero, gainExp, levelCap, newUid, syncSkillSlots, unlockedSkills } from '../core/character';
 import { tierOfIlv } from '../core/stats';
 import { expToNext, finalStats, partyMods } from '../core/stats';
@@ -24,7 +25,7 @@ import { GROWTH_BY_KEY, growthBuy, growthMods, type GrowthKey } from '../data/gr
 import { SKILLS } from '../data/skills';
 import { AWAKEN_COST, CARD_BY_ID, CARD_SETS, DECK_SIZE, cardValue, MAX_AWAKEN, cardMods, openPack, type OwnedCard } from '../data/cards';
 import { MERC_BY_ID } from '../data/mercenaries';
-import { QUESTS, rewardText, type QuestView } from '../data/quests';
+import { QUESTS, rewardText, type QuestView, type QuestReward } from '../data/quests';
 import { TOWER_UNLOCK, towerGimmick, towerReward } from '../data/tower';
 import { rowOf } from '../core/combat';
 import { diagnose, type Report } from '../core/report';
@@ -235,6 +236,13 @@ export const hero = (s: GameState) => s.roster.find((c) => c.isHero);
 /** 길드 기준 레벨: 단원 중 최고 레벨 (모집 레벨·새로고침 비용 기준) */
 export const leadLevel = (s: GameState) => Math.max(1, ...s.roster.map((c) => c.level));
 export const byUid = (s: GameState, uid: string) => s.roster.find((c) => c.uid === uid);
+/** 시즌 2 숫자 배율: 캐릭터 기준 층 = 최고 층 + 1 (최전선에서 몹과 같은 배율) */
+export function syncInf(s: GameState) {
+  const f = Math.min(MAX_FLOOR, (s.maxFloor ?? 0) + 1);
+  for (const c of s.roster) c.inf = f;
+}
+/** 골드 값 배율 (성장·강화·강화석): 캐릭터 배율과 같게 → 몹 골드와 함께 커짐 */
+export const priceMult = (s: GameState) => inf(Math.min(MAX_FLOOR, (s.maxFloor ?? 0) + 1));
 export const partyChars = (s: GameState) => s.party.map((u) => byUid(s, u)).filter(Boolean) as Character[];
 /** 시작 가능한 층: 1 ~ (클리어한 최고 층 + 1) */
 export const maxStartFloor = (s: GameState) => Math.min(MAX_FLOOR, s.maxFloor + 1);
@@ -671,7 +679,7 @@ export function enhanceEquip(s: GameState, equipUid: string, useBlessing: boolea
   if (!f) return fail('장비를 찾을 수 없습니다');
   if (!f.owner) return fail('강화는 칸에 붙어요 · 끼고 있는 장비에서 강화하세요');
   if (f.e.enhance >= 15) return fail('이미 최대 강화입니다');
-  const cost = enhanceCost(f.e.enhance + 1);
+  const cost = enhanceCost(f.e.enhance + 1, priceMult(s));
   if (s.stones < cost.stone) return fail('강화석이 부족합니다');
   if (s.gold < cost.gold) return fail('골드가 부족합니다');
   if (useBlessing && s.blessings < 1) return fail('축복 주문서가 없습니다');
@@ -696,7 +704,7 @@ export function autoEnhance(s: GameState, equipUid: string, target: number, useB
   const start = f.e.enhance;
   let tries = 0, stones = 0, gold = 0, bless = 0, stop = '';
   while (f.e.enhance < target && tries < 500) {
-    const cost = enhanceCost(f.e.enhance + 1);
+    const cost = enhanceCost(f.e.enhance + 1, priceMult(s));
     const ub = useBlessing && s.blessings > 0;
     if (s.stones < cost.stone) { stop = '강화석 부족'; break; }
     if (s.gold < cost.gold) { stop = '골드 부족'; break; }
@@ -800,7 +808,7 @@ export function buyPack(s: GameState, n: number): Result {
   return { ok: true, msg: `신비 카드 팩 ${k}개 구매 (카드 보관함에서 개봉)` };
 }
 
-export const stonePrice = (s: GameState) => 80 + 40 * shopTier(s) * shopTier(s);
+export const stonePrice = (s: GameState) => Math.round((80 + 40 * shopTier(s) * shopTier(s)) * priceMult(s));
 export function buyStones(s: GameState, n: number): Result {
   const k = Math.min(n, s.stoneStock);
   if (k <= 0) return fail('오늘 강화석은 다 팔렸어요. 탐험에서 돌아오면 다시 들어와요');
@@ -819,7 +827,7 @@ export function buyGrowth(s: GameState, key: GrowthKey, want: number): Result {
   if (!g) return fail('알 수 없는 성장');
   const lv = s.growth?.[key] ?? 0;
   if (g.max !== undefined && lv >= g.max) return fail('이미 최대 레벨이에요');
-  const { n, cost } = growthBuy(g, lv, want, s.gold);
+  const { n, cost } = growthBuy(g, lv, want, s.gold, priceMult(s));
   if (!n) return fail('골드가 부족합니다');
   s.gold -= cost;
   s.growth = { ...s.growth, [key]: lv + n };
@@ -1122,6 +1130,7 @@ export function finishExpedition(s: GameState, ex: Expedition): ExpeditionSummar
   if (ex.settings.hunt) for (let f = s.maxFloor + 1; f <= reached; f++) s.gems = (s.gems ?? 0) + (zoneOf(f).boss.floor === f ? GEM_GAIN.zoneBoss : GEM_GAIN.floorBoss);
   if (dly && ex.floorsCleared > 0) s.gems = (s.gems ?? 0) + GEM_GAIN.daily;
   s.maxFloor = Math.max(s.maxFloor, reached);
+  syncInf(s);
   const bosses = ex.bossesKilled.filter((b) => !s.bossesKilled.includes(b));
   for (const b of bosses) {
     s.bossesKilled.push(b);
@@ -1199,6 +1208,7 @@ export function migrate(raw: any): GameState | null {
     convertCritLines(e.options, b.slot, b.tier, e.pot ?? 1, false);
     convertCritLines(e.add, b.slot, b.tier, e.addG ?? 1, true);
   }
+  syncInf(s);
   return s;
 }
 
@@ -1287,11 +1297,13 @@ export function questView(s: GameState): QuestView {
 }
 const allEquipsOf = (s: GameState) => [...s.inventory, ...s.roster.flatMap((c) => Object.values(c.equipment).filter(Boolean) as Equip[])];
 export const currentQuest = (s: GameState) => QUESTS[s.questIdx ?? 0];
+/** 목표 골드 보상은 숫자 배율만큼 (받을 때 기준) */
+export const questReward = (s: GameState, r: QuestReward): QuestReward => (r.gold ? { ...r, gold: Math.round(r.gold * priceMult(s)) } : r);
 export function claimQuest(s: GameState): Result {
   const q = currentQuest(s);
   if (!q) return fail('모든 목표를 달성했어요');
   if (!q.done(questView(s))) return fail('아직 달성하지 않았어요');
-  const r = q.reward;
+  const r = questReward(s, q.reward);
   s.gold += r.gold ?? 0; s.stones += r.stones ?? 0; s.blessings += r.blessings ?? 0; s.refineStones += r.refineStones ?? 0; s.cores += r.cores ?? 0;
   let extra = '';
   if (r.egg) { const p = addPet(s, hatch(rngOf(s), r.egg as Grade)); extra = ` · ${PET_GRADE_NAME[p.grade]} ${PET_BY_ID[p.kind].name} 부화!`; }
@@ -1479,7 +1491,7 @@ export const IDLE_CAP_H = 12;
 export function idleRate(s: GameState) {
   const f = Math.max(1, Math.min(50, s.maxFloor || 1));
   const sc = rewardScale(f);
-  return { floor: f, gold: Math.round(800 * sc), exp: Math.round(900 * sc), stones: 2 + Math.floor(f / 8) };
+  return { floor: f, gold: Math.round(800 * sc * inf(Math.min(MAX_FLOOR, s.maxFloor || 1))), exp: Math.round(900 * sc), stones: 2 + Math.floor(f / 8) };
 }
 export function idlePending(s: GameState, now = Date.now()) {
   if (!s.idleAt) return { hours: 0, gold: 0, exp: 0, stones: 0 };

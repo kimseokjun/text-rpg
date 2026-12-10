@@ -2,6 +2,7 @@ import { setBonusMods } from '../data/sets';
 import { BASE_LV1, GROWTH, JOBS } from '../data/jobs';
 import { EQUIP_BY_ID, ENHANCE_STEP, RARITY_MULT, enhanceFlat } from '../data/items';
 import { TRAITS } from '../data/traits';
+import { inf } from './inflate';
 import type { Character, Equip, ExtraKey, Grade, Modifier, Passive, StatKey, Stats } from './types';
 
 export const STAT_KEYS: StatKey[] = ['hp', 'mp', 'atk', 'mag', 'def', 'res', 'agi', 'crit'];
@@ -123,6 +124,9 @@ export function finalStats(c: Character, extraMods: Modifier[] = []) {
   }
   const mods = collectMods(c);
   const { stats, extra } = applyMods(base, [...mods.self, ...extraMods]);
+  // 시즌 2 숫자 인플레이션
+  const k = inf(c.inf);
+  if (k !== 1) { stats.hp *= k; stats.atk *= k; stats.mag *= k; stats.def *= k; stats.res *= k; }
   return { stats, extra, mods };
 }
 

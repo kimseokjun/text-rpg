@@ -192,6 +192,8 @@ export interface Character {
   cos?: Partial<Record<'cape' | 'aura' | 'plate' | 'ent', string>>;
   /** 시즌 2 칸 강화: 장비를 바꿔 껴도 칸의 강화 단계·천장은 그대로 (끼는 장비에 옮겨 씀) */
   slotEnh?: Partial<Record<EquipSlot, { lv: number; fail: number }>>;
+  /** 시즌 2 숫자 배율 기준 층 (최고 층 + 1). core/inflate.ts */
+  inf?: number;
   /** 시즌 2 픽셀 캐릭터 모습 (부위·염색, ui/pxAvatar) */
   look?: import('../ui/pxAvatar').Look;
   bonusPoints: Partial<Stats>;

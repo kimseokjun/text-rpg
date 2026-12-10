@@ -1269,3 +1269,22 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .rtbar.boss{border-color:#d8443a}.rtbar.boss i{background:#d8443a}
 .homeq{top:calc(var(--hudh) + 86px);bottom:auto;left:8px;right:auto;max-width:62%}
 .homeq .quest{font-size:11px;padding:4px 8px}
+/* 실시간 사냥 위쪽 정리: 층 이름·게이지 한 줄 가운데, 보스 버튼, 배속은 스킬 바로 */
+.bstage:has(.dctl.rtc) .dhead{display:none}
+.bstage .dctl.rtc{top:calc(var(--hudh) + 4px);left:50%;right:auto;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;background:#140c1ccc;border:2px solid #8a6a2a;white-space:nowrap}
+.dctl.rtc .stmid{display:grid;justify-items:center;gap:2px;min-width:130px}
+.dctl.rtc .stmid b{font-size:13px;color:#fff8e0;text-shadow:1px 1px 0 #000}
+.dctl.rtc .stmid small{font-size:10px;color:#c8b090}
+.dctl.rtc .rtbar{width:130px;height:6px}
+.bossbtn{display:grid;place-items:center;width:42px;height:38px;padding:0;border:2px solid #5a4070;background:#241830;color:#8a7a90;cursor:pointer;line-height:1}
+.bossbtn i{font-style:normal;font-size:10px;font-weight:700}.bossbtn small{font-size:9px}
+.bossbtn.on{border-color:#d8443a;background:#5a0a14;color:#ffd0c0}
+.skside{display:flex;flex-direction:column;gap:4px}
+.skspd{width:34px;height:28px;border:2px solid #8a6a2a;background:#140c1c;color:#ffe08a;font-size:12px;cursor:pointer}
+.skside .skset{height:28px}
+.homeq{top:auto;bottom:calc(var(--tabh) + var(--skh) + 6px);left:auto;right:6px;max-width:58%}
+.homeq .quest{font-size:10px;padding:3px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.homeq .quest *{white-space:nowrap}
+.homeq .quest.slim{display:flex;gap:6px;align-items:center;min-height:0}
+.homeq .quest.slim > *{margin:0}
+.homeq .quest.slim{flex-wrap:nowrap;padding:3px 8px}.homeq .quest.slim b{overflow:hidden;text-overflow:ellipsis;min-width:0}

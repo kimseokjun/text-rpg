@@ -3018,14 +3018,14 @@ function rtDctl(ex: Expedition) {
   if (!el || !rt || !S) return;
   const h = G.huntState(S);
   const farm = !!ex.settings.huntFarm;
-  const txt = rt.phase === 'dead' ? '💫 다시 일어나는 중…' : farm ? `🔁 ${ex.floor}층 사냥 중` : rt.phase === 'boss' ? `👑 ${ex.floor}층 보스 · ${Math.max(0, Math.ceil(rt.until - rt.t))}초` : `▶ ${ex.floor}층 · ${rt.kills}/${RT.kills}`;
+  const txt = rt.phase === 'dead' ? '다시 일어나는 중…' : farm ? '이 층에서 사냥 중' : '';
   const pct = farm || rt.phase === 'dead' ? 0 : rt.phase === 'boss' ? Math.max(0, (rt.until - rt.t) / RT.bossTime) * 100 : (rt.kills / RT.kills) * 100;
   const key = `${txt}|${Math.round(pct)}|${h.autoBoss}|${farm}`;
   if (key === rtKey && el.childElementCount) return;
   rtKey = key;
-  el.classList.add('hunt');
-  el.innerHTML = `<span class="htxt">${txt}</span>${farm || rt.phase === 'dead' ? '' : `<span class="rtbar ${rt.phase === 'boss' ? 'boss' : ''}"><i style="width:${pct}%"></i></span>`}
-    <label class="chk bossauto ${h.autoBoss ? 'on' : ''}"><input type="checkbox" data-a="huntAutoBoss" ${h.autoBoss ? 'checked' : ''}> 보스 자동 도전</label>`;
+  el.classList.add('hunt', 'rtc');
+  el.innerHTML = `<button class="bossbtn ${h.autoBoss ? 'on' : ''}" data-a="huntAutoBoss" aria-pressed="${h.autoBoss}" title="보스 자동 도전 ${h.autoBoss ? '켜짐' : '꺼짐'}"><i>BOSS</i><small>${h.autoBoss ? '자동' : '끔'}</small></button>
+    <div class="stmid"><b>${esc(floorName(ex.floor))}</b>${farm || rt.phase === 'dead' ? `<small>${txt}</small>` : `<span class="rtbar ${rt.phase === 'boss' ? 'boss' : ''}"><i style="width:${pct}%"></i></span><small>${rt.phase === 'boss' ? `보스 ${Math.max(0, Math.ceil(rt.until - rt.t))}초` : `${rt.kills} / ${RT.kills}`}</small>`}</div>`;
 }
 
 function endRun() {
@@ -3362,12 +3362,12 @@ function renderSkbar() {
   const me = S ? G.hero(S) : null;
   if (!el || !me) return;
   const auto = G.huntState(S!).autoSkill !== false;
-  const key = `${auto}|${me.skillSlots.map((x) => `${x.skillId}:${me.skillLv?.[x.skillId] ?? 1}`).join(',')}`;
+  const key = `${auto}|${speed}|${me.skillSlots.map((x) => `${x.skillId}:${me.skillLv?.[x.skillId] ?? 1}`).join(',')}`;
   if (key !== skKey) {
     skKey = key;
     el.innerHTML = `<button class="skauto ${auto ? 'on' : ''}" data-a="skAuto" aria-pressed="${auto}" title="${auto ? '스킬 자동 사용 중 (누르면 직접만)' : '스킬은 누를 때만 (누르면 자동)'}">AUTO</button>
       <div class="skrow">${me.skillSlots.map((sl) => { const k = SKILLS[sl.skillId]; return `<button class="skc" data-a="skCast" data-v="${esc(sl.skillId)}" data-sk="${esc(k.name)}" aria-label="${esc(k.name)}" title="${esc(`${k.name} · 쿨타임 ${cdSec(k.cd)}초 · ${describeSkill(k)}`)}">${skillIcon(sl.skillId)}<span class="skcd"></span><em>Lv.${me.skillLv?.[sl.skillId] ?? 1}</em></button>`; }).join('')}</div>
-      <button class="skset" data-a="go" data-to="skills" aria-label="스킬 바꾸기">⚙</button>`;
+      <div class="skside"><button class="skspd" data-a="speed" data-v="${speed === 2 ? 1 : 2}" aria-label="전투 속도 ${speed}배 (누르면 바꿈)">x${speed}</button><button class="skset" data-a="go" data-to="skills" aria-label="스킬 바꾸기">⚙</button></div>`;
   }
   updSkCd();
 }
@@ -3753,7 +3753,7 @@ app.addEventListener('click', (ev) => {
       if (r?.floors) { s.settings.startFloor = Math.max(r.floors[0], Math.min(r.floors[1], G.maxStartFloor(s))); s.settings.targetFloor = Math.min(r.floors[1], s.settings.startFloor + 2); }
       render(); window.scrollTo(0, 0);
     } break;
-    case 'speed': gSet(gRun); speed = Number(d.v) as 1 | 2 | 0; document.querySelectorAll('.speed button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.v === d.v)); break;
+    case 'speed': gSet(gRun); speed = Number(d.v) as 1 | 2 | 0; skKey = ''; renderSkbar(); document.querySelectorAll('.speed button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.v === d.v)); break;
     case 'toggleAuto':
       if (EX) {
         EX.settings.auto = (el as HTMLInputElement).checked;

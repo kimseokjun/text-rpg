@@ -45,7 +45,7 @@ import { exportSave, importSave, initRemote, loadGame, remoteReady, saveGame, sa
 import * as Cloud from '../net/cloud';
 import { CLOUD } from '../net/cloud';
 import { townScene } from './art';
-import { PX_DYE_LABEL, PX_LABEL, PX_LOCKED, PX_NAME, PX_SWATCH, defaultLook, fixLook, pxCanvas, type Look } from './pxHero';
+import { PX_DYE_LABEL, PX_LABEL, PX_LOCKED, PX_NAME, PX_SWATCH, defaultLook, fixLook, pxCanvas, pxLoop, type Look } from './pxHero';
 import { PX_OPTIONS, type Layer } from './pxAvatar';
 import { charSprite, avatarSprite, AVATAR_HAIRS, AVATAR_PARTS, AVATAR_SKINS, PART_KO } from './pixel';
 import { equipKind, equipSprite, itemSprite, monsterSprite, petSprite } from './sprites';
@@ -1070,7 +1070,7 @@ function viewTraining() {
     const val = (x: number) => (g.per < 1 ? (x * g.per).toFixed(g.per < 0.1 ? 2 : 1) : fmt(x * g.per));
     return `<div class="grow"><div class="gi"><b>${esc(g.name)}</b> <span class="small mute">Lv.${fmt(lv)}${g.max ? ` / ${g.max}` : ''}</span>
         <div class="small">${esc(g.unit)} +${val(lv)}${maxed ? '' : ` → <b class="okt">+${val(lv + Math.max(1, b.n))}</b>`}</div></div>
-      <button class="btn sm" data-a="growBuy" data-v="${g.key}" ${maxed || !b.n ? 'disabled' : ''}>${maxed ? '최대' : b.n ? `+${b.n} · ${fmt(b.cost)}G` : `${fmt(next)}G 필요`}</button></div>`;
+      <button class="btn sm" data-a="growBuy" data-hold="1" data-v="${g.key}" ${maxed || !b.n ? 'disabled' : ''}>${maxed ? '최대' : b.n ? `+${b.n} · ${fmt(b.cost)}G` : `${fmt(next)}G 필요`}</button></div>`;
   }).join('');
   return `<div class="wrap">${backBtn()}
     <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><h2>성장</h2><span class="mute">골드 <b>${fmt(s.gold)}</b></span></div>
@@ -2673,6 +2673,9 @@ function drawEnemies(list: UnitSnap[], append = false) {
     const u = (units[m.name] = { id: `e${uidSeq++}`, hp: m.hp, max: m.maxHp, dead: false, side: 'e', boss: !!m.boss });
     const icon = m.job ? jobSprite(m.job as JobId, () => charSprite(JOBS[m.job as JobId].base, m.name.replace('(상대)', ''), JOBS[m.job as JobId].tier, { size: 72 })) : spriteImg(`mon/${m.id}`, monSpriteH(m.id ?? '', m.boss, m.elite)) ?? monsterSprite(m.id ?? '', { size: m.boss ? 128 : m.elite ? 80 : 64, boss: m.boss, elite: m.elite, tags: m.tags });
     el.insertAdjacentHTML('beforeend', unitBox({ id: u.id, name: esc(m.name), icon, hp: m.hp, max: m.maxHp, dead: false, side: 'e', boss: !!m.boss, pos: m.boss ? { x: 0, y: 0 } : pos[mi++] }));
+    // 새 웨이브: 오른쪽에서 줄지어 걸어 들어옴
+    const box = el.lastElementChild as HTMLElement | null;
+    if (box && !append && speed !== 0) { box.classList.add('walkin'); box.style.setProperty('--wi', String(mi)); box.style.setProperty('--wd', speed === 2 ? '.5s' : '.9s'); }
     if (m.boss) fxBossBar(m.name, m.hp, m.maxHp);
   }
 }
@@ -2712,6 +2715,7 @@ function applyEvent(e: BattleEvent): boolean {
     case 'wave':
       drawEnemies(e.enemies);
       waveNow = e.wave; updGauge();
+      if (speed !== 0) { const hero = document.querySelector('#pside .s2spr'); pxLoop(hero, 'run'); setTimeout(() => pxLoop(hero, 'idle'), speed === 2 ? 550 : 1000); }
       if (e.boss && speed !== 0 && EX?.settings.hunt) fxBossWarn(e.enemies.find((x) => x.boss)?.name ?? e.enemies[0]?.name ?? '보스', !!e.enemies.find((x) => x.boss));
       logLine('w', e.boss ? `${runLabel(e.floor)} 보스전 · ${e.enemies.map((x) => x.name).join(', ')}` : `${runLabel(e.floor)} ${e.wave}웨이브${e.elite ? ' · 엘리트 출현' : ''} · ${e.enemies.map((x) => x.name).join(', ')}`);
       return true;
@@ -3193,6 +3197,24 @@ function renderBgmBtn() {
   el.innerHTML = `<button type="button" aria-pressed="${Bgm.bgmOn()}" title="${Bgm.bgmOn() ? '배경음악 끄기' : '배경음악 켜기'}" aria-label="${Bgm.bgmOn() ? '배경음악 끄기' : '배경음악 켜기'}">${Bgm.bgmOn() ? '🔊' : '🔇'}</button>${Bgm.bgmOn() ? `<input type="range" min="0" max="100" value="${Math.round(Bgm.bgmVol() * 100)}" aria-label="배경음악 음량">` : ''}`;
 }
 document.addEventListener('pointerdown', () => Bgm.unlock(), { capture: true });
+/** 꾹 누르면 반복 (성장 구매 등, data-hold). 누를 때마다 화면이 다시 그려지므로 같은 버튼을 다시 찾아 누른다 */
+let holdT = 0;
+const holdStop = () => { clearTimeout(holdT); clearInterval(holdT); holdT = 0; };
+document.addEventListener('pointerdown', (ev) => {
+  const b = (ev.target as HTMLElement).closest<HTMLElement>('[data-hold]');
+  if (!b) return;
+  const sel = `[data-hold][data-a="${b.dataset.a}"][data-v="${b.dataset.v}"]`;
+  holdStop();
+  holdT = window.setTimeout(() => {
+    let n = 0;
+    holdT = window.setInterval(() => {
+      const cur = document.querySelector<HTMLButtonElement>(sel);
+      if (!cur || cur.disabled || ++n > 400) { holdStop(); return; }
+      cur.click();
+    }, 90);
+  }, 380);
+});
+for (const t of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(t, holdStop);
 document.addEventListener('toggle', (e) => { const t = e.target as HTMLElement; if (t?.classList?.contains('s2log')) logOpen = (t as HTMLDetailsElement).open; }, true);
 /** 시즌 2 화면 틀: 뒤에서 늘 전투가 돌고(#bstage), 메뉴는 아래 시트로 겹쳐 연다 */
 const HOME = new Set<Screen>(['town', 'dungeon']);

@@ -132,8 +132,8 @@ export type EquipSlot = 'weapon' | 'hat' | 'armor' | 'bottom' | 'accessory' | 'r
 export const EQUIP_SLOTS: EquipSlot[] = ['weapon', 'hat', 'armor', 'bottom', 'accessory', 'ring1', 'ring2'];
 /** 이 종류의 아이템을 낄 수 있는 칸 */
 export const wornSlots = (b: BaseSlot): EquipSlot[] => (b === 'ring' ? ['ring1', 'ring2'] : [b]);
-export type Rarity = 1 | 2 | 3 | 4 | 5;
-export const RARITY_NAME: Record<Rarity, string> = { 1: '일반', 2: '고급', 3: '희귀', 4: '영웅', 5: '전설' };
+export type Rarity = 1 | 2 | 3 | 4 | 5 | 6;
+export const RARITY_NAME: Record<Rarity, string> = { 1: '일반', 2: '고급', 3: '희귀', 4: '영웅', 5: '전설', 6: '신화' };
 
 export interface EquipBase {
   id: string;

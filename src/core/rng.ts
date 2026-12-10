@@ -28,9 +28,11 @@ export class Rng {
     const total = items.reduce((s, x) => s + weight(x), 0);
     let r = this.next() * total;
     for (const x of items) {
-      r -= weight(x);
-      if (r <= 0) return x;
+      const w = weight(x);
+      r -= w;
+      if (w > 0 && r <= 0) return x;
     }
+    for (let i = items.length - 1; i >= 0; i--) if (weight(items[i]) > 0) return items[i];
     return items[items.length - 1];
   }
 }

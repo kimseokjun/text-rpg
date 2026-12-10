@@ -142,15 +142,20 @@ export const GEM_START = 300;
 export const GEM_GAIN = { floorBoss: 5, zoneBoss: 30, quest: 30, ach: 20, daily: 10 };
 export const GACHA_COST: Record<1 | 10 | 30, number> = { 1: 10, 10: 95, 30: 270 };
 export const GACHA_MAX = 20;
-/** 다음 레벨까지 뽑기 횟수 */
-export const gachaNeed = (lv: number) => 20 + lv * 15;
+/** 램프 진급까지 필요한 사용 횟수 (Lv1 100회 → Lv19 1만 회, 버섯커 키우기식 급증) */
+const GACHA_NEED = [100, 150, 250, 400, 600, 800, 1000, 1300, 1600, 2000, 2500, 3000, 3600, 4200, 5000, 6000, 7000, 8500, 10000];
+export const gachaNeed = (lv: number) => GACHA_NEED[Math.max(0, Math.min(GACHA_NEED.length - 1, lv - 1))];
 /** 뽑기 레벨 → 장비 티어 (3레벨마다 한 단계) */
 export const gachaTier = (lv: number) => Math.min(7, 1 + Math.floor((lv - 1) / 3));
-/** 뽑기 레벨별 등급 확률 (일반·고급·희귀·영웅·전설, %) */
+/** 램프 레벨별 등급 확률 (일반·고급·희귀·영웅·전설·신화, %) — 초반엔 상위 등급 0%, 레벨마다 하나씩 열림 */
+const GACHA_ODDS: number[][] = [
+  [85, 15, 0, 0, 0, 0], [78, 20, 2, 0, 0, 0], [70, 25, 5, 0, 0, 0], [62, 28, 9.5, 0.5, 0, 0], [54, 31, 13, 2, 0, 0],
+  [45, 34, 17, 4, 0, 0], [36, 37, 21, 5.9, 0.1, 0], [27, 40, 25, 7.7, 0.3, 0], [18, 42, 30, 9.5, 0.5, 0], [9, 43, 36, 11, 1, 0],
+  [0, 42, 43, 13, 2, 0], [0, 35, 47, 15, 2.9, 0.1], [0, 28, 51, 17, 3.7, 0.3], [0, 20, 55, 19.5, 5, 0.5], [0, 12, 58, 23, 6, 1],
+  [0, 5, 58, 28, 7.5, 1.5], [0, 0, 55, 33, 9.5, 2.5], [0, 0, 48, 38, 11, 3], [0, 0, 40, 43, 13, 4], [0, 0, 30, 48, 16, 6],
+];
 export function gachaWeights(lv: number): number[] {
-  const w = [62 - lv * 2.2, 26, 9 + lv * 1.2, 2.5 + lv * 0.7, 0.5 + lv * 0.3].map((x) => Math.max(0.5, x));
-  const t = w.reduce((a, b) => a + b, 0);
-  return w.map((x) => Math.round((x / t) * 1000) / 10);
+  return GACHA_ODDS[Math.max(0, Math.min(GACHA_ODDS.length - 1, lv - 1))];
 }
 export const gachaState = (s: GameState) => (s.gacha ??= { lv: 1, exp: 0, total: 0 });
 /** 램프: 한 번 문지르면 장비 1개 (내 직업 · 캐릭 레벨에 맞춘 장비 레벨 · 램프 레벨에 따른 등급) */
@@ -166,8 +171,8 @@ export function lampRoll(s: GameState): Result & { e?: Equip; lvUp?: number } {
   const cands = EQUIP_BASES.filter((b) => b.tier === tier && !b.set && (!b.jobs || b.jobs.includes(JOBS[me.jobId].base)));
   const base = rng.pick(cands);
   const w = gachaWeights(g.lv);
-  const r = rng.weighted([1, 2, 3, 4, 5] as Rarity[], (x) => w[x - 1]);
-  const pot = r === 5 ? 2 : 1;
+  const r = rng.weighted([1, 2, 3, 4, 5, 6] as Rarity[], (x) => w[x - 1]);
+  const pot = r === 6 ? 3 : r === 5 ? 2 : 1;
   const e: Equip = { uid: newUid('e'), baseId: base.id, rarity: r, enhance: 0, failStack: 0, ilv, options: r >= 3 ? rollLines(rng, base.slot, tier, pot, r - 2) : [], ...(r >= 3 ? { pot } : {}) };
   g.exp++; g.total++;
   if (g.lv < GACHA_MAX && g.exp >= gachaNeed(g.lv)) { g.exp = 0; g.lv++; }
@@ -737,7 +742,7 @@ export function refreshDaily(s: GameState) {
 // ───────── 오늘의 상점 (KST 오전 4시마다 10칸) ─────────
 export const SHOP_SLOTS = 10;
 /** 등급별 가격 배수 — 전설은 비싸지만 몇 번 탐험하면 살 수 있게 */
-const SHOP_PRICE_MULT: Record<Rarity, number> = { 1: 1, 2: 0.9, 3: 1.0, 4: 1.2, 5: 1.5 };
+const SHOP_PRICE_MULT: Record<Rarity, number> = { 1: 1, 2: 0.9, 3: 1.0, 4: 1.2, 5: 1.5, 6: 2 };
 export const shopPrice = (tier: number, r: Rarity) => Math.round(equipPrice(tier, r) * SHOP_PRICE_MULT[r] / 10) * 10;
 
 function shopEquip(rng: Rng, tier: number, r: Rarity, used: Set<string>): Equip {

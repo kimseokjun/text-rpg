@@ -84,7 +84,7 @@ EQUIP_BASES.push(...SET_BASES);
 export const EQUIP_BY_ID: Record<string, EquipBase> = Object.fromEntries(EQUIP_BASES.map((e) => [e.id, e]));
 
 /** 장비 등급별 기본 스탯 배율 */
-export const RARITY_MULT: Record<Rarity, number> = { 1: 1.0, 2: 1.2, 3: 1.45, 4: 1.75, 5: 2.1 };
+export const RARITY_MULT: Record<Rarity, number> = { 1: 1.0, 2: 1.2, 3: 1.45, 4: 1.75, 5: 2.1, 6: 2.5 };
 /** 강화 1단계당: 장비 기본 스탯 +8% + 티어 비례 고정 보너스 */
 export const ENHANCE_STEP = 0.08;
 export function enhanceFlat(slot: BaseSlot, tier: number, mainKey: string): Record<string, number> {

@@ -3467,12 +3467,12 @@ function lampAutoTick() {
 /** 램프 레벨별 등급 확률 표 */
 function viewOddsModal() {
   const g = G.gachaState(S!);
-  const names = ['일반', '고급', '희귀', '영웅', '전설'];
-  const rows = Array.from({ length: G.GACHA_MAX }, (_, i) => i + 1).map((lv) => `<tr class="${lv === g.lv ? 'me' : ''}"><th>Lv.${lv}</th>${G.gachaWeights(lv).map((p, k) => `<td class="r${k + 1}">${p}%</td>`).join('')}<td class="small mute">${lv < G.GACHA_MAX ? G.gachaNeed(lv) : '-'}</td></tr>`).join('');
+  const names = ['일반', '고급', '희귀', '영웅', '전설', '신화'];
+  const rows = Array.from({ length: G.GACHA_MAX }, (_, i) => i + 1).map((lv) => `<tr class="${lv === g.lv ? 'me' : ''}"><th>Lv.${lv}</th>${G.gachaWeights(lv).map((p, k) => p ? `<td class="r${k + 1}">${p}%</td>` : '<td class="zero">—</td>').join('')}<td class="small mute">${lv < G.GACHA_MAX ? fmt(G.gachaNeed(lv)) : '-'}</td></tr>`).join('');
   return `<div class="modal" data-a="closeModal"><div class="mbox oddsm" role="dialog" aria-modal="true" aria-label="램프 등급 확률" data-stop>
     <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">램프 레벨별 등급 확률</h3><button class="btn ghost sm" data-a="closeModal">닫기</button></div>
-    <p class="small mute">지금 Lv.${g.lv} · 램프를 「진급까지」 횟수만큼 쓰면 다음 레벨. 장비 레벨은 캐릭 레벨 -2~+1로 나와요.</p>
-    <div class="otbl"><table><thead><tr><th>램프</th>${names.map((n, k) => `<th class="r${k + 1}">${n}</th>`).join('')}<th>진급까지</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="small mute">지금 Lv.${g.lv} · 램프를 「진급」 횟수만큼 쓰면 다음 레벨. 장비 레벨은 캐릭 레벨 -2~+1로 나와요.</p>
+    <div class="otbl"><table><thead><tr><th>램프</th>${names.map((n, k) => `<th class="r${k + 1}">${n}</th>`).join('')}<th>진급</th></tr></thead><tbody>${rows}</tbody></table></div>
   </div></div>`;
 }
 function viewLampModal() {

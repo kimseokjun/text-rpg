@@ -1383,3 +1383,17 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .lamp{grid-template-columns:auto auto;column-gap:6px;align-items:center}
 .lamp .limg{grid-column:1 / -1;justify-self:center}
 .lamp small{align-self:center}
+/* 신화 등급 (6) */
+:root{--r6:#ff4d5e}
+.r6,.g6{color:var(--r6)}
+.rr.on.r6{border-color:var(--r6);color:var(--r6)}
+.eqcell.rb6{border-left-color:var(--r6)}.icard.r6b{border-top-color:var(--r6)}.wrow.r6b{border-left-color:var(--r6)}.adeq.r6b{border-left:3px solid var(--r6)}
+.eico.r6e{border-color:var(--r6);box-shadow:0 0 10px color-mix(in srgb,var(--r6) 60%,transparent)}
+.cslotb.r6b{border-color:var(--r6);box-shadow:0 0 12px color-mix(in srgb,var(--r6) 55%,transparent)}
+.grate .r6,.otbl .r6{color:#ff6a78}
+.gslot.r6{border-color:#ff4d5e;background:#2e1014;box-shadow:0 0 10px rgba(255,77,94,.45)}
+.otbl td.zero{color:#5a4a52}
+.otbl table{font-size:11px;table-layout:fixed}
+.otbl th,.otbl td{padding:4px 2px;white-space:nowrap}
+.otbl thead th{font-size:10.5px}
+.otbl th:first-child{width:13%}.otbl th:last-child,.otbl td:last-child{width:15%}

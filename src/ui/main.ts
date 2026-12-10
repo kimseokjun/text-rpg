@@ -3286,10 +3286,10 @@ function tabbar() {
 function renderNow() {
   if (pz && screen !== 'plaza') plazaLeave();
   if (!S || screen === 'title') {
-    document.body.classList.remove('shellon'); bgEx = undefined;
+    document.body.classList.add('shellon', 'titleon'); bgEx = undefined;
     app.innerHTML = viewTitle();
   } else {
-    document.body.classList.add('shellon');
+    document.body.classList.add('shellon'); document.body.classList.remove('titleon');
     ensureShell();
     if (!idleShown) { idleShown = true; if (!modal && G.idlePending(S).hours >= 1 / 6) modal = { kind: 'idle' }; }
     renderBattle();

@@ -41,5 +41,5 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 UI 키트·스킬 아이콘 그림 (ART_SPEC 9·10절) | Codex | `public/sprites/ui/`, `public/sprites/skill/` (그림 파일만) | 검토 대기 (그림은 `claude/season2`에 포함해 적용, 시즌 2와 함께 병합) | `codex/s2-ui-kit` (#34) |
 | 시즌 2 UI 키트 적용 + 픽셀 폰트·테두리 정리 | Claude Code | `src/ui/main.ts`, `src/ui/style.css`, `package.json`(galmuri) | 완료 (1차) | `claude/season2` |
 | 시즌 2 석관 그림 (ART_SPEC 10-6) | Codex | `public/sprites/ui/coffin*` (그림 파일만) | 완료 (`claude/season2`에 적용, PR은 시즌 2 병합 때 닫기) | `codex/coffin-art` (#37) |
-| 시즌 2 성장 스탯 아이콘 (ART_SPEC 10-7) | Codex | `public/sprites/ui/st_*.png` (그림 파일만) | 요청 | - |
+| 시즌 2 성장 스탯 아이콘 (ART_SPEC 10-7) | Codex | `public/sprites/ui/st_*.png` (그림 파일만) | 완료 (`claude/season2`에 적용, PR은 시즌 2 병합 때 닫기) | `codex/stat-icons` (#38) |
 | 시즌 2 숫자 인플레이션·성장 카드·스킬 연출·스킬 6칸+프리셋 | Claude Code | `src/core/inflate.ts`, `src/core/*`, `src/state/game.ts`, `src/ui/*` | 완료 (테스트 서버) | `claude/season2` |

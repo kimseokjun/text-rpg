@@ -45,6 +45,8 @@ import { exportSave, importSave, initRemote, loadGame, remoteReady, saveGame, sa
 import * as Cloud from '../net/cloud';
 import { CLOUD } from '../net/cloud';
 import { townScene } from './art';
+import { PX_DYE_LABEL, PX_LABEL, PX_LOCKED, PX_NAME, PX_SWATCH, defaultLook, fixLook, pxCanvas, type Look } from './pxHero';
+import { PX_OPTIONS, type Layer } from './pxAvatar';
 import { charSprite, avatarSprite, AVATAR_HAIRS, AVATAR_PARTS, AVATAR_SKINS, PART_KO } from './pixel';
 import { equipKind, equipSprite, itemSprite, monsterSprite, petSprite } from './sprites';
 
@@ -354,7 +356,7 @@ const backBtn = () => `<div class="back"><button class="btn ghost sm" data-a="go
 /** 각성·초월 표시 */
 const awkTag = (c: Character) => c.transcend ? `<span class="small trs">초월 ${c.transcend}</span>` : c.awakening ? `<span class="small g5">각성 ${c.awakening}</span>` : '';
 /** 도트 아이콘 */
-const avatar = (c: Character, size = 44) => charSprite(JOBS[c.jobId].base, c.name, JOBS[c.jobId].tier, { size, cape: c.cos?.cape ? COS_BY_ID[c.cos.cape]?.value : undefined });
+const avatar = (c: Character, size = 44) => c.look ? pxCanvas(c.look, size, { still: true, cls: 'pxa' }) : charSprite(JOBS[c.jobId].base, c.name, JOBS[c.jobId].tier, { size, cape: c.cos?.cape ? COS_BY_ID[c.cos.cape]?.value : undefined });
 const equipIcon = (e: Equip, size = 34) => { const b = EQUIP_BY_ID[e.baseId]; return equipSprite(equipKind(b.slot, b.jobs?.[0]), b.tier, { size, set: b.set }); };
 const POTION_COLOR: Record<string, string> = { p_str: '#d8443a', p_str2: '#ff3a2a', p_iron: '#8a94a4', p_iron2: '#c8d0dc', p_sage: '#3f7fd8', p_sage2: '#6a5aff', p_wind: '#6fcf97', p_luck: '#e8c84a', p_life: '#ff70a0', p_greed: '#d8a030' };
 const potionIcon = (id: string, size = 30) => itemSprite('potion', { size, color: POTION_COLOR[id] ?? '#d8443a' });
@@ -833,6 +835,14 @@ function viewAvatar() {
   </div>`;
 }
 /** 캐릭터 창 「꾸미기」 탭 (용병: 망토·오라·이름표·등장 효과) */
+/** 시즌 2 픽셀 커마: 부위 고르기 + 염색 (무기·보조는 직업이 정함) */
+function pxCosPanel(c: Character) {
+  const l = c.look!;
+  const parts = (Object.keys(PX_OPTIONS) as Layer[]).filter((k) => !PX_LOCKED.includes(k) && PX_OPTIONS[k].length > 1).map((k) => `<div class="pxrow"><span class="pxl">${PX_LABEL[k]}</span><div class="pxopts">${PX_OPTIONS[k].map((v) => `<button class="${(l[k] ?? '') === v ? 'on' : ''}" data-a="pxSet" data-uid="${esc(c.uid)}" data-k="${k}" data-v="${v}">${esc(PX_NAME[v] ?? v)}</button>`).join('')}</div></div>`).join('');
+  const dyes = (Object.keys(PX_SWATCH) as (keyof Look['dye'])[]).map((k) => `<div class="pxrow"><span class="pxl">${PX_DYE_LABEL[k]}</span><div class="pxsw">${PX_SWATCH[k].map((col) => `<button class="${l.dye[k] === col ? 'on' : ''}" style="background:${col}" aria-label="${PX_DYE_LABEL[k]} ${col}" data-a="pxDye" data-uid="${esc(c.uid)}" data-k="${k}" data-v="${col}"></button>`).join('')}</div></div>`).join('');
+  return `<div class="pxcos"><div class="pxprev">${pxCanvas(l, 192)}</div><div class="sec"><h3>모습</h3>${parts}</div><div class="sec"><h3>염색</h3>${dyes}</div>
+    <p class="small mute">무기는 직업에 따라 정해져요. 모습은 언제든 무료로 바꿀 수 있어요.</p></div>`;
+}
 function mercCosPanel(c: Character) {
   const kinds = MERC_KINDS;
   return `<div class="avwrap">
@@ -2635,7 +2645,7 @@ function drawParty() {
   const pos = formation('p', EX.party.map((p) => (p.char ? rowOf(p.char) : 'front')));
   el.innerHTML = EX.party.map((p, i) => {
     const u = (units[p.name] ??= { id: `u${uidSeq++}`, hp: p.hp, max: p.maxHp, dead: !p.alive, side: 'p' });
-    return unitBox({ id: u.id, name: esc(p.name), icon: jobSprite(p.char!.jobId, () => avatar(p.char!, 72)), hp: u.hp, max: u.max, dead: u.dead, side: 'p', pos: pos[i], owner: mOwners[p.id] ? esc(mOwners[p.id]) : undefined });
+    return unitBox({ id: u.id, name: esc(p.name), icon: p.char!.look ? pxCanvas(p.char!.look, 150, { stage: true }) : jobSprite(p.char!.jobId, () => avatar(p.char!, 72)), hp: u.hp, max: u.max, dead: u.dead, side: 'p', pos: pos[i], owner: mOwners[p.id] ? esc(mOwners[p.id]) : undefined });
   }).join('');
   statusPanel(EX.party.map((p) => ({ name: esc(p.name), hp: units[p.name]?.hp ?? p.hp, max: p.maxHp, mp: p.mp, mpMax: p.maxMp, dead: units[p.name]?.dead ?? !p.alive, icon: avatar(p.char!, 22) })));
 }
@@ -3080,7 +3090,7 @@ function viewCharModal(uid: string, as: 'modal' | 'hero' | 'skills' = 'modal') {
     </div>
     ${slotDetail}
     <div class="row" style="justify-content:space-between;margin-top:10px;flex-wrap:wrap;gap:6px"><details class="help"><summary title="도움말">?</summary><p class="small mute">장비 칸을 누르면 자세히 보고 바꿀 수 있어요. 자동 장착은 가방 장비 중 전투력이 가장 높아지는 걸로 7칸을 채워요.</p></details><span class="row" style="gap:6px"><button class="btn ghost sm" data-a="unequipAll" data-uid="${esc(uid)}">전체 해제</button><button class="btn sm" data-a="autoEquip" data-uid="${esc(uid)}">자동 장착</button></span></div>
-    ${setStatus(c)}` : charTab === 'cos' ? mercCosPanel(c) : charTab === 'skill' ? `
+    ${setStatus(c)}` : charTab === 'cos' ? (c.look ? pxCosPanel(c) : mercCosPanel(c)) : charTab === 'skill' ? `
     <div class="sec" style="margin-top:0"><h3>장착 스킬 ${c.skillSlots.length}/${SKILL_SLOTS} <span class="small mute">📘 스킬 책 ${s.skillBooks ?? 0}권</span></h3><p class="small mute">위에서부터 조건이 맞고 재사용 대기가 끝난 스킬을 씁니다. 번호를 눌러 칸을 고르고, 아래에서 바꿀 스킬을 누르세요.</p><div class="slist">${skills}</div></div>
     ${learned ? `<div class="sec"><h3>배운 스킬</h3><div class="slist">${learned}</div></div>` : ''}
     ${locked ? `<div class="sec"><h3>앞으로 배울 스킬</h3><div class="slist">${locked}</div></div>` : ''}
@@ -3260,6 +3270,14 @@ function viewIdleModal() {
     <div class="sum"><div><span class="small mute">골드</span><b style="color:var(--gold)">+${fmt(p.gold)}</b></div><div><span class="small mute">경험치</span><b>+${fmt(p.exp)}</b></div><div><span class="small mute">강화석</span><b>+${fmt(p.stones)}</b></div></div>
     <button class="btn" data-a="idleClaim" style="width:100%;margin-top:12px">받기</button></div></div>`;
 }
+/** 주인공 픽셀 모습: 없으면 직업 기본, 무기·보조는 늘 직업에 맞춤 */
+function ensureLook(s: G.GameState) {
+  const me = G.hero(s);
+  if (!me) return;
+  const base = JOBS[me.jobId].base;
+  const next = fixLook(me.look ?? defaultLook(base), base);
+  if (!me.look || JSON.stringify(next) !== JSON.stringify(me.look)) me.look = next;
+}
 function homeBits() { return `<div class="homeq">${questPanel()}</div>`; }
 const TABS: [Screen, string, string, Screen[]][] = [
   ['hero', 'hero', '영웅', ['hero']],
@@ -3289,6 +3307,7 @@ function renderNow() {
     app.innerHTML = viewTitle();
   } else {
     document.body.classList.add('shellon'); document.body.classList.remove('titleon');
+    ensureLook(S);
     ensureShell();
     if (!idleShown) { idleShown = true; if (!modal && G.idlePending(S).hours >= 1 / 6) modal = { kind: 'idle' }; }
     renderBattle();
@@ -3376,7 +3395,14 @@ app.addEventListener('click', (ev) => {
   switch (d.a) {
     case 'newGame': {
       const name = (document.getElementById('heroName') as HTMLInputElement).value.trim().slice(0, 8) || '용사';
-      S = G.newGame(name, newJob); G.huntState(S).on = true; screen = 'town'; commit(); break;
+      S = G.newGame(name, newJob); G.huntState(S).on = true; ensureLook(S); screen = 'town'; commit(); break;
+    }
+    case 'pxSet': case 'pxDye': {
+      const c = s!.roster.find((x) => x.uid === d.uid);
+      if (!c?.look) break;
+      const k = d.k as string;
+      c.look = d.a === 'pxSet' ? { ...c.look, [k]: d.v ?? '' } : { ...c.look, dye: { ...c.look.dye, [k]: d.v! } };
+      skKey = ''; commit(); break;
     }
     case 'pickJob': { const v = (document.getElementById('heroName') as HTMLInputElement | null)?.value; newJob = d.v as BaseJob; render(); const el = document.getElementById('heroName') as HTMLInputElement | null; if (el && v !== undefined) el.value = v; break; }
     case 'continue': S = lastSave; screen = 'town'; commit(); break;

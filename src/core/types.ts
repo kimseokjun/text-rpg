@@ -188,6 +188,8 @@ export interface Character {
   transShard?: number;
   /** 꾸미기 (망토·오라·이름표·등장 효과 아이템 id) */
   cos?: Partial<Record<'cape' | 'aura' | 'plate' | 'ent', string>>;
+  /** 시즌 2 픽셀 캐릭터 모습 (부위·염색, ui/pxAvatar) */
+  look?: import('../ui/pxAvatar').Look;
   bonusPoints: Partial<Stats>;
   equipment: Partial<Record<EquipSlot, Equip>>;
   skillSlots: SkillSlot[];

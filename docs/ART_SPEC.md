@@ -279,28 +279,28 @@ transparent background, no shadow, no ground, centered, same style as the refere
 
 | ID | 이름 | 메모 | 상태 |
 | --- | --- | --- | --- |
-| `px/body/a` | 몸 A | 기본 체형, 피부 3단계 회색 규칙 | 업로드됨 |
-| `px/body/b` | 몸 B | 체형 2 (몸 A보다 어깨 좁고 1px 작음) | 업로드됨 |
-| `px/face/basic` | 기본 얼굴 | 눈·입만 | 업로드됨 |
-| `px/face/smile` | 웃는 얼굴 |  | 업로드됨 |
-| `px/face/sharp` | 날카로운 눈 |  | 업로드됨 |
-| `px/hair/short` | 짧은 머리 | 앞머리 | 업로드됨 |
-| `px/hair/bang` | 일자 앞머리 | 단발·포니테일과 같이 쓰는 앞머리 | 업로드됨 |
-| `px/hairBack/bob` | 단발 | 뒷머리 | 업로드됨 |
-| `px/hairBack/ponytail` | 포니테일 | 뒷머리, 달릴 때 흔들림 | 업로드됨 |
-| `px/hairBack/long` | 긴 머리 | 뒷머리 | 업로드됨 |
-| `px/top/tunic` | 튜닉 | 1차 기본 옷 | 업로드됨 |
-| `px/top/robe` | 로브 상의 | 마법사·성직자 느낌 | 업로드됨 |
-| `px/bottom/pants` | 바지 |  | 업로드됨 |
-| `px/bottom/skirt` | 치마 |  | 업로드됨 |
-| `px/shoes/boots` | 부츠 |  | 업로드됨 |
-| `px/cape/basic` | 기본 망토 |  | 업로드됨 |
-| `px/head/hood` | 후드 |  | 업로드됨 |
-| `px/weapon/sword1` | 검 | 전사 | 업로드됨 |
-| `px/weapon/staff1` | 지팡이 | 마법사 | 업로드됨 |
-| `px/weapon/bow1` | 활 | 궁수 (`atk`에서 시위를 당김) | 업로드됨 |
-| `px/weapon/mace1` | 메이스 | 성직자 | 업로드됨 |
-| `px/sub/shield1` | 방패 | 전사·성기사 | 업로드됨 |
+| `px/body/a` | 몸 A | 기본 체형, 피부 3단계 회색 규칙 | 적용됨 |
+| `px/body/b` | 몸 B | 체형 2 (몸 A보다 어깨 좁고 1px 작음) | 적용됨 |
+| `px/face/basic` | 기본 얼굴 | 눈·입만 | 적용됨 |
+| `px/face/smile` | 웃는 얼굴 |  | 적용됨 |
+| `px/face/sharp` | 날카로운 눈 |  | 적용됨 |
+| `px/hair/short` | 짧은 머리 | 앞머리 | 적용됨 |
+| `px/hair/bang` | 일자 앞머리 | 단발·포니테일과 같이 쓰는 앞머리 | 적용됨 |
+| `px/hairBack/bob` | 단발 | 뒷머리 | 적용됨 |
+| `px/hairBack/ponytail` | 포니테일 | 뒷머리, 달릴 때 흔들림 | 적용됨 |
+| `px/hairBack/long` | 긴 머리 | 뒷머리 | 적용됨 |
+| `px/top/tunic` | 튜닉 | 1차 기본 옷 | 적용됨 |
+| `px/top/robe` | 로브 상의 | 마법사·성직자 느낌 | 적용됨 |
+| `px/bottom/pants` | 바지 |  | 적용됨 |
+| `px/bottom/skirt` | 치마 |  | 적용됨 |
+| `px/shoes/boots` | 부츠 |  | 적용됨 |
+| `px/cape/basic` | 기본 망토 |  | 적용됨 |
+| `px/head/hood` | 후드 |  | 적용됨 |
+| `px/weapon/sword1` | 검 | 전사 | 적용됨 |
+| `px/weapon/staff1` | 지팡이 | 마법사 | 적용됨 |
+| `px/weapon/bow1` | 활 | 궁수 (`atk`에서 시위를 당김) | 적용됨 |
+| `px/weapon/mace1` | 메이스 | 성직자 | 적용됨 |
+| `px/sub/shield1` | 방패 | 전사·성기사 | 적용됨 |
 | `px/mon/slime` | 슬라임 | 졸개 48×48 | 업로드됨 |
 | `px/mon/skeleton` | 해골 병사 | 졸개 48×48 | 업로드됨 |
 | `px/mon/boneKnight` | 해골 기사 | 보스 96×96 | 업로드됨 |

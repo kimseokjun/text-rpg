@@ -1,3 +1,4 @@
+import { pxPlay } from './pxHero';
 import { SPRITES } from '../data/spriteManifest';
 import { stageSkillFx } from './r4stage';
 /**
@@ -147,7 +148,9 @@ export function fxLunge(actor: string, fast: boolean) {
   const dir = a.classList.contains('p') ? 1 : -1;
   const spr = a.querySelector<HTMLElement>('.s2spr'); if (!spr) return;
   const ms = fast ? 180 : 320;
-  const flip = a.classList.contains('p') ? ' scaleX(-1)' : ''; // 캐릭(왼쪽)은 좌우 뒤집힌 채로 움직여야 함
+  const px = !!spr.querySelector('canvas.pxc');
+  const flip = a.classList.contains('p') && !px ? ' scaleX(-1)' : ''; // 캐릭(왼쪽)은 좌우 뒤집힌 채로 움직여야 함 (픽셀 캐릭은 원래 오른쪽을 봄)
+  if (px) pxPlay(spr, 'atk');
   spr.animate([{ transform: `translateX(0)${flip}` }, { transform: `translateX(${dir * 28}px)${flip}` }, { transform: `translateX(0)${flip}` }], { duration: ms, easing: 'ease-out' });
   // 공격 자세 그림이 있으면 그 순간만 바꿔 보임
   if (spr.querySelector('.s2atk')) { spr.classList.add('atking'); setTimeout(() => spr.classList.remove('atking'), ms + 60); }
@@ -160,7 +163,8 @@ export function fxNumber(target: string, text: string, kind: 'dmg' | 'crit' | 'h
   n.style.left = `${p.x + (Math.random() * 4 - 2)}%`; n.style.top = `${p.y - (t.classList.contains('boss') ? 34 : 20)}%`;
   L.appendChild(n); setTimeout(() => n.remove(), 900);
   if (kind === 'dmg' || kind === 'crit') {
-    const s = t.querySelector('.s2spr'), f = t.classList.contains('p') ? ' scaleX(-1)' : '';
+    const s = t.querySelector('.s2spr'), px = !!s?.querySelector('canvas.pxc'), f = t.classList.contains('p') && !px ? ' scaleX(-1)' : '';
+    if (px) pxPlay(s, 'hit');
     s?.animate([{ transform: `translateX(0)${f}`, filter: 'brightness(3)' }, { transform: `translateX(-4px)${f}` }, { transform: `translateX(4px)${f}` }, { transform: `translateX(0)${f}`, filter: 'none' }], { duration: 260 });
   }
 }

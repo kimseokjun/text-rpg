@@ -1226,3 +1226,18 @@ body.shellon.titleon{overflow:auto}
 .shellon .bgmbox button[aria-pressed=false]{background-image:url("/sprites/ui/ico_mute.png")}
 .bstage .dhead,.bstage .dhead .small{color:#fff8e0;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000}
 .shellon .mute{color:#b8a890}
+/* 시즌 2 픽셀 주인공 */
+canvas.pxc{image-rendering:pixelated;display:block;width:auto}
+.s2u.p .s2spr:has(canvas.pxc){transform:none}
+.s2spr canvas.pxc{margin:0 auto}
+canvas.pxa{display:inline-block;vertical-align:middle;background:none}
+.hme canvas.pxa{background:#2a1a36}
+.pxcos .pxprev{display:flex;justify-content:center;padding:8px 0;background:#140c1c;border:2px solid #8a6a2a;margin-bottom:8px}
+.pxrow{display:flex;gap:8px;align-items:center;margin:6px 0}
+.pxl{flex:0 0 48px;font-size:12px;color:#c8b090}
+.pxopts{display:flex;gap:4px;flex-wrap:wrap}
+.pxopts button{font-size:12px;padding:4px 8px;min-height:30px;border:0 solid transparent;border-image:url("/sprites/ui/btn.png") 6 fill / 12px stretch;image-rendering:pixelated;background:none;color:#f3e6c8}
+.pxopts button.on{border-image-source:url("/sprites/ui/btn_gold.png");color:#2a1a14}
+.pxsw{display:flex;gap:6px;flex-wrap:wrap}
+.pxsw button{width:26px;height:26px;border:2px solid #2a1e24;padding:0;cursor:pointer}
+.pxsw button.on{outline:2px solid #ffe08a;outline-offset:1px}

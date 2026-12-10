@@ -1288,3 +1288,7 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .homeq .quest.slim{display:flex;gap:6px;align-items:center;min-height:0}
 .homeq .quest.slim > *{margin:0}
 .homeq .quest.slim{flex-wrap:nowrap;padding:3px 8px}.homeq .quest.slim b{overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* 스킬 바 뒤 검은 띠 없앰: 무대를 아래까지 깔고 스킬은 그 위에 띄움 (유닛 자리는 스킬 바 위까지만) */
+.shell:not(.open) .bstage{bottom:0}
+.shell:not(.open) .bstage .s2units,.shell:not(.open) .bstage .s2fx{bottom:var(--skh)}
+.skbar{background:none;border-top:0}

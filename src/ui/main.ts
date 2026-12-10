@@ -331,7 +331,7 @@ const HUBS: { id: string; name: string; tabs: [string, string][] }[] = [
   { id: 'smith', name: '대장간', tabs: [['smith', '강화'], ['refinery', '제련'], ['forge', '제작']] },
   { id: 'adv', name: '모험', tabs: [['gate', '던전'], ['tower', '무한 탑'], ['daily', '일일'], ['carddun', '카드 던전'], ['raid', '레이드']] },
 ];
-if (CLOUD) HUBS[1].tabs.push(['raid4', '4인 레이드'], ['world', '월드보스'], ['duel', '결투']);
+if (CLOUD) HUBS[1].tabs.push(...(Cloud.S2TEST ? [['raid4', '4인 레이드']] : [['raid4', '4인 레이드'], ['world', '월드보스'], ['duel', '결투']]) as [Screen, string][]);
 const hubOf = (sc: string) => HUBS.find((h) => h.tabs.some(([t]) => t === sc));
 const hubTabs = () => {
   const h = hubOf(screen);
@@ -422,6 +422,7 @@ function viewTitle() {
     <div class="scene">${townScene()}</div>
     <div class="tbox">
       <h1>지하묘지의 용병단</h1>
+      ${Cloud.S2TEST ? '<p class="s2test">🧪 시즌 2 테스트 서버 · 저장은 이 기기에만 남고 언제든 초기화될 수 있어요</p>' : ''}
       <p class="mute">마을 지하의 봉인된 묘지에서 마물이 올라오기 시작했다. 홀로 검을 든 모험가가 되어 던전 깊은 곳의 진실을 밝혀내자.</p>
       ${CLOUD && !Cloud.session ? authForm() : `${CLOUD ? `<p class="small">접속 중: <b>${esc(Cloud.username)}</b> <button class="btn ghost sm" data-a="logout">로그아웃</button></p>` : ''}
       ${lastSave ? `<button class="btn" data-a="continue">이어하기 · ${esc(lastSave.heroName)} ${lastSave.day}일차</button>` : ''}

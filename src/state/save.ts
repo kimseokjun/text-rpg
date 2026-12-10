@@ -1,11 +1,11 @@
 import { migrate, statePower, type GameState } from './game';
-import { CLOUD, initSession, loadCloud, pushRank, saveCloud, session } from '../net/cloud';
+import { CLOUD, S2TEST, initSession, loadCloud, pushRank, saveCloud, session } from '../net/cloud';
 
 /**
  * 저장: 아티팩트 db(계정별 비공개 문서)가 있으면 거기에, 항상 localStorage에도.
  * db 경로: data/users/<id>/saves/main
  */
-const LS_KEY = 'text-rpg-save-v1';
+const LS_KEY = S2TEST ? 'text-rpg-s2-save' : 'text-rpg-save-v1';
 let db: any = null;
 let docRef: any = null;
 let writing = false;
@@ -78,6 +78,7 @@ export function saveGame(s: GameState) {
     if (!session) return;
     const owner = session.user.id;
     try { localStorage.setItem(`${LS_KEY}-${owner}`, json); } catch { /* 무시 */ }
+    if (S2TEST) { cloudStatus = 'saved'; return; } // 시즌 2 테스트: 이 기기에만 저장
     clearTimeout(cloudTimer);
     cloudTimer = window.setTimeout(async () => {
       cloudStatus = 'saving';
@@ -118,6 +119,7 @@ export async function wipeSave() {
 /** 바로 서버에 저장 (서버가 세이브를 읽어야 할 때) */
 export async function saveGameNow(s: GameState): Promise<boolean> {
   if (!CLOUD || !session) return false;
+  if (S2TEST) return true; // 이 기기에만 저장 (saveGame에서 이미 씀)
   clearTimeout(cloudTimer);
   const owner = session.user.id;
   const json = JSON.stringify(s);

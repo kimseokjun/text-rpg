@@ -418,3 +418,11 @@
 - 9칸 늘이기는 CSS `border-image`(원본 ×2), `image-rendering: pixelated`. 시트·창·목록 칸·버튼(금/나무/빨강, 눌림)·HUD 판·재화 판·탭바·선택 탭·스킬 링(쿨 참 = 금빛)·AUTO·탭/재화 아이콘·빨간 점.
 - 폰트: 갈무리11(OFL, npm `galmuri`, devDependency로 번들). 시즌 2 화면(`body.shellon`)과 창에만.
 - 남은 다듬기: 배속·소리 버튼, 카드 그림, 일부 목록 화면은 아직 예전 스타일.
+
+## 2026-12-10 · 시즌 2 · 테스트 주소(/s2/)용 빌드 분리 (claude/season2)
+- `VITE_S2=1` 빌드(`Cloud.S2TEST`)는 같은 Supabase에 로그인하지만 지금 게임 데이터를 건드리지 않는다.
+  - 세이브: 서버 `saves`에 읽지도 쓰지도 않고 이 기기 localStorage(`text-rpg-s2-save-<uid>`)에만.
+  - 랭킹·이벤트 기록·월드보스·결투·우편·옛 멀티 방: 막음(`S2_OFF`). 개선 요청은 제목에 `[시즌2 테스트]`.
+  - 채팅은 `s2-global` 채널, 실시간 채널(접속·초대·광장·4인 레이드 로비/방)은 모두 `s2-` 접두어로 분리.
+  - 타이틀에 「시즌 2 테스트 서버」 안내.
+- 배포는 main의 `pages.yml`이 `claude/season2`를 함께 빌드해 `dist/s2/`에 넣는다(별도 PR).

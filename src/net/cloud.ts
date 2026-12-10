@@ -4,6 +4,12 @@ import { createClient, type SupabaseClient, type Session } from '@supabase/supab
 export const SUPABASE_URL = 'https://jchkcapuukwuurclchid.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_xHEkhPTXooT5HSNMTedm2g_mVTC8wAd'; // 공개용 키 (RLS로 보호)
 export const CLOUD = import.meta.env.VITE_CLOUD === '1';
+/** 시즌 2 테스트 주소(/s2/) 빌드: 로그인·채팅·매칭만 같은 서버를 쓰고, 세이브·랭킹·기록은 서버에 남기지 않는다.
+ *  실시간 채널과 채팅은 s2- 이름으로 나눠 지금 게임 플레이어와 섞이지 않게 한다. */
+export const S2TEST = import.meta.env.VITE_S2 === '1';
+const chn = (n: string) => (S2TEST ? `s2-${n}` : n);
+const GLOBAL = S2TEST ? 's2-global' : 'global';
+const S2_OFF = '시즌 2 테스트에서는 쓸 수 없어요';
 
 export const sb: SupabaseClient | null = CLOUD ? createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } }) : null;
 export let session: Session | null = null;
@@ -59,12 +65,14 @@ export async function signOut(): Promise<boolean> {
 
 /** 클라우드 세이브 */
 export async function loadCloud(): Promise<{ json: string; day: number; updated_at: string } | null> {
+  if (S2TEST) return null;
   if (!sb || !session) return null;
   const { data, error } = await sb.from('saves').select('data, day, updated_at').eq('user_id', session.user.id).maybeSingle();
   if (error || !data) return null;
   return { json: JSON.stringify(data.data), day: data.day, updated_at: data.updated_at };
 }
 export async function saveCloud(state: unknown, day: number, power: number): Promise<boolean> {
+  if (S2TEST) return false;
   if (!sb || !session) return false;
   const { error } = await sb.from('saves').upsert({ user_id: session.user.id, data: state, day, power, updated_at: new Date().toISOString() });
   return !error;
@@ -74,6 +82,7 @@ export async function saveCloud(state: unknown, day: number, power: number): Pro
 export interface RankRow { username: string; power: number; tower_best: number; raid_best: number; max_floor: number }
 export type RankKind = 'tower_best' | 'power' | 'raid_best';
 export async function pushRank(r: { power: number; tower_best: number; raid_best: number; raid_week: number; max_floor: number }) {
+  if (S2TEST) return;
   if (!sb || !session) return;
   await sb.from('ranks').upsert({ user_id: session.user.id, ...r });
 }
@@ -102,7 +111,7 @@ export interface ChatMsg { id: number; user_id: string; username: string; body: 
 let chatCh: ReturnType<SupabaseClient['channel']> | null = null;
 export async function loadChat(): Promise<ChatMsg[]> {
   if (!sb || !session) return [];
-  const { data } = await sb.from('chat_messages').select('id, user_id, username, body, created_at, title').eq('channel', 'global').order('id', { ascending: false }).limit(60);
+  const { data } = await sb.from('chat_messages').select('id, user_id, username, body, created_at, title').eq('channel', GLOBAL).order('id', { ascending: false }).limit(60);
   return ((data ?? []) as ChatMsg[]).reverse();
 }
 export async function loadRoomChat(room: string): Promise<ChatMsg[]> {
@@ -115,14 +124,14 @@ let roomMsgHandler: ((m: ChatMsg) => void) | null = null;
 export function setRoomChatHandler(h: typeof roomMsgHandler) { roomMsgHandler = h; }
 export function subscribeChat(onMsg: (m: ChatMsg) => void, onFriends: () => void) {
   if (!sb || !session || chatCh) return;
-  chatCh = sb.channel('db-changes')
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, (p) => { const m = p.new as ChatMsg2; if (!m.channel || m.channel === 'global') onMsg(m); else roomMsgHandler?.(m); })
+  chatCh = sb.channel(chn('db-changes'))
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, (p) => { const m = p.new as ChatMsg2; if ((!m.channel && !S2TEST) || m.channel === GLOBAL) onMsg(m); else roomMsgHandler?.(m); })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, () => onFriends())
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mail' }, (p) => { const d = p.new as MailRow; if (d.recipient === session?.user.id) mailHandler?.(d); })
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'duels' }, (p) => { const d = p.new as DuelRow; if (d.defender === session?.user.id) duelHandler?.(d); })
     .subscribe();
 }
-export async function sendChat(body: string, channel = 'global'): Promise<string | null> {
+export async function sendChat(body: string, channel = GLOBAL): Promise<string | null> {
   if (!sb || !session) return '로그인이 필요해요';
   const t = body.trim().slice(0, 200);
   if (!t) return null;
@@ -136,7 +145,7 @@ let presCh: ReturnType<SupabaseClient['channel']> | null = null;
 export let online: Record<string, string> = {}; // user_id → username
 export function joinPresence(onChange: () => void) {
   if (!sb || !session || presCh) return;
-  presCh = sb.channel('online', { config: { presence: { key: session.user.id } } });
+  presCh = sb.channel(chn('online'), { config: { presence: { key: session.user.id } } });
   presCh.on('broadcast', { event: 'invite' }, (m) => { const p = m.payload as { to: string; from: string; room: string; floor: number }; if (p?.to === session?.user.id) onInvite?.(p); });
   presCh.on('broadcast', { event: 'r4invite' }, (m) => { const p = m.payload as { to: string; from: string; code: string; diff: string }; if (p?.to === session?.user.id) onR4Invite?.(p); });
   presCh.on('presence', { event: 'sync' }, () => {
@@ -184,6 +193,7 @@ export async function removeFriend(id: number) { if (sb) await sb.from('friendsh
 // ───────── 월드보스 ─────────
 /** 도전권: 서버가 하루 2번까지 오늘 도전 1회를 되돌려줌 */
 export async function wbUseTicket(): Promise<string | null> {
+  if (S2TEST) return S2_OFF;
   if (!sb || !session) return '로그인이 필요해요';
   const { data, error } = await sb.rpc('wb_use_ticket');
   if (error) return /limit/.test(error.message) ? '오늘은 도전권을 더 쓸 수 없어요 (하루 2회)' : /no hit/.test(error.message) ? '오늘 도전을 한 번 이상 한 뒤 쓸 수 있어요' : error.message;
@@ -220,6 +230,7 @@ export async function wbStatus(season: number, today: string) {
   return { boss: (b.data as WBBoss) ?? null, top: (top.data ?? []) as WBRank[], mine: (mine.data as WBRank) ?? null, myRank, used: used.count ?? 0, claimable };
 }
 export async function wbCall(body: Record<string, unknown>): Promise<any> {
+  if (S2TEST) return { error: S2_OFF };
   if (!sb || !session) return { error: '로그인이 필요해요' };
   const { data, error } = await sb.functions.invoke('worldboss', { body });
   if (error) {
@@ -231,7 +242,7 @@ export async function wbCall(body: Record<string, unknown>): Promise<any> {
 let wbCh: ReturnType<SupabaseClient['channel']> | null = null;
 export function subscribeWB(onChange: (b: WBBoss) => void) {
   if (!sb || wbCh) return;
-  wbCh = sb.channel('wb').on('postgres_changes', { event: '*', schema: 'public', table: 'worldboss' }, (p) => onChange(p.new as WBBoss)).subscribe();
+  wbCh = sb.channel(chn('wb')).on('postgres_changes', { event: '*', schema: 'public', table: 'worldboss' }, (p) => onChange(p.new as WBBoss)).subscribe();
 }
 
 // ───────── 멀티 던전 ─────────
@@ -258,6 +269,7 @@ export async function roomState(id: string): Promise<{ room: Room; members: Room
 }
 const dbErr = (m: string) => (/room full/.test(m) ? '방이 꽉 찼어요' : /room closed/.test(m) ? '이미 시작했거나 닫힌 방이에요' : m);
 export async function createRoom(floor: number, max: number): Promise<{ id?: string; error?: string }> {
+  if (S2TEST) return { error: S2_OFF };
   if (!sb || !session) return { error: '로그인이 필요해요' };
   const { data, error } = await sb.from('rooms').insert({ host: session.user.id, floor, max_players: max }).select('id').single();
   if (error) return { error: dbErr(error.message) };
@@ -283,6 +295,7 @@ export async function setMember(id: string, chars: PickedChar[], ready: boolean)
   return error ? dbErr(error.message) : null;
 }
 export async function multiCall(body: Record<string, unknown>): Promise<any> {
+  if (S2TEST) return { error: S2_OFF };
   if (!sb || !session) return { error: '로그인이 필요해요' };
   const { data, error } = await sb.functions.invoke('multi', { body });
   if (error) { try { const j = await (error as any).context?.json?.(); if (j?.error) return j; } catch { /* 무시 */ } return { error: '서버 함수에 연결할 수 없어요' }; }
@@ -293,7 +306,7 @@ export function watchRoom(id: string | null, onChange: () => void) {
   if (!sb) return;
   if (roomCh) { sb.removeChannel(roomCh); roomCh = null; }
   if (!id) return;
-  roomCh = sb.channel(`room-${id}`)
+  roomCh = sb.channel(chn(`room-${id}`))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${id}` }, () => onChange())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'room_members', filter: `room_id=eq.${id}` }, () => onChange())
     .subscribe();
@@ -316,7 +329,7 @@ export async function touch(login = false) {
 const evQueue: { kind: string; detail: string }[] = [];
 let evTimer = 0;
 export function logEvent(kind: string, detail = '') {
-  if (!sb || !session) return;
+  if (!sb || !session || S2TEST) return;
   evQueue.push({ kind: kind.slice(0, 32), detail: detail.slice(0, 300) });
   clearTimeout(evTimer);
   evTimer = window.setTimeout(flushEvents, 2000);
@@ -398,6 +411,7 @@ export type FeedbackCat = 'ui' | 'balance' | 'bug' | 'idea' | 'etc';
 export type FeedbackStatus = 'new' | 'seen' | 'done' | 'rejected';
 export interface Feedback { id: number; created_at: string; user_id: string; username: string; category: FeedbackCat; title: string; body: string; status: FeedbackStatus; reply: string }
 export async function sendFeedback(category: FeedbackCat, title: string, body: string): Promise<string | null> {
+  if (S2TEST) title = `[시즌2 테스트] ${title}`;
   if (!sb || !session) return '로그인하면 보낼 수 있어요';
   const { error } = await sb.from('feedback').insert({ category, title, body });
   return error ? (error.message.includes('하루') ? '개선 요청은 하루 5건까지 보낼 수 있어요' : error.message) : null;
@@ -422,12 +436,14 @@ let duelHandler: ((d: DuelRow) => void) | null = null;
 export function setDuelHandler(h: typeof duelHandler) { duelHandler = h; }
 export interface DuelTarget { username: string; roster: any[]; party: string[]; pets: any[]; activePet: string | null; cards: any; deck: string[]; maxFloor?: number; tower?: { best: number }; guildLevel?: number; codex?: number; title?: string | null; ach?: Record<string, number>; avatar?: import('../data/cosmetics').AvatarState | null }
 export async function duelTarget(id: string): Promise<DuelTarget | string> {
+  if (S2TEST) return S2_OFF;
   if (!sb || !session) return '로그인이 필요해요';
   const { data, error } = await sb.rpc('duel_target', { p_target: id });
   if (error) return /not friends/.test(error.message) ? '친구끼리만 결투할 수 있어요' : /no save/.test(error.message) ? '친구의 저장 기록이 아직 없어요' : error.message;
   return data as DuelTarget;
 }
 export async function recordDuel(defender: string, size: number, win: boolean) {
+  if (S2TEST) return;
   if (!sb || !session) return;
   await sb.from('duels').insert({ attacker: session.user.id, defender, size, win });
 }
@@ -447,7 +463,7 @@ export interface R4Presence { id: string; name: string; host: boolean; ready: bo
 export interface R4Channel { send: (event: string, payload: unknown) => void; track: (p: R4Presence) => void; leave: () => void; members: () => R4Presence[] }
 export function joinR4(code: string, onSync: (m: R4Presence[]) => void, onMsg: (event: string, payload: any) => void): R4Channel | null {
   if (!sb || !session) return null;
-  const ch = sb.channel(`r4-${code}`, { config: { presence: { key: session.user.id }, broadcast: { self: false } } });
+  const ch = sb.channel(chn(`r4-${code}`), { config: { presence: { key: session.user.id }, broadcast: { self: false } } });
   let me: R4Presence | null = null;
   const members = () => Object.values(ch.presenceState() as Record<string, R4Presence[]>).map((v) => v[0]).filter(Boolean);
   ch.on('presence', { event: 'sync' }, () => onSync(members()));
@@ -466,7 +482,7 @@ export interface LobbyRoom { id: string; code: string; diff: string; n: number; 
 export interface LobbyChannel { track: (p: LobbyRoom | null) => void; leave: () => void; rooms: () => LobbyRoom[] }
 export function joinLobby(onSync: () => void): LobbyChannel | null {
   if (!sb || !session) return null;
-  const ch = sb.channel('r4lobby', { config: { presence: { key: session.user.id } } });
+  const ch = sb.channel(chn('r4lobby'), { config: { presence: { key: session.user.id } } });
   let me: LobbyRoom | null = null;
   const rooms = () => Object.values(ch.presenceState() as Record<string, LobbyRoom[]>).map((v) => v[0]).filter((r) => r && r.code);
   ch.on('presence', { event: 'sync' }, () => onSync());
@@ -483,7 +499,7 @@ export interface PlazaPresence { id: string; name: string; av: unknown; title?: 
 export interface PlazaChannel { send: (event: string, payload: unknown) => void; track: (p: PlazaPresence) => void; leave: () => void; members: () => PlazaPresence[] }
 export function joinPlaza(onSync: (m: PlazaPresence[]) => void, onMsg: (event: string, payload: any) => void): PlazaChannel | null {
   if (!sb || !session) return null;
-  const ch = sb.channel('plaza', { config: { presence: { key: session.user.id }, broadcast: { self: false } } });
+  const ch = sb.channel(chn('plaza'), { config: { presence: { key: session.user.id }, broadcast: { self: false } } });
   let me: PlazaPresence | null = null;
   const members = () => Object.values(ch.presenceState() as Record<string, PlazaPresence[]>).map((v) => v[0]).filter(Boolean);
   ch.on('presence', { event: 'sync' }, () => onSync(members()));
@@ -502,17 +518,20 @@ export interface MailRow { id: number; sender: string; recipient: string; sender
 let mailHandler: ((m: MailRow) => void) | null = null;
 export function setMailHandler(h: typeof mailHandler) { mailHandler = h; }
 export async function sendMail(to: string, item: unknown, note = ''): Promise<string | null> {
+  if (S2TEST) return S2_OFF;
   if (!sb || !session) return '로그인이 필요해요';
   const { error } = await sb.from('mail').insert({ sender: session.user.id, recipient: to, item, note });
   if (!error) return null;
   return /mailbox full/.test(error.message) ? '친구 우편함이 가득 찼어요 (50개)' : /too fast/.test(error.message) ? '조금 천천히 보내주세요' : /row-level|policy/.test(error.message) ? '친구에게만 보낼 수 있어요' : error.message;
 }
 export async function loadMail(): Promise<MailRow[]> {
+  if (S2TEST) return [];
   if (!sb || !session) return [];
   const { data } = await sb.from('mail').select('*').eq('recipient', session.user.id).order('id', { ascending: false }).limit(50);
   return (data ?? []) as MailRow[];
 }
 export async function claimMail(id: number): Promise<{ item?: any; error?: string }> {
+  if (S2TEST) return { error: S2_OFF };
   if (!sb || !session) return { error: '로그인이 필요해요' };
   const { data, error } = await sb.rpc('claim_mail', { p_id: id });
   return error ? { error: /no mail/.test(error.message) ? '이미 받은 우편이에요' : error.message } : { item: data };
@@ -520,6 +539,7 @@ export async function claimMail(id: number): Promise<{ item?: any; error?: strin
 
 /** 출발은 했는데 보상을 안 받은 균열 방 (창을 꺼서 못 받은 경우) */
 export async function unclaimedRooms(): Promise<{ id: string; floor: number; host_name: string }[]> {
+  if (S2TEST) return [];
   if (!sb || !session) return [];
   const { data: mem } = await sb.from('room_members').select('room_id').eq('user_id', session.user.id).eq('claimed', false);
   const ids = ((mem ?? []) as { room_id: string }[]).map((m) => m.room_id);

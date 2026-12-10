@@ -1206,3 +1206,4 @@ body.shellon{overflow:hidden;background:#06040a}
 .hmt .cp{display:flex;align-items:center;gap:2px}.hmt .cp .ui-ico.s{width:12px;height:12px}
 .skauto,.skauto.on{background:url("/sprites/ui/auto.png") center/56px no-repeat;color:transparent}
 .skauto.on{background-image:url("/sprites/ui/auto_on.png")}
+.s2test{background:#3a2a10;border:2px solid #c8a040;color:#ffe08a;padding:6px 10px;margin:8px 0;font-size:13px}

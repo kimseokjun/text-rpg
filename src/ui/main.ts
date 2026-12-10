@@ -3435,7 +3435,7 @@ function lampPanel() {
   const g = G.gachaState(s), need = G.gachaNeed(g.lv);
   return `<div class="gearp lamponly"><div class="lamprow">
       <button class="lbtn ${lampAuto ? 'on' : ''}" data-a="lampAuto" aria-pressed="${lampAuto}">자동</button>
-      <button class="lamp ${(s.lamp ?? 0) > 0 ? 'ready' : ''}" data-a="lampRub" data-hold="1" aria-label="램프 문지르기 (남은 ${s.lamp ?? 0}회)"><span class="limg" aria-hidden="true"></span><b>${fmt(s.lamp ?? 0)}</b><small>램프 Lv.${g.lv}</small></button>
+      <button class="lamp ${(s.lamp ?? 0) > 0 ? 'ready' : ''}" data-a="lampRub" data-hold="1" aria-label="램프 문지르기 (남은 ${s.lamp ?? 0}회)"><span class="limg" aria-hidden="true"></span><b>${uiIco('lamp', 's')}${fmt(s.lamp ?? 0)}</b><small>램프 Lv.${g.lv}</small></button>
       <button class="lxp" data-a="lampOdds" title="램프 레벨별 등급 확률 보기">${g.lv < G.GACHA_MAX ? `<span>진급</span><i><i style="width:${pctW(g.exp, need)}"></i></i><small>${g.exp}/${need} · 확률 ▸</small>` : '<span>최대 · 확률 ▸</span>'}</button>
     </div></div>`;
 }

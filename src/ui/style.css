@@ -1373,3 +1373,13 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .gslot.on{outline:2px solid #ffe08a;outline-offset:-2px}
 .hstats{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;margin-top:8px}
 .hstats .cpow{grid-column:1 / -1}
+/* 램프 그림 (Codex #36, ×2) */
+.shell{--lamph:100px}
+.lamp .limg{width:96px;height:64px;background:url("/sprites/ui/lamp.png") center/96px 64px no-repeat;image-rendering:pixelated}
+.lamp .limg::before{display:none}
+.lamp.ready .limg{background-image:url("/sprites/ui/lamp_glow.png")}
+.lamp b{display:inline-flex;align-items:center;gap:3px}
+.lamp b .ui-ico.s{width:18px;height:18px}
+.lamp{grid-template-columns:auto auto;column-gap:6px;align-items:center}
+.lamp .limg{grid-column:1 / -1;justify-self:center}
+.lamp small{align-self:center}

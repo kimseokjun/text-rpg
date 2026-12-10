@@ -147,7 +147,7 @@ const GACHA_NEED = [100, 150, 250, 400, 600, 800, 1000, 1300, 1600, 2000, 2500, 
 export const gachaNeed = (lv: number) => GACHA_NEED[Math.max(0, Math.min(GACHA_NEED.length - 1, lv - 1))];
 /** 뽑기 레벨 → 장비 티어 (3레벨마다 한 단계) */
 export const gachaTier = (lv: number) => Math.min(7, 1 + Math.floor((lv - 1) / 3));
-/** 램프 레벨별 등급 확률 (일반·고급·희귀·영웅·전설·신화, %) — 초반엔 상위 등급 0%, 레벨마다 하나씩 열림 */
+/** 석관 레벨별 등급 확률 (일반·고급·희귀·영웅·전설·신화, %) — 초반엔 상위 등급 0%, 레벨마다 하나씩 열림 */
 const GACHA_ODDS: number[][] = [
   [85, 15, 0, 0, 0, 0], [78, 20, 2, 0, 0, 0], [70, 25, 5, 0, 0, 0], [62, 28, 9.5, 0.5, 0, 0], [54, 31, 13, 2, 0, 0],
   [45, 34, 17, 4, 0, 0], [36, 37, 21, 5.9, 0.1, 0], [27, 40, 25, 7.7, 0.3, 0], [18, 42, 30, 9.5, 0.5, 0], [9, 43, 36, 11, 1, 0],
@@ -163,7 +163,7 @@ export function lampRoll(s: GameState): Result & { e?: Equip; lvUp?: number } {
   const me = hero(s);
   if (!me) return fail('캐릭터가 없어요');
   if (s.lampPending) return { ok: true, e: s.lampPending };
-  if ((s.lamp ?? 0) < 1) return fail('램프 횟수가 없어요 · 몹을 잡으면 쌓여요');
+  if ((s.lamp ?? 0) < 1) return fail('열 석관이 없어요 · 몹을 잡으면 쌓여요');
   s.lamp = (s.lamp ?? 0) - 1;
   const g = gachaState(s), rng = rngOf(s), lv0 = g.lv;
   const ilv = Math.max(1, Math.min(100, me.level + rng.int(-2, 1)));
@@ -198,7 +198,7 @@ export function lampCompare(s: GameState, e: Equip): { slot: EquipSlot; gain: nu
 /** 램프 장비 처리: 장착(빠진 장비는 분해) 또는 분해 */
 export function lampResolve(s: GameState, keep: boolean): Result & { stones?: number } {
   const me = hero(s), e = s.lampPending;
-  if (!me || !e) return fail('램프 장비가 없어요');
+  if (!me || !e) return fail('석관 장비가 없어요');
   delete s.lampPending;
   let junk: Equip | undefined = e;
   if (keep) {

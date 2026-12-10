@@ -534,3 +534,8 @@
 - 화면: 실시간 사냥에서 쓰러진 몹은 반투명으로 남지 않고 회전하며 오른쪽 위로 날아가 사라짐(`.s2u.e.fly`). 걷기 줄 간격은 실시간에선 0(엔진 도착 시각과 맞춤).
 - 레이아웃: `--bh`가 `100vh` 기준이라 모바일 브라우저 주소창만큼 램프 칸이 잘림 → `100dvh`(미지원 시 100vh)로.
 - 검증: `npx tsc --noEmit`, `npm run smoke`, `npm run build`, `git diff --check`, rtsim(층별 클리어율 이전과 비슷), 390×700 연속 스크린샷.
+
+### 2026-12-10 · 시즌 2 · 램프 → 석관 이름 변경 (claude/season2)
+- 화면 글자만 「램프」→「석관」(석관 Lv, 석관 열기, 석관 레벨별 등급 확률, 석관에서 나온 장비, 석관 진급 등). 내부 이름(`s.lamp`, `lampRoll`, `data-a="lampRub"` 등)과 저장 데이터는 그대로.
+- 그림은 아직 램프. `docs/ART_SPEC.md` 10-6에 석관 그림 4종 요청(Codex). 들어오면 `.limg` 배경과 `uiIco('lamp')`를 coffin으로 교체.
+- 검증: `npx tsc --noEmit`, `npm run build`, `git diff --check`.

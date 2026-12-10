@@ -3433,8 +3433,8 @@ function lampPanel() {
   const g = G.gachaState(s), need = G.gachaNeed(g.lv);
   return `<div class="gearp lamponly"><div class="lamprow">
       <button class="lbtn ${lampAuto ? 'on' : ''}" data-a="lampAuto" aria-pressed="${lampAuto}">자동</button>
-      <button class="lamp ${(s.lamp ?? 0) > 0 ? 'ready' : ''}" data-a="lampRub" data-hold="1" aria-label="램프 문지르기 (남은 ${s.lamp ?? 0}회)"><span class="limg" aria-hidden="true"></span><b>${uiIco('lamp', 's')}${fmt(s.lamp ?? 0)}</b><small>램프 Lv.${g.lv}</small></button>
-      <button class="lxp" data-a="lampOdds" title="램프 레벨별 등급 확률 보기">${g.lv < G.GACHA_MAX ? `<span>진급</span><i><i style="width:${pctW(g.exp, need)}"></i></i><small>${g.exp}/${need} · 확률 ▸</small>` : '<span>최대 · 확률 ▸</span>'}</button>
+      <button class="lamp ${(s.lamp ?? 0) > 0 ? 'ready' : ''}" data-a="lampRub" data-hold="1" aria-label="석관 열기 (남은 ${s.lamp ?? 0}회)"><span class="limg" aria-hidden="true"></span><b>${uiIco('lamp', 's')}${fmt(s.lamp ?? 0)}</b><small>석관 Lv.${g.lv}</small></button>
+      <button class="lxp" data-a="lampOdds" title="석관 레벨별 등급 확률 보기">${g.lv < G.GACHA_MAX ? `<span>진급</span><i><i style="width:${pctW(g.exp, need)}"></i></i><small>${g.exp}/${need} · 확률 ▸</small>` : '<span>최대 · 확률 ▸</span>'}</button>
     </div></div>`;
 }
 function homeBits() { return `<div class="homeq">${questPanel()}</div>${lampPanel()}`; }
@@ -3444,7 +3444,7 @@ function lampRub() {
   const s = S!;
   const r = G.lampRoll(s);
   if (!r.ok) { toast(r.msg!, true); lampAuto = false; render(); return; }
-  if (r.lvUp) toast(`🎉 램프 진급! Lv.${r.lvUp}`);
+  if (r.lvUp) toast(`🎉 석관 진급! Lv.${r.lvUp}`);
   if (lampAuto) {
     const c = G.lampCompare(s, r.e!);
     G.lampResolve(s, c.gain > 0);
@@ -3462,15 +3462,15 @@ function lampAutoTick() {
   if (!modal) lampRub();
   lampT = window.setTimeout(lampAutoTick, 450);
 }
-/** 램프 레벨별 등급 확률 표 */
+/** 석관 레벨별 등급 확률 표 */
 function viewOddsModal() {
   const g = G.gachaState(S!);
   const names = ['일반', '고급', '희귀', '영웅', '전설', '신화'];
   const rows = Array.from({ length: G.GACHA_MAX }, (_, i) => i + 1).map((lv) => `<tr class="${lv === g.lv ? 'me' : ''}"><th>Lv.${lv}</th>${G.gachaWeights(lv).map((p, k) => p ? `<td class="r${k + 1}">${p}%</td>` : '<td class="zero">—</td>').join('')}<td class="small mute">${lv < G.GACHA_MAX ? fmt(G.gachaNeed(lv)) : '-'}</td></tr>`).join('');
-  return `<div class="modal" data-a="closeModal"><div class="mbox oddsm" role="dialog" aria-modal="true" aria-label="램프 등급 확률" data-stop>
-    <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">램프 레벨별 등급 확률</h3><button class="btn ghost sm" data-a="closeModal">닫기</button></div>
-    <p class="small mute">지금 Lv.${g.lv} · 램프를 「진급」 횟수만큼 쓰면 다음 레벨. 장비 레벨은 캐릭 레벨 -2~+1로 나와요.</p>
-    <div class="otbl"><table><thead><tr><th>램프</th>${names.map((n, k) => `<th class="r${k + 1}">${n}</th>`).join('')}<th>진급</th></tr></thead><tbody>${rows}</tbody></table></div>
+  return `<div class="modal" data-a="closeModal"><div class="mbox oddsm" role="dialog" aria-modal="true" aria-label="석관 등급 확률" data-stop>
+    <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">석관 레벨별 등급 확률</h3><button class="btn ghost sm" data-a="closeModal">닫기</button></div>
+    <p class="small mute">지금 Lv.${g.lv} · 석관을 「진급」 횟수만큼 열면 다음 레벨. 장비 레벨은 캐릭 레벨 -2~+1로 나와요.</p>
+    <div class="otbl"><table><thead><tr><th>석관</th>${names.map((n, k) => `<th class="r${k + 1}">${n}</th>`).join('')}<th>진급</th></tr></thead><tbody>${rows}</tbody></table></div>
   </div></div>`;
 }
 function viewLampModal() {
@@ -3478,8 +3478,8 @@ function viewLampModal() {
   if (!e) return '';
   const c = G.lampCompare(s, e);
   const card = (x: Equip | undefined, label: string) => x ? `<div class="lcard"><span class="small mute">${label}</span><div>${equipLine(x)}</div>${x.ilv ? `<span class="small">장비 Lv.${x.ilv}</span>` : ''}</div>` : `<div class="lcard"><span class="small mute">${label}</span><p class="mute">비어 있음</p></div>`;
-  return `<div class="modal"><div class="mbox lampm" role="dialog" aria-modal="true" aria-label="램프 장비">
-    <h3>램프에서 나온 장비</h3>
+  return `<div class="modal"><div class="mbox lampm" role="dialog" aria-modal="true" aria-label="석관 장비">
+    <h3>석관에서 나온 장비</h3>
     ${card(e, '새 장비')}${card(c.cur, `지금 ${SLOT_SHORT[c.slot]}`)}
     <p class="lgain ${c.gain > 0 ? 'up' : 'down'}">전투력 ${c.gain > 0 ? '+' : ''}${fmt(c.gain)}</p>
     <div class="row" style="gap:8px"><button class="btn ghost" data-a="lampScrap" style="flex:1">분해 (강화석 +${G.dismantleValue(e)})</button><button class="btn ${c.gain > 0 ? '' : 'ghost'}" data-a="lampKeep" style="flex:1">장착</button></div>

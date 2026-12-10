@@ -1393,8 +1393,8 @@ function r4UpdateUI() {
       <button class="r4skb atk" data-a="r4Skill" data-v="attack"><b>일반 공격</b><span>MP 0</span></button><button class="r4skb auto" data-a="r4Skill" data-v=""><b>자동</b><span>알아서</span></button></div>` : '');
 }
 /** 4인 레이드 빠른 채팅 */
-const R4_QC_ALL = ['쉴드 걸어주세요', '힐 부탁해요', '정화 부탁해요!', '그로기! 몰아쳐요', '나이스 커버입니다', '고마워요 🙏', '죄송해요 😅'];
-const R4_QC_BOSS: Record<R4BossId, string[]> = { abaddon: ['제가 기절 걸겠습니다', '제가 침묵 걸겠습니다', '끊기 부탁해요!', '표식 대상 회복해 주세요'], frost: ['회피 준비!', '감옥 부숴주세요!', '정화 부탁해요!', '점프! 점프!'], blood: ['보호막 집중 공격!', '딜 몰아주세요!', '박쥐부터 잡아요', '흡혈 조심!'] };
+const R4_QC_ALL = ['힘내요!', '나이스!', '조금만 더!', '고마워요 🙏', '죄송해요 😅', '한 판 더?'];
+const R4_QC_BOSS: Record<R4BossId, string[]> = { abaddon: [], frost: [], blood: [] };
 const R4_QC = [...new Set([...Object.values(R4_QC_BOSS).flat(), ...R4_QC_ALL])];
 const r4QcList = (b: R4BossId) => [...new Set([...R4_QC_BOSS[b], ...R4_QC_ALL])];
 let r4QcAt = 0;
@@ -1563,14 +1563,7 @@ function viewRaid4() {
   if (!r4) {
     return `<div class="wrap">${backBtn()}
       <h2>4인 레이드 · ${esc(R4_BOSSES[r4BossOfWeek()].name)}</h2>
-      <p class="small mute">이번 주 보스예요 (매주 월요일 오전 4시 교체 · 다음 주: <b>${esc(R4_BOSSES[r4NextBoss()].name)}</b>). 친구 최대 4명이 <b>캐릭터 1명씩</b> 데려와 싸워요. 내 단원 차례가 오면 <b>스킬을 직접 골라요</b> (${R4_TURN_SEC}초 안에 안 고르면 자동). ${R4_ROUNDS}라운드 안에 쓰러뜨려야 해요. 방장 화면이 전투를 진행하니 방장은 끝까지 창을 켜 두세요.</p>
-      <div class="panel small"><b>${R4_BOSSES[r4BossOfWeek()].wipe.kind === 'dodge' ? '❄' : R4_BOSSES[r4BossOfWeek()].wipe.kind === 'shield' ? '🩸' : '☠'} ${esc(R4_BOSSES[r4BossOfWeek()].short)}의 기믹</b>
-        <ul style="margin:6px 0 0;padding-left:18px;line-height:1.7">
-          ${R4_BOSSES[r4BossOfWeek()].tips.map((x) => `<li>${x}</li>`).join('')}
-          <li>HP 70%·40%·15%에서 페이즈가 바뀌며 바로 전멸기, 15% 아래에선 <b>광폭화</b>(공격 +30%)</li>
-          <li><b>보스의 압박</b>: 파티가 받는 치유 -40% · <b>12라운드부터 분노</b>(매 라운드 공격 +10%) — 오래 끌수록 위험해요</li>
-          <li>전투 중 <b>빠른 채팅</b>으로 "제가 기절 걸겠습니다" 같은 신호를 주고받을 수 있어요</li>
-        </ul></div>
+      <p class="small mute">이번 주 보스예요 (매주 월요일 오전 4시 교체 · 다음 주: <b>${esc(R4_BOSSES[r4NextBoss()].name)}</b>). 최대 4명이 함께 싸우고, 빈자리는 AI 동료가 채워요. 전투는 <b>전원 자동</b>이에요 (각자 쿨타임마다 스킬). ${R4_ROUNDS}라운드 안에 쓰러뜨려야 해요. 방장 화면이 전투를 진행하니 방장은 끝까지 창을 켜 두세요.</p>
       <div class="panel row" style="gap:16px;flex-wrap:wrap">${essLine}<span class="small mute">신화의 정수로 제작소에서 <b>신화 세트</b>를 만들어요</span></div>
       ${s.r4?.date === G.r4TodayKey() && s.r4.done.length ? `<div class="row" style="justify-content:flex-end;margin-bottom:6px">${ticketBtn('r4', '도전권 +1')}</div>` : ''}
       <div class="r4diffs">${R4_DIFFS.map((d) => { const r = r4Reward(d, 1, true); return `<div class="panel r4d ${d}"><h3 style="margin:0">${R4[d].name}</h3><div class="small">권장 전투력 <b class="cp">1인 ${fmt(R4[d].power)}</b></div>

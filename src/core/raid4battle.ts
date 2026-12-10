@@ -10,7 +10,8 @@ import type { BattleEvent, Character, Modifier, RaidFx } from './types';
 export interface R4Member { owner: string; ownerName: string; char: Character; mods: Modifier[] }
 /** 보스 기준: 1인 전투력 BASE_POWER 파티를 상대로 맞춘 능력치를 난이도 배율(k)로 키움 */
 export const R4_BASE_POWER = 125000;
-export const R4_TUNE = { hp: 2.4, dmg: 13 };
+/** 시즌 2(기믹 없음·전원 자동) 기준: 목표 전투력 ×1 파티 승률 약 75~85% (r4sim) */
+export const R4_TUNE = { hp: 8, dmg: 50 };
 /** 받는 치유 배율 · 소프트 광폭(이 라운드부터 매 라운드 보스 공격 +%) */
 export const R4_PRESSURE = { heal: 0.6, enrageFrom: 12, enragePerRound: 10 };
 /** 전투력은 능력치보다 빠르게 커져서 보스는 지수 0.68로 키움 */
@@ -33,7 +34,8 @@ const PHASE_AT = [100, 70, 40, 15];
 /** 전멸기: 시전 2턴. 끊기 게이지·보호막 크기(보스 최대 HP %)·주기(보스 턴)는 페이즈별 */
 export const WIPE = { castTurns: 2, gauge: [0, 0, 100, 120, 150], shieldPct: [0, 0, 7, 8, 9], every: [0, 99, 5, 4, 3], hpPct: 150, dodgeHitPct: 35, afkHits: 3 };
 type Pat = 'smash' | 'breath' | 'mark' | 'summon' | 'curse' | 'blizzard' | 'prison' | 'drain' | 'bats' | 'bleed';
-const ROT: Record<R4BossId, Pat[][]> = {
+const SIMPLE: Record<R4BossId, Pat[]> = { abaddon: ['smash', 'smash', 'breath'], frost: ['smash', 'smash', 'breath'], blood: ['drain', 'smash', 'breath'] };
+export const ROT: Record<R4BossId, Pat[][]> = {
   abaddon: [[], ['smash', 'breath', 'mark', 'smash', 'summon'], ['smash', 'curse', 'mark', 'breath', 'summon'], ['breath', 'mark', 'smash', 'curse', 'summon', 'smash'], ['breath', 'smash', 'mark', 'breath']],
   frost: [[], ['smash', 'blizzard', 'prison', 'smash', 'blizzard'], ['smash', 'prison', 'blizzard', 'smash', 'blizzard'], ['blizzard', 'prison', 'smash', 'blizzard', 'smash'], ['blizzard', 'smash', 'prison', 'blizzard']],
   blood: [[], ['drain', 'breath', 'bats', 'drain', 'bleed'], ['drain', 'bleed', 'bats', 'breath', 'drain'], ['breath', 'bats', 'drain', 'bleed', 'drain'], ['drain', 'breath', 'drain', 'bats']],
@@ -59,7 +61,7 @@ export function makeR4Boss(diff: R4Diff, tune = R4_TUNE, bossId: R4BossId = 'aba
   const base = { ...b.base };
   // 공격 기준 능력치를 보스에 맞게 (아바돈 = 마력, 나머지 = 공격력)
   const strong = Math.max(base.atk, base.mag);
-  const bossHp = { abaddon: 1, frost: 0.97, blood: 0.94 }[bossId];
+  const bossHp = { abaddon: 1, frost: 1, blood: 1.08 }[bossId];
   b.base = { ...base, hp: base.hp * k * tune.hp * bossHp, atk: strong * k * tune.dmg, mag: strong * k * tune.dmg, def: base.def * k, res: base.res * k };
   b.maxHp = b.hp = Math.round(b.base.hp);
   b.attackScale = def.attackScale;
@@ -118,9 +120,7 @@ export class Raid4Battle {
     this.ctx = { rng: new Rng(seed), log: [], party, enemies: [this.boss], round: 0, hasBoss: true, floor: BOSS_FLOOR, maxRounds: R4_ROUNDS, partyHealMult: R4_PRESSURE.heal };
     const def = R4_BOSSES[bossId];
     this.ctx.log.push({ t: 'wave', floor: 0, wave: 1, enemies: [snap(this.boss)], elite: false, boss: true });
-    this.ctx.log.push({ t: 'special', who: this.boss.name, text: `${def.greet} (${R4[diff].name} · ${R4_ROUNDS}라운드 안에 쓰러뜨려라)` });
-    const how = { interrupt: '기절·침묵 스킬로 무력화 게이지를 깎아 끊으세요!', dodge: '회피 타임에 직접 캐릭터를 움직여 얼음을 피하세요! (↑ 점프 · ↓ 숙이기 · ←→ 이동)', shield: '피의 보호막을 2턴 안에 깨세요! 딜을 몰아주세요' }[def.wipe.kind];
-    this.fx('phase', `HP 70%·40%·15%마다 전멸기 「${def.wipe.name}」. ${how}`);
+    void def;
     this.nextRound();
   }
 
@@ -135,7 +135,6 @@ export class Raid4Battle {
       const v = over * R4_PRESSURE.enragePerRound;
       this.boss.buffs = this.boss.buffs.filter((x) => x.id !== 'fury');
       addBuff(this.boss, { id: 'fury', label: `분노 +${v}%`, mods: [{ key: 'atk', kind: 'pct', value: v }, { key: 'mag', kind: 'pct', value: v }], turns: 999 });
-      if (over === 1) this.fx('enrage', `${this.boss.name}이(가) 점점 분노한다! (${R4_PRESSURE.enrageFrom}라운드부터 매 라운드 공격 +${R4_PRESSURE.enragePerRound}%)`);
     }
     this.order = startRound(this.ctx);
     this.releasePrisons();
@@ -162,8 +161,8 @@ export class Raid4Battle {
   }
   /** 지금 차례인 캐릭터 (회피 타임 중엔 없음) */
   get current(): Combatant | null { return this.over || this.dodge ? null : this.order[this.idx] ?? null; }
-  /** 지금 차례가 사람이 고를 차례인가 (파티원, 살아있고 기절·감옥 아님) */
-  get needsChoice() { const c = this.current; return !!c && c.side === 'party' && c.alive && !c.status.stun && !this.frozen(c); }
+  /** 시즌 2: 파티원도 모두 자동(쿨타임마다 스킬). 사람이 고를 차례는 없음 */
+  get needsChoice() { return false; }
   ownerOf(c: Combatant) { return this.owners[c.id]?.owner; }
   skillsOf(c: Combatant) { return usableSkills(this.ctx, c); }
   private frozen(c: Combatant) { const p = this.prisons.get(c.id); return !!p && p.alive; }
@@ -230,56 +229,9 @@ export class Raid4Battle {
     }
   }
   private alivePartyList() { return this.ctx.party.filter((p) => p.alive); }
-  /** 보스 차례: 표식 폭발 → 그로기/시전 진행 → 페이즈 전환 → 패턴 */
+  /** 보스 차례 (시즌 2: 기믹 없이 단순 공격 반복 — 단일 강타 2번, 광역 1번) */
   private bossTurn() {
-    const b = this.boss, ctx = this.ctx;
-    ctx.cur = { c: b, label: '보스 기술' };
-    if (this.mark) {
-      const m = this.mark; this.mark = null;
-      if (m.alive) {
-        this.fx('markHit', `심연의 표식이 ${m.name}에게서 폭발한다!`, { target: m.name });
-        ctx.cur = { c: b, label: '심연의 표식' };
-        applyHpLoss(ctx, m, Math.round(m.maxHp * BOSS_PAT.markPct / 100), b);
-        if (this.check()) return;
-      }
-    }
-    if (this.groggy > 0) { this.groggy--; this.fx('groggy', `${b.name}이(가) 무릎 꿇은 채 움직이지 못한다`); return; }
-    if (this.cast) {
-      this.cast.left--;
-      if (this.cast.left > 0) {
-        const what = this.cast.kind === 'interrupt' ? ` · 게이지 ${this.cast.gauge}/${this.cast.max}` : this.cast.kind === 'shield' ? ` · 보호막 ${this.cast.gauge}/${this.cast.max}` : ' · 회피 준비!';
-        this.fx('castTick', `「${this.cast.name}」 시전 중… (${this.cast.left}턴 남음${what})`, { value: this.cast.gauge });
-        return;
-      }
-      const kind = this.cast.kind;
-      this.cast = null; this.sinceWipe = 0;
-      if (kind === 'dodge') {
-        this.dodge = { seed: ctx.rng.int(1, 1e9), level: this.phase, owners: [...new Set(this.alivePartyList().map((p) => this.owners[p.id]?.owner).filter(Boolean))] as string[] };
-        this.fx('dodge', `「${this.def.wipe.name}」! 날아오는 얼음을 피하라 (8초)`, { value: this.phase });
-        return;
-      }
-      b.buffs = b.buffs.filter((x) => x.id !== 'shield');
-      this.wipeAll(1);
-      return;
-    }
-    const pct = (b.hp / b.maxHp) * 100;
-    const ph = PHASE_AT.filter((x) => pct <= x).length;
-    if (ph > this.phase) {
-      this.phase = ph;
-      if (ph === 4 && !this.enraged) {
-        this.enraged = true;
-        addBuff(b, { id: 'enrage', label: '광폭화', mods: [{ key: 'atk', kind: 'pct', value: BOSS_PAT.enragePct }, { key: 'mag', kind: 'pct', value: BOSS_PAT.enragePct }], turns: 999 });
-        this.fx('enrage', `${this.def.enrage} ${b.name}이(가) 광폭해진다 (공격 +${BOSS_PAT.enragePct}%)`);
-      } else this.fx('phase', `${b.name}의 힘이 깨어난다 (페이즈 ${ph})`);
-      return this.startCast();
-    }
-    this.sinceWipe++;
-    if (this.phase >= 2 && this.sinceWipe >= WIPE.every[this.phase]) return this.startCast();
-    const rot = ROT[this.bossId][this.phase];
-    let pat = rot[this.rot++ % rot.length];
-    const adds = ctx.enemies.some((e) => e !== b && e.alive && !e.tags.has('prison'));
-    if ((pat === 'summon' || pat === 'bats') && adds) pat = this.bossId === 'frost' ? 'blizzard' : 'breath';
-    if (pat === 'prison' && (this.prisons.size || this.alivePartyList().length < 2)) pat = 'smash';
+    const pat = SIMPLE[this.bossId][this.rot++ % SIMPLE[this.bossId].length];
     this.pattern(pat);
   }
   /** 전멸기 적중: 파티 전원 최대 HP × 배율 (방어 버프면 25% 덜 받음) */
@@ -329,11 +281,10 @@ export class Raid4Battle {
     switch (p) {
       case 'smash': {
         const t = pickFoe(ctx, b);
-        if (t) { this.fx('smash', `${t.name}을(를) 내려찍는다`, { target: t.name }); dealDamage(ctx, b, t, { type: 'damage', scale: b.attackScale, power: BOSS_PAT.smash, target: 'single' }, false); }
+        if (t) { dealDamage(ctx, b, t, { type: 'damage', scale: b.attackScale, power: BOSS_PAT.smash, target: 'single' }, false); }
         break;
       }
       case 'breath':
-        this.fx('breath', `${name}가 파티 전체를 덮친다`);
         for (const t of this.alivePartyList()) dealDamage(ctx, b, t, { type: 'damage', scale: b.attackScale, power: BOSS_PAT.breath, target: 'all' }, false);
         break;
       case 'blizzard':
@@ -343,7 +294,6 @@ export class Raid4Battle {
       case 'drain': {
         const t = pickFoe(ctx, b);
         if (!t) break;
-        this.fx('smash', `${t.name}의 피를 빨아들인다`, { target: t.name });
         const before = t.hp;
         dealDamage(ctx, b, t, { type: 'damage', scale: b.attackScale, power: BOSS_PAT.drain, target: 'single' }, false);
         const got = Math.max(0, before - Math.max(0, t.hp));

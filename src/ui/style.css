@@ -1366,7 +1366,8 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .otbl .r1{color:#c8c8c8}.otbl .r2{color:#7ac87a}.otbl .r3{color:#6aa8ff}.otbl .r4{color:#c87aff}.otbl .r5{color:#ffb84a}
 /* 탭 5개 · 홈은 램프 줄만 (전투 크게) · 장비 칸 판은 영웅 탭 */
 .tabbar{grid-template-columns:repeat(5,1fr)}
-.shell{--lamph:84px;--bh:calc(100vh - var(--tabh) - var(--chath) - 64px - var(--lamph))}
+.shell{--vh:100vh;--lamph:84px;--bh:calc(var(--vh) - var(--tabh) - var(--chath) - 64px - var(--lamph))}
+@supports (height:100dvh){.shell{--vh:100dvh}}
 .gearp.lamponly{top:calc(var(--bh) + 64px);padding:6px 12px}
 .gearp.lamponly .lamprow{min-height:0;height:100%}
 .herosheet .ggrid{margin:0 0 8px}
@@ -1397,3 +1398,9 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .otbl th,.otbl td{padding:4px 2px;white-space:nowrap}
 .otbl thead th{font-size:10.5px}
 .otbl th:first-child{width:13%}.otbl th:last-child,.otbl td:last-child{width:15%}
+
+/* 실시간 사냥: 쓰러진 몹은 슝 날아감 */
+.s2u.e.fly{animation:s2fly .7s cubic-bezier(.3,.6,.4,1) forwards !important;pointer-events:none}
+.s2u.e.fly .s2tag{display:none}
+@keyframes s2fly{0%{transform:translate(-50%,-100%) rotate(0);opacity:1}100%{transform:translate(calc(-50% + 260px),calc(-100% - 220px)) rotate(540deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.s2u.e.fly{animation:none !important;opacity:0}}

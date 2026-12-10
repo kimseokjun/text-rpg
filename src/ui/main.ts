@@ -2681,7 +2681,7 @@ function drawEnemies(list: UnitSnap[], append = false) {
     el.insertAdjacentHTML('beforeend', unitBox({ id: u.id, name: esc(m.name), icon, hp: m.hp, max: m.maxHp, dead: false, side: 'e', boss: !!m.boss, pos: m.boss ? { x: 0, y: 0 } : pos[mi++] }));
     // 새 웨이브: 오른쪽에서 줄지어 걸어 들어옴
     const box = el.lastElementChild as HTMLElement | null;
-    if (box && (!append || EX?.rt) && speed !== 0) { box.classList.add('walkin'); box.style.setProperty('--wi', String(mi)); box.style.setProperty('--wd', speed === 2 ? '1s' : '2s'); box.style.setProperty('--wn', speed === 2 ? '3' : '6'); }
+    if (box && (!append || EX?.rt) && speed !== 0) { box.classList.add('walkin'); box.style.setProperty('--wi', EX?.rt ? '0' : String(mi)); box.style.setProperty('--wd', speed === 2 ? '1s' : '2s'); box.style.setProperty('--wn', speed === 2 ? '3' : '6'); }
     if (m.boss) fxBossBar(m.name, m.hp, m.maxHp);
   }
 }
@@ -2734,7 +2734,7 @@ function applyEvent(e: BattleEvent): boolean {
     case 'status': logLine('st', `  ${e.to}: ${e.label}`); return true;
     case 'dot': setHp(e.to, e.hpLeft, e.maxHp, false); logLine('st', `  ${e.to} ${e.status === 'poison' ? '독' : '화상'} 피해 ${e.amount}`); return true;
     case 'stunned': logLine('st', `  ${e.who}은(는) 기절해 움직이지 못한다`); return true;
-    case 'death': if (units[e.who]?.side === 'e') { waveDead.push(e.who); if (EX?.rt) { const n = e.who, id = units[n].id; setTimeout(() => { document.getElementById(id)?.remove(); if (units[n]?.id === id) delete units[n]; }, 900); } } setDead(e.who, true); logLine('de', `  ${e.who} 쓰러짐`); return true;
+    case 'death': if (units[e.who]?.side === 'e') { waveDead.push(e.who); if (EX?.rt) { const n = e.who, id = units[n].id; const box = document.getElementById(id); if (box) { box.classList.remove('walkin'); box.classList.add('fly'); } setTimeout(() => { document.getElementById(id)?.remove(); if (units[n]?.id === id) delete units[n]; }, 750); } } if (!EX?.rt || units[e.who]?.side !== 'e') setDead(e.who, true); else if (units[e.who]) units[e.who].dead = true; logLine('de', `  ${e.who} 쓰러짐`); return true;
     case 'special':
       if (e.text.includes('다시 일어선다')) { const m = e.text.match(/부활! (.+)이\(가\)/); setDead(m ? m[1] : e.who, false); }
       logLine('sp', `  ✦ ${e.who}: ${e.text}`); return true;

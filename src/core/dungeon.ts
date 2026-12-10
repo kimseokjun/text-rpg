@@ -89,8 +89,8 @@ export interface FloorResult { floor: number; win: boolean; log: BattleEvent[]; 
 export const FLOOR_BOSS = { hp: 0.9, dmg: 1.1 };
 
 /** 시즌 2 실시간 사냥 설정 (초) */
-export const RT = { heroIv: 0.8, mobIv: 2.2, round: 1.5, maxMobs: 3, spawnIv: 0.8, kills: 20, bossTime: 30, respawn: 2.5, regen: 0.03 };
-export interface RtState { t: number; ctx: BattleContext; next: Map<Combatant, number>; roundAt: number; spawnAt: number; kills: number; phase: 'mobs' | 'boss' | 'dead'; until: number; signal: 'clear' | 'fail' | null; cursor: number; gone: Map<Combatant, number>; lamp: number }
+export const RT = { heroIv: 0.8, mobIv: 2.2, round: 1.5, maxMobs: 3, spawnIv: 0.8, kills: 20, bossTime: 30, respawn: 2.5, regen: 0.03, walk: 2 };
+export interface RtState { t: number; ctx: BattleContext; next: Map<Combatant, number>; roundAt: number; spawnAt: number; kills: number; phase: 'mobs' | 'boss' | 'dead'; until: number; signal: 'clear' | 'fail' | null; cursor: number; gone: Map<Combatant, number>; lamp: number; incoming: Map<Combatant, number> }
 
 export class Expedition {
   readonly party: Combatant[];
@@ -249,7 +249,7 @@ export class Expedition {
   /** 실시간 사냥 시작 (현재 floor, settings.huntFarm = 몹만) */
   rtBegin() {
     const ctx: BattleContext = { rng: this.rng, log: [], party: this.party, enemies: [], round: 1, hasBoss: false, floor: this.floor, pet: this.settings.pet, manual: this.manual };
-    this.rt = { t: 0, ctx, next: new Map(), roundAt: RT.round, spawnAt: 0.3, kills: 0, phase: 'mobs', until: 0, signal: null, cursor: 0, gone: new Map(), lamp: 0 };
+    this.rt = { t: 0, ctx, next: new Map(), roundAt: RT.round, spawnAt: 0.3, kills: 0, phase: 'mobs', until: 0, signal: null, cursor: 0, gone: new Map(), lamp: 0, incoming: new Map() };
     this.floorDone = false;
     for (const p of this.party) this.rt.next.set(p, 0.6);
   }
@@ -275,7 +275,7 @@ export class Expedition {
   rtSummonBoss() {
     const rt = this.rt; if (!rt) return;
     const ctx = rt.ctx;
-    ctx.enemies = [];
+    ctx.enemies = []; rt.incoming.clear();
     const b = this.rtBoss();
     b.name = b.mdef?.name ?? b.name;
     ctx.enemies.push(b); ctx.hasBoss = true;
@@ -287,14 +287,14 @@ export class Expedition {
   rtToFarm() {
     const rt = this.rt; if (!rt) return;
     this.settings.huntFarm = true;
-    if (rt.phase === 'boss') { rt.ctx.enemies = []; rt.ctx.hasBoss = false; rt.ctx.log.push({ t: 'wave', floor: this.floor, wave: 1, enemies: [], elite: false, boss: false }); }
+    if (rt.phase === 'boss') { rt.ctx.enemies = []; rt.incoming.clear(); rt.ctx.hasBoss = false; rt.ctx.log.push({ t: 'wave', floor: this.floor, wave: 1, enemies: [], elite: false, boss: false }); }
     rt.phase = 'mobs'; rt.kills = 0; rt.spawnAt = rt.t + 0.5;
   }
   /** 층을 깬 뒤 (정산이 끝나면 화면이 부름): 다음 층으로 */
   rtAdvance() {
     const rt = this.rt; if (!rt) return;
     if (this.floor < MAX_FLOOR) this.floor++;
-    rt.ctx.floor = this.floor; rt.ctx.enemies = []; rt.ctx.hasBoss = false;
+    rt.ctx.floor = this.floor; rt.ctx.enemies = []; rt.ctx.hasBoss = false; rt.incoming.clear();
     rt.kills = 0; rt.phase = 'mobs'; rt.spawnAt = rt.t + 0.6; rt.signal = null;
     this.floorDone = false;
     rt.ctx.log.push({ t: 'wave', floor: this.floor, wave: 1, enemies: [], elite: false, boss: false });
@@ -337,16 +337,22 @@ export class Expedition {
     // 몹 나오기
     if (rt.phase === 'mobs' && rt.t >= rt.spawnAt) {
       const target = this.settings.huntFarm ? Infinity : RT.kills;
-      if (foes().length < RT.maxMobs && rt.kills + foes().length < target) {
+      const coming = foes().length + rt.incoming.size;
+      if (coming < RT.maxMobs && rt.kills + coming < target) {
         const m = this.rtMob();
         // 이미 있는 몹 이름은 그대로 두고 새 몹만 겹치지 않게 (화면이 이름으로 유닛을 찾음)
-        const base = m.mdef?.name ?? m.name, taken = new Set(ctx.enemies.map((e) => e.name));
+        const base = m.mdef?.name ?? m.name, taken = new Set([...ctx.enemies, ...rt.incoming.keys()].map((e) => e.name));
         m.name = !taken.has(base) ? base : `${base} ${[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].find((l) => !taken.has(`${base} ${l}`)) ?? rt.t.toFixed(1)}`;
-        ctx.enemies.push(m);
-        rt.next.set(m, rt.t + RT.mobIv * this.rng.range(0.8, 1.3) + 0.8);
+        // 화면 밖에서 걸어 들어오는 동안은 싸움에 끼지 않음 → 도착하면 바로 공격
+        rt.incoming.set(m, rt.t + RT.walk);
         ctx.log.push({ t: 'summon', who: '', summoned: [snap(m)] });
       }
       rt.spawnAt = rt.t + RT.spawnIv * this.rng.range(0.7, 1.3);
+    }
+    // 걸어 들어온 몹 합류
+    for (const [m, at] of rt.incoming) if (rt.t >= at) {
+      rt.incoming.delete(m); ctx.enemies.push(m);
+      rt.next.set(m, rt.t + this.rng.range(0.1, 0.4));
     }
     // 행동
     for (const c of [...this.party, ...ctx.enemies]) {
@@ -372,7 +378,7 @@ export class Expedition {
     }
     for (const [e, at] of rt.gone) if (rt.t - at > 1.2) { rt.gone.delete(e); ctx.enemies = ctx.enemies.filter((x) => x !== e); rt.next.delete(e); }
     // 보스
-    if (rt.phase === 'mobs' && !this.settings.huntFarm && rt.kills >= RT.kills && !foes().length) this.rtSummonBoss();
+    if (rt.phase === 'mobs' && !this.settings.huntFarm && rt.kills >= RT.kills && !foes().length && !rt.incoming.size) this.rtSummonBoss();
     if (rt.phase === 'boss') {
       const b = ctx.enemies.find((e) => e.tags.has('boss') || e.tags.has('floorBoss'));
       if (b && !b.alive) {
@@ -389,7 +395,7 @@ export class Expedition {
     if (!this.party.some((p) => p.alive)) {
       if (this.settings.huntFarm && this.floor > 1) { this.floor--; ctx.floor = this.floor; }
       rt.phase = 'dead'; rt.until = rt.t + RT.respawn; rt.signal = 'fail';
-      ctx.enemies = []; ctx.hasBoss = false;
+      ctx.enemies = []; ctx.hasBoss = false; rt.incoming.clear();
       ctx.log.push({ t: 'wave', floor: this.floor, wave: 1, enemies: [], elite: false, boss: false });
     }
     return this.rtDrain();

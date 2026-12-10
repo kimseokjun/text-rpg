@@ -2804,11 +2804,10 @@ function renderDctl() {
   if (ex.settings.hunt) {
     const h = G.huntState(S!);
     if (phase === 'done' && !huntEnding) { huntEnding = true; setTimeout(() => { huntEnding = false; if (EX === ex) endRun(); }, speed === 0 ? 200 : 900); }
-    const farmTxt = ex.repeating ? (h.farmLeft > 0 ? `💪 강해지는 중 ${ex.floorsCleared}/${ex.settings.repeatCount}` : `🔁 사냥 ${ex.floorsCleared}판`) : '▶ 전진 중';
+    const farmTxt = ex.settings.huntFarm ? `🔁 ${ex.floor}층 사냥 중 · ${ex.floorsCleared}판` : `▶ ${ex.floor}층 도전 중`;
     el.classList.add('hunt');
     el.innerHTML = `<span class="htxt">${farmTxt}</span>
-      <label class="chk"><input type="checkbox" data-a="huntAutoBoss" ${h.autoBoss ? 'checked' : ''}> 보스 자동</label>
-      ${ex.repeating ? '<button class="btn sm danger" data-a="huntBoss">보스 도전</button>' : ''}
+      ${ex.settings.huntFarm ? '<button class="btn sm danger" data-a="huntBoss">보스 도전</button>' : ''}
       <button class="btn ghost sm" data-a="huntStop" title="사냥 멈추기">멈춤</button>`;
     return;
   }
@@ -3236,7 +3235,7 @@ function updSkCd() {
   document.querySelectorAll<HTMLElement>('#skbar .skc').forEach((b) => {
     const id = b.dataset.v!, cd = cdSec(SKILLS[id]?.cd), left = skLeft(id);
     b.style.setProperty('--cd', `${cd ? Math.min(100, (left / cd) * 100) : 0}%`);
-    b.querySelector('.skcd')!.textContent = left > 0 ? `${left >= 10 ? Math.ceil(left) : left.toFixed(1)}s` : '';
+    b.querySelector('.skcd')!.textContent = left > 0.05 ? `${left >= 10 ? Math.ceil(left) : left.toFixed(1)}s` : '';
     b.classList.toggle('ready', left === 0);
     b.classList.toggle('queued', manualQ === id);
   });
@@ -3620,7 +3619,6 @@ app.addEventListener('click', (ev) => {
       if (skLeft(d.v!) > 0) { toast(`쿨타임 ${skLeft(d.v!).toFixed(1)}초`, true); break; }
       manualQ = manualQ === d.v ? null : d.v!; updSkCd(); break;
     }
-    case 'huntAutoBoss': { const h = G.huntState(s!); h.autoBoss = !h.autoBoss; if (h.autoBoss && h.farmLeft < 0) h.farmLeft = 0; saveGame(s!); renderDctl(); break; }
     case 'huntBoss': if (EX?.settings.hunt) { playToken++; EX.finish('manual'); const ex = EX; G.finishExpedition(s!, ex); liveGold = 0; EX = null; startHuntRun(true); } break;
     case 'huntStop': { G.huntState(s!).on = false; if (EX?.settings.hunt) { playToken++; EX.finish('manual'); endRun(); } else commit(); break; }
     case 'copySave': {

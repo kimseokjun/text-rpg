@@ -43,6 +43,8 @@ export interface ExpeditionSettings {
   pet?: { name: string; power: number };
   /** 시즌 2 자동 사냥: 끝나면 결과 화면 없이 다음 사냥을 이어간다 */
   hunt?: boolean;
+  /** 시즌 2 자동 사냥: 보스에게 진 층에서 몹만 계속 잡는 중 (층 보스·지역 보스 없음, 최고 층 기록 안 올림) */
+  huntFarm?: boolean;
 }
 
 /** 최고 기록보다 낮은 층의 골드·경험치 배율: 5층 이상 아래 75%, 10층 이상 아래 50% */
@@ -83,6 +85,9 @@ export interface Loot { gold: number; exp: number; stones: number; blessings: nu
 export interface FloorResult { floor: number; win: boolean; log: BattleEvent[]; story?: string }
 
 /** 한 번의 던전 탐험. UI는 runFloor()를 한 층씩 호출하고, 자동 모드는 runAuto() */
+/** 시즌 2 층 보스: 정예 기준 HP·공격 배율 */
+export const FLOOR_BOSS = { hp: 0.9, dmg: 1.1 };
+
 export class Expedition {
   readonly party: Combatant[];
   floor: number;
@@ -158,7 +163,10 @@ export class Expedition {
     const f = this.floor;
     const zone = zoneOf(f);
     let story: string | undefined;
-    const waves = this.isBossFloor() ? 1 : 3;
+    // 시즌 2 자동 사냥: 몹 3웨이브 → 층 보스. 5층마다는 지역 보스 혼자. 진 뒤 사냥(huntFarm)은 몹만
+    const zoneBoss = this.isBossFloor() && !this.settings.huntFarm;
+    const floorBoss = !!this.settings.hunt && !this.settings.huntFarm && !zoneBoss && !this.daily;
+    const waves = zoneBoss ? 1 : floorBoss ? 4 : 3;
 
     for (let w = 1; w <= waves; w++) {
       let enemies: Combatant[];
@@ -170,9 +178,22 @@ export class Expedition {
         const tune = DAILY_TUNE[dd.id]?.[this.settings.daily!.stage - 1] ?? 1;
         enemies = Array.from({ length: n }, () => fromMonster(MONSTERS[this.rng.pick(dd.pool)], f, tune));
         if (w === waves) { elite = true; enemies[0] = fromMonster(MONSTERS[dd.elite], f, tune); }
-      } else if (this.isBossFloor()) {
+      } else if (zoneBoss) {
         // 시즌 2: 보스는 혼자 나온다 (단순하게)
         enemies = [fromMonster(MONSTERS[zone.boss.id], f)];
+      } else if (floorBoss && w === waves) {
+        // 층 보스: 그 지역 정예를 크게 키워 혼자
+        // 능력치는 보스 공용 꼴(지역마다 들쭉날쭉하지 않게)로 만들고, 보상·태그는 정예 그대로
+        const def = MONSTERS[zone.elite];
+        const b = fromMonster({ ...def, tags: [...(def.tags ?? []), 'boss'] }, f);
+        b.base = { ...b.base, hp: b.base.hp * FLOOR_BOSS.hp, atk: b.base.atk * FLOOR_BOSS.dmg, mag: b.base.mag * FLOOR_BOSS.dmg };
+        b.maxHp = b.hp = Math.round(b.base.hp);
+        b.mdef = def; b.tags = new Set([...(def.tags ?? []), 'floorBoss']);
+        b.passives = new Set(); // 반사 같은 특수 능력 없이
+        // 층 보스 앞에서 한숨 돌림 (HP·MP 절반 회복)
+        for (const c of this.aliveParty) { c.hp = Math.min(c.maxHp, c.hp + c.maxHp / 2); c.mp = Math.min(c.maxMp, c.mp + c.maxMp / 2); }
+        elite = true;
+        enemies = [b];
       } else {
         const maxCount = Math.min(4, 1 + Math.ceil((f - zone.floors[0] + 1) / 2));
         const n = this.rng.int(f - zone.floors[0] < 2 ? 1 : 2, maxCount);
@@ -188,8 +209,9 @@ export class Expedition {
         }
       }
       nameUnique(enemies);
-      log.push({ t: 'wave', floor: f, wave: w, enemies: enemies.map(snap), elite, boss: this.isBossFloor() });
-      const ctx: BattleContext = { rng: this.rng, log, party: this.party, enemies, round: 0, hasBoss: this.isBossFloor(), floor: f, rep: this.report, pet: this.settings.pet, manual: manual ? this.manual : undefined };
+      const bossWave = zoneBoss || (floorBoss && w === waves);
+      log.push({ t: 'wave', floor: f, wave: w, enemies: enemies.map(snap), elite, boss: bossWave });
+      const ctx: BattleContext = { rng: this.rng, log, party: this.party, enemies, round: 0, hasBoss: bossWave, floor: f, rep: this.report, pet: this.settings.pet, manual: manual ? this.manual : undefined };
       const win = ctx.manual ? yield* runBattleSteps(ctx) : runBattle(ctx);
       if (!this.daily) this.collect(ctx.enemies.filter((e) => !e.alive), f);
       if (!win) {
@@ -202,7 +224,7 @@ export class Expedition {
       this.loot.gold += Math.round(r.gold * this.goldMult); this.loot.exp += r.exp; this.loot.stones += r.stones; this.loot.blessings += r.blessings;
       this.loot.refineStones += r.refineStones; this.loot.shards += r.shards; this.loot.cores += r.cores; this.loot.runes = (this.loot.runes ?? 0) + r.runes;
     }
-    if (this.isBossFloor()) {
+    if (zoneBoss) {
       const boss = MONSTERS[zone.boss.id];
       this.bossesKilled.push(boss.id);
       story = boss.story;
@@ -412,6 +434,7 @@ export class Expedition {
 
   /** 이번 탐험에서 끝까지 클리어한 가장 깊은 층 */
   reachedFloor() {
+    if (this.settings.huntFarm) return this.floor - 1; // 진 층에서 몹만 잡는 중: 기록 안 올림
     if ((this.stopReason === 'wipe' || this.stopReason === 'timeout') && (!this.repeating || this.floorsCleared === 0)) return this.floor - 1;
     return this.floor;
   }

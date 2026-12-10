@@ -35,7 +35,7 @@ export interface GameState {
   /** 광장 낚시 도감 (물고기 id → 잡은 수) */
   fish?: { caught: Record<string, number> };
   /** 시즌 2 자동 사냥: 켜짐 · 보스 자동 도전 · 남은 파밍 횟수 */
-  hunt?: { on: boolean; autoBoss: boolean; farmLeft: number; drop?: number; autoSkill?: boolean };
+  hunt?: { on: boolean; autoBoss: boolean; farmLeft: number; drop?: number; autoSkill?: boolean; farm?: boolean };
   /** 시즌 2 스킬 책 */
   skillBooks?: number;
   /** 시즌 2 골드 성장 레벨 */
@@ -911,7 +911,7 @@ export function startExpedition(s: GameState, settings: ExpeditionSettings): Exp
   const ok = canDepart(s);
   if (!ok.ok) return ok.msg;
   const region = regionOf(settings.startFloor);
-  if (settings.mode === 'repeat' && !region.repeat) return `${region.name}에서는 한 층 반복을 할 수 없어요`;
+  if (settings.mode === 'repeat' && !region.repeat && !settings.hunt) return `${region.name}에서는 한 층 반복을 할 수 없어요`;
   const regionEnd = region.floors?.[1] ?? MAX_FLOOR;
   settings = { ...settings, targetFloor: Math.min(settings.targetFloor, regionEnd) };
   if (settings.insured && !settings.hunt) {
@@ -956,35 +956,29 @@ const REASON: Record<string, string> = {
 };
 
 // ───────── 시즌 2 자동 사냥 ─────────
-export const huntState = (s: GameState) => (s.hunt ??= { on: false, autoBoss: true, farmLeft: 0 });
-/** 보스에게 지면 이만큼 사냥한 뒤 다시 도전 */
-export const HUNT_FARM = 10;
-/** 다음 사냥 설정: 파밍이 남았으면 마지막으로 깬 층 반복, 아니면 다음 층부터 계속 진행 */
+export const huntState = (s: GameState) => (s.hunt ??= { on: false, autoBoss: false, farmLeft: 0 });
+/** 다음 사냥: 보통은 아직 못 깬 층부터 계속 전진(층마다 몹 3웨이브 → 층 보스).
+ *  보스(또는 몹)에게 지면 그 층에서 몹만 계속 잡고(farm), 「보스 도전」을 눌러야 다시 도전한다. 자동 재도전 없음. */
 export function startHunt(s: GameState, bossNow = false): Expedition | string {
   const h = huntState(s);
-  if (bossNow) h.farmLeft = 0;
-  const farm = !bossNow && (h.farmLeft > 0 || (!h.autoBoss && h.farmLeft < 0)) && s.maxFloor > 0;
-  const base: ExpeditionSettings = { ...DEFAULT_SETTINGS, potions: [], auto: true, retreatHpPct: 0, retreatOnDown: false, insured: true, hunt: true };
-  const settings: ExpeditionSettings = farm
-    ? { ...base, mode: 'repeat', startFloor: Math.max(1, s.maxFloor - (h.drop ?? 0)), targetFloor: Math.max(1, s.maxFloor - (h.drop ?? 0)), repeatCount: h.farmLeft > 0 ? Math.min(MAX_REPEAT, h.farmLeft) : MAX_REPEAT }
-    : { ...base, mode: 'advance', startFloor: maxStartFloor(s), targetFloor: MAX_FLOOR, stopBeforeBoss: !h.autoBoss && !bossNow };
-  const ex = startExpedition(s, settings);
-  // 반복이 안 되는 지역이면 그냥 앞으로 진행
-  if (typeof ex === 'string' && farm) { h.farmLeft = 0; return startExpedition(s, { ...base, mode: 'advance', startFloor: maxStartFloor(s), targetFloor: MAX_FLOOR, stopBeforeBoss: false }); }
-  return ex;
+  if (bossNow) { h.farm = false; h.drop = 0; }
+  const base: ExpeditionSettings = { ...DEFAULT_SETTINGS, potions: [], auto: true, retreatHpPct: 0, retreatOnDown: false, insured: true, hunt: true, stopBeforeBoss: false };
+  const next = maxStartFloor(s);
+  if (h.farm) {
+    const ff = Math.max(1, next - (h.drop ?? 0));
+    return startExpedition(s, { ...base, mode: 'repeat', huntFarm: true, startFloor: ff, targetFloor: ff, repeatCount: MAX_REPEAT });
+  }
+  return startExpedition(s, { ...base, mode: 'advance', startFloor: next, targetFloor: MAX_FLOOR });
 }
-/** 사냥 한 판이 끝난 뒤: 다음 판을 무엇으로 할지 정한다 */
+/** 사냥 한 판이 끝난 뒤: 지면 그 층에 머물러 사냥, 사냥터에서도 몹에게 지면 한 층씩 내려감 */
 export function afterHunt(s: GameState, stop: string | null, wasFarm: boolean, runs: number) {
   const h = huntState(s);
+  const lost = stop === 'wipe' || stop === 'timeout';
   if (wasFarm) {
-    // 사냥터에서도 지면 한 층 아래로 내려가서 사냥
-    if ((stop === 'wipe' || stop === 'timeout') && runs === 0) h.drop = Math.min(Math.max(0, s.maxFloor - 1), (h.drop ?? 0) + 1);
-    else if (h.farmLeft > 0) h.farmLeft = Math.max(0, h.farmLeft - Math.max(1, runs));
+    if (lost && runs === 0) h.drop = Math.min(Math.max(0, maxStartFloor(s) - 1), (h.drop ?? 0) + 1);
     return;
   }
-  if (stop !== 'wipe' && stop !== 'timeout') h.drop = 0;
-  if (stop === 'wipe' || stop === 'timeout') h.farmLeft = HUNT_FARM;
-  else if (stop === 'bossAhead') h.farmLeft = -1; // 자동 도전 꺼짐: 보스 도전을 누를 때까지 파밍
+  if (lost) { h.farm = true; h.drop = 0; }
 }
 
 export function finishExpedition(s: GameState, ex: Expedition): ExpeditionSummary {

@@ -3451,15 +3451,17 @@ function lampPanel() {
   const g = G.gachaState(s), need = G.gachaNeed(g.lv);
   return `<div class="gearp lamponly"><div class="lamprow">
       <button class="lbtn ${lampAuto ? 'on' : ''}" data-a="lampAuto" aria-pressed="${lampAuto}">자동</button>
-      <button class="lamp ${(s.lamp ?? 0) > 0 ? 'ready' : ''}" data-a="lampRub" data-hold="1" aria-label="석관 열기 (남은 ${s.lamp ?? 0}회)"><span class="limg" aria-hidden="true"></span><b>${uiIco('lamp', 's')}${fmt(s.lamp ?? 0)}</b><small>석관 Lv.${g.lv}</small></button>
+      <button class="lamp ${(s.lamp ?? 0) > 0 ? 'ready' : ''}" data-a="lampRub" data-hold="1" aria-label="석관 열기 (남은 ${s.lamp ?? 0}회)"><span class="limg" aria-hidden="true"></span><b>${uiIco('coffin', 's')}${fmt(s.lamp ?? 0)}</b><small>석관 Lv.${g.lv}</small></button>
       <button class="lxp" data-a="lampOdds" title="석관 레벨별 등급 확률 보기">${g.lv < G.GACHA_MAX ? `<span>진급</span><i><i style="width:${pctW(g.exp, need)}"></i></i><small>${g.exp}/${need} · 확률 ▸</small>` : '<span>최대 · 확률 ▸</span>'}</button>
     </div></div>`;
 }
 function homeBits() { return `<div class="homeq">${questPanel()}</div>${lampPanel()}`; }
 /** 램프 문지르기: 장비 1개 → 비교 창 (자동이면 알아서 장착·분해) */
 let lampAuto = false, lampT = 0;
+let coffinOpening = false;
 function lampRub() {
   const s = S!;
+  if (coffinOpening) return;
   const r = G.lampRoll(s);
   if (!r.ok) { toast(r.msg!, true); lampAuto = false; render(); return; }
   if (r.lvUp) toast(`🎉 석관 진급! Lv.${r.lvUp}`);
@@ -3468,6 +3470,13 @@ function lampRub() {
     G.lampResolve(s, c.gain > 0);
     if (c.gain > 0) toast(`장착! ${EQUIP_BY_ID[r.e!.baseId].name} (전투력 +${fmt(c.gain)})`);
     commit();
+    return;
+  }
+  // 수동: 석관 여는 동작(4칸) 뒤에 비교 창
+  const img = document.querySelector<HTMLElement>('.lamp .limg');
+  if (img && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+    coffinOpening = true; img.classList.add('opening');
+    setTimeout(() => { coffinOpening = false; modal = { kind: 'lamp' }; commit(); }, 420);
     return;
   }
   modal = { kind: 'lamp' };

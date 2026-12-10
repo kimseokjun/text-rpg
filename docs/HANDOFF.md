@@ -545,3 +545,9 @@
 - 화면: 앞 몹이 쓰러지면 남은 몹이 먼저 온 순서대로 앞 칸으로 0.6초 동안 이동(`rtCompact`) → 화면 맨 앞 = 엔진이 때리는 몹. 새 몹 자리 계산에서 쓰러진 몹 제외.
 - 기본 공격 이펙트(`fxBasic`, stage2d.ts): 전사 초승달 베기, 궁수 화살, 마법사 보라 마력탄 + 고리, 성직자 빛 구슬 + 십자, 몹 붉은 할퀴기. 치명타는 더 크고 불꽃 추가. 스킬 피해에는 안 붙음.
 - 검증: `npx tsc --noEmit`, `npm run smoke`, `npm run build`, `git diff --check`, 390px 연속 스크린샷.
+
+### 2026-12-10 · 시즌 2 · 석관 그림 적용 (Codex #37)
+- `public/sprites/ui/coffin.png`, `coffin_glow.png`, `coffin_open.png`, `ico_coffin.png`를 PR #37(`codex/coffin-art`)에서 가져와 적용. 홈 석관 칸이 램프 그림 대신 석관(열 수 있으면 푸른 빛 맥박), 횟수 아이콘도 석관.
+- 수동으로 열면 4칸 여는 동작(0.4초) 뒤 비교 창. 자동은 동작 없이 바로 처리. 여는 중 연타·꾹 누르기 무시.
+- ART_SPEC 10-6 네 항목 `적용됨`. PR #37은 #34·#36처럼 시즌 2 병합 때 닫기.
+- 검증: `npx tsc --noEmit`, `npm run build`, `git diff --check`, 390×760 스크린샷(닫힘 → 여는 중 → 비교 창).

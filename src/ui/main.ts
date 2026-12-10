@@ -2756,7 +2756,7 @@ function applyEvent(e: BattleEvent): boolean {
     case 'round': return false;
     case 'attack': if (speed !== 0) fxLunge(e.actor, speed === 2); lastAtk = e.actor; return false;
     case 'skill': lastAtk = ''; skFlash(e.actor, e.skill); if (e.mp !== undefined && e.maxMp) statusMp(esc(e.actor), e.mp, e.maxMp); if (speed !== 0) { fxCaption(`${e.actor} · ${e.skill}`, units[e.actor]?.side === 'e' ? 'e' : 'p'); fxLunge(e.actor, speed === 2); } logLine('sk', `${e.actor}의 [${e.skill}]`); return true;
-    case 'damage': if (speed !== 0 && lastAtk === e.from) fxBasic(e.from, e.to, basicKind(e.from), !!e.crit, speed === 2); lastAtk = ''; if (speed !== 0) fxNumber(e.to, e.crit ? `${fmt(e.amount)}!` : fmt(e.amount), e.crit ? 'crit' : 'dmg'); setHp(e.to, e.hpLeft, e.maxHp, true); logLine(e.crit ? 'cr' : 'dm', `  ${e.from} → ${e.to} ${e.amount}${e.crit ? ' 치명타!' : ''}`); return true;
+    case 'damage': if (speed !== 0 && lastAtk === e.from && !EX?.rt) fxBasic(e.from, e.to, basicKind(e.from), !!e.crit, speed === 2); lastAtk = ''; if (speed !== 0) fxNumber(e.to, e.crit ? `${fmt(e.amount)}!` : fmt(e.amount), e.crit ? 'crit' : 'dmg'); setHp(e.to, e.hpLeft, e.maxHp, true); logLine(e.crit ? 'cr' : 'dm', `  ${e.from} → ${e.to} ${e.amount}${e.crit ? ' 치명타!' : ''}`); return true;
     case 'evade': lastAtk = ''; if (speed !== 0) fxNumber(e.to, 'MISS', 'miss'); logLine('st', `  ${e.to}이(가) 공격을 피했다`); return true;
     case 'heal': if (speed !== 0) fxNumber(e.to, `+${fmt(e.amount)}`, 'heal'); setHp(e.to, e.hpLeft, e.maxHp, false); logLine('hl', `  ${e.to} +${e.amount} 회복`); return true;
     case 'status': logLine('st', `  ${e.to}: ${e.label}`); return true;
@@ -3012,20 +3012,45 @@ function rtStart(ex: Expedition) {
   };
   requestAnimationFrame(frame);
 }
-/** 실시간 기록 연출 (기다리지 않고 바로) */
+/** 실시간 기록 연출: 내 평타·스킬은 이펙트가 닿는 순간에 피해·쓰러짐을 보여 준다 (엔진은 이미 계산 끝, 화면만 늦춤) */
+let rtChain: Promise<void> = Promise.resolve();
+let rtLag = 0; // 밀린 연출 수 (너무 밀리면 기다리지 않음)
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const BASIC_HIT: Record<BasicFx, number> = { warrior: 90, mob: 0, archer: 160, mage: 220, priest: 220 };
 function playRt(evs: BattleEvent[]) {
-  for (let i = 0; i < evs.length; i++) {
-    const e = evs[i];
-    applyEvent(e);
-    if (e.t === 'skill' && speed !== 0) {
-      const next = evs.findIndex((x, j) => j > i && (x.t === 'skill' || x.t === 'attack'));
-      const seg = evs.slice(i + 1, next < 0 ? undefined : next);
-      const dmg = seg.filter((x): x is Extract<BattleEvent, { t: 'damage' }> => x.t === 'damage');
-      const heal = seg.filter((x): x is Extract<BattleEvent, { t: 'heal' }> => x.t === 'heal');
-      void fxSkill(e.skill, e.actor, (dmg.length ? dmg : heal).map((x) => x.to), { heal: !dmg.length && heal.length > 0, crit: dmg.some((x) => x.crit), fast: true }).catch(() => {});
-    }
+  if (!evs.length) return;
+  // 평타·스킬 단위로 자르기
+  const segs: BattleEvent[][] = [];
+  for (const e of evs) { if (e.t === 'attack' || e.t === 'skill' || !segs.length) segs.push([e]); else segs[segs.length - 1].push(e); }
+  for (const seg of segs) {
+    rtLag++;
+    rtChain = rtChain.then(async () => {
+      try { await playSeg(seg); } finally { rtLag--; }
+      updSkCd();
+    }).catch(() => {});
   }
-  if (evs.length) updSkCd();
+}
+async function playSeg(seg: BattleEvent[]) {
+  const [h, ...rest] = seg;
+  const fast = speed === 2, k = fast ? 0.6 : 1;
+  applyEvent(h);
+  if (speed === 0 || (h.t !== 'attack' && h.t !== 'skill')) { for (const e of rest) applyEvent(e); return; }
+  const dmg = rest.filter((x): x is Extract<BattleEvent, { t: 'damage' }> => x.t === 'damage');
+  const heal = rest.filter((x): x is Extract<BattleEvent, { t: 'heal' }> => x.t === 'heal');
+  const mine = units[h.actor]?.side === 'p';
+  const busy = rtLag > 4; // 많이 밀렸으면 연출만 하고 바로
+  if (h.t === 'attack') {
+    const d = dmg[0];
+    if (d) {
+      const kind = basicKind(h.actor);
+      fxBasic(h.actor, d.to, kind, !!d.crit, fast);
+      if (mine && !busy && BASIC_HIT[kind]) await wait(BASIC_HIT[kind] * k);
+    }
+  } else {
+    const p = fxSkill(h.skill, h.actor, (dmg.length ? dmg : heal).map((x) => x.to), { heal: !dmg.length && heal.length > 0, crit: dmg.some((x) => x.crit), fast: true }).catch(() => {});
+    if (mine && !busy && dmg.length) await Promise.race([p, wait(550 * k)]);
+  }
+  for (const e of rest) applyEvent(e);
 }
 /** 사냥 정산: 모인 전리품·경험치를 바로 넣고 이어간다 (층을 깼으면 최고 층도) */
 function bankHunt(ex: Expedition, clear: boolean) {

@@ -233,17 +233,24 @@ export async function fxSkill(skill: string, actor: string, targets: string[], o
   if (!host || !layer || !a) return;
   const ts = [...new Set(targets)].map(el).filter((x): x is HTMLElement => !!x);
   const side = (e: HTMLElement) => [...host.querySelectorAll<HTMLElement>(`.s2u.${e.classList.contains('e') ? 'e' : 'p'}:not(.dead)`)];
-  if (a.classList.contains('p')) fxImpact(host, layer, skill, ts, !!o.crit, !!o.heal);
+  const mine = a.classList.contains('p');
+  if (mine) fxFlash(layer, skill);
   await stageSkillFx({ host, layer, spr: '.s2spr', side }, skill, a, ts, { ...o, boss: a.classList.contains('boss') });
+  // 맞는 순간: 흔들림·충격파 (대상이 이미 날아갔으면 그 자리에서)
+  if (mine) fxImpact(host, layer, skill, ts, !!o.crit, !!o.heal);
 }
-/** 시즌 2: 내 스킬은 더 크게 — 화면 번쩍·흔들림, 대상마다 충격파 고리와 파편 */
+function fxFlash(layer: HTMLElement, skill: string) {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const sp = fxFor(skill, false);
+  const fl = document.createElement('div');
+  fl.className = 'skflash'; fl.style.setProperty('--c1', sp.c1); fl.style.setProperty('--c2', sp.c2);
+  layer.appendChild(fl); setTimeout(() => fl.remove(), 420);
+}
+/** 시즌 2: 내 스킬은 더 크게 — (쓸 때 화면 번쩍) 맞을 때 흔들림, 대상마다 충격파 고리와 파편 */
 function fxImpact(host: HTMLElement, layer: HTMLElement, skill: string, ts: HTMLElement[], crit: boolean, heal: boolean) {
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   const sp = fxFor(skill, false);
   const big = !!sp.big || !!AREA[sp.style];
-  const fl = document.createElement('div');
-  fl.className = 'skflash'; fl.style.setProperty('--c1', sp.c1); fl.style.setProperty('--c2', sp.c2);
-  layer.appendChild(fl); setTimeout(() => fl.remove(), 420);
   if (!heal && (big || crit)) host.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${big ? -6 : -3}px,${big ? 4 : 2}px)` }, { transform: `translate(${big ? 5 : 3}px,${big ? -3 : -2}px)` }, { transform: `translate(${big ? -3 : -2}px,0)` }, { transform: 'translate(0,0)' }], { duration: big ? 320 : 200, easing: 'linear' });
   for (const t of ts) {
     const p = at(t), y = p.y - (t.classList.contains('boss') ? 16 : 7);

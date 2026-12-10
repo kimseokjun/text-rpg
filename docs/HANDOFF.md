@@ -333,3 +333,9 @@
 - 변경 사항은 공통 개발 규칙, Claude Code의 규칙 참조, 작업 현황표와 인수인계 기록이다.
 - `git diff --cached --check`와 문서 경로 및 변경 파일 목록을 확인했다. 별도 npm 캐시를 사용한 `npm ci`, `npm run typecheck`, `npm run smoke`, `npm run build`가 통과했다. 빌드에서 Vite의 500 kB 청크 크기 경고가 표시됐다.
 - 다음 작업은 `docs/TASKS.md`에 담당과 범위를 기록한 뒤 각 AI의 작업 브랜치에서 시작한다.
+
+## 2026-12-10 · 시즌 2 테스트 주소 배포 (claude/s2-test-deploy)
+- `pages.yml`이 main을 빌드한 뒤 `claude/season2`를 `VITE_S2=1`로 빌드해 `dist/s2/`에 넣는다 → 게임 주소 뒤에 `/s2/`.
+- 지금 게임(main)은 그대로. 시즌 2 테스트는 세이브를 서버에 쓰지 않고(기기에만), 채팅·실시간 채널을 `s2-`로 나눈다(`claude/season2`의 `Cloud.S2TEST`).
+- 시즌 2 브랜치만 바뀌면 `gh workflow run pages.yml --ref main`으로 다시 빌드한다.
+- 게임에 보이는 변경이 없어 공지 migration 없음.

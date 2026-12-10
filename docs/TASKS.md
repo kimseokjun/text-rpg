@@ -37,3 +37,4 @@
 | 시즌 2 픽셀 아바타 조합·염색 렌더러 + 커마 실험실(px.html, 배포 안 됨) | Claude Code | `src/ui/pxAvatar.ts`, `src/ui/pxLab.ts`, `px.html`, `docs/ART_SPEC.md` 8-7 상태 | 검토 대기 | `claude/season2-avatar` (#33) |
 
 Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브랜치를 기록한다. 두 AI가 동시에 작업할 때는 각자의 행을 갱신한다.
+| 시즌 2 테스트 주소(/s2/) 배포 | Claude Code | `.github/workflows/pages.yml`, 문서 | 검토 대기 | `claude/s2-test-deploy` |

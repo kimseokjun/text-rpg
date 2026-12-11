@@ -1,7 +1,7 @@
 import { inf } from '../core/inflate';
 import { questOpen } from '../data/s2open';
 import { advanceJob, canAdvance, createHero, gainExp, levelCap, newUid, syncSkillSlots, unlockedSkills } from '../core/character';
-import { tierOfIlv } from '../core/stats';
+import { tierOfIlv, STAR_MAX, STAR_STEP } from '../core/stats';
 import { expToNext, finalStats, partyMods } from '../core/stats';
 import { COMMON_TRAITS } from '../data/traits';
 import { CARD_DUN_DIFF, CARD_DUN_LIMIT, cardDunLevel, type CardDunDiff, DEFAULT_SETTINGS, Expedition, MAX_REPEAT, RIFT_FLOORS, type ExpeditionSettings, rollEquip, rollSetEquip } from '../core/dungeon';
@@ -169,7 +169,7 @@ export function lampRoll(s: GameState): Result & { e?: Equip; lvUp?: number } {
   const me = hero(s);
   if (!me) return fail('캐릭터가 없어요');
   if (s.lampPending) return { ok: true, e: s.lampPending };
-  if ((s.lamp ?? 0) < 1) return fail('열 석관이 없어요 · 몹을 잡으면 쌓여요');
+  if ((s.lamp ?? 0) < 1) return fail('열 석관이 없어요 · 사냥하면 가끔 나오고 보스는 꼭 줘요');
   s.lamp = (s.lamp ?? 0) - 1;
   const g = gachaState(s), rng = rngOf(s), lv0 = g.lv;
   const ilv = Math.max(1, Math.min(100, me.level + rng.int(-2, 1)));
@@ -196,7 +196,7 @@ export function lampCompare(s: GameState, e: Equip): { slot: EquipSlot; gain: nu
     me.equipment[sl] = e; wearSlotEnh(me, sl);
     const gain = charPower(me) - before;
     if (cur) { me.equipment[sl] = cur; wearSlotEnh(me, sl); } else delete me.equipment[sl];
-    e.enhance = 0; e.failStack = 0;
+    e.enhance = 0; e.failStack = 0; e.star = 0;
     if (!best || gain > best.gain) best = { slot: sl, gain, cur };
   }
   return best!;
@@ -613,7 +613,7 @@ export function equip(s: GameState, uid: string, equipUid: string, want?: EquipS
 function wearSlotEnh(c: Character, slot: EquipSlot) {
   const e = c.equipment[slot]; if (!e) return;
   const se = (c.slotEnh ??= {})[slot] ?? { lv: 0, fail: 0 };
-  e.enhance = se.lv; e.failStack = se.fail;
+  e.enhance = se.lv; e.failStack = se.fail; e.star = se.star ?? 0; // 강화·승급 별은 칸에 남음
 }
 
 export function unequip(s: GameState, uid: string, slot: EquipSlot): Result {
@@ -621,7 +621,7 @@ export function unequip(s: GameState, uid: string, slot: EquipSlot): Result {
   const e = c?.equipment[slot];
   if (!c || !e) return fail('장비가 없습니다');
   delete c.equipment[slot];
-  e.enhance = 0; e.failStack = 0; // 강화는 칸에 남음
+  e.enhance = 0; e.failStack = 0; e.star = 0; // 강화·별은 칸에 남음
   s.inventory.push(e);
   return { ok: true };
 }
@@ -731,7 +731,7 @@ export function enhanceEquip(s: GameState, equipUid: string, useBlessing: boolea
   if (useBlessing) s.blessings--;
   const r = doEnhance(f.e, rngOf(s), useBlessing);
   // 칸 강화: 끼고 있는 칸에 기록
-  if (f.owner) { const sl = slotOfWorn(f.owner, f.e); if (sl) (f.owner.slotEnh ??= {})[sl] = { lv: f.e.enhance, fail: f.e.failStack }; }
+  if (f.owner) { const sl = slotOfWorn(f.owner, f.e); if (sl) (f.owner.slotEnh ??= {})[sl] = { lv: f.e.enhance, fail: f.e.failStack, star: f.e.star ?? 0 }; }
   return r.success
     ? { ok: true, success: true, msg: `+${f.e.enhance} 강화 성공!` }
     : { ok: true, success: false, msg: `강화 실패… (다음 성공률 +${f.e.failStack * 5}%p)` };
@@ -1583,24 +1583,29 @@ export function evolvePet(s: GameState, uid: string): Result {
   return { ok: true, msg: `✦ ${PET_BY_ID[p.kind].name} 진화! 효과 ×1.5 + 추가 효과` };
 }
 
-// ───────── 장비 승급 (다음 티어로, 강화·잠재 유지) ─────────
+// ───────── 장비 승급 (시즌 2: 장비는 그대로 두고 별을 단다, 별 하나에 능력치 +20%) ─────────
+/** 다음 별 (최대면 null) */
 export function upgradeTarget(e: Equip) {
   const b = EQUIP_BY_ID[e.baseId];
-  if (b.set || b.tier >= 7) return null;
-  return EQUIP_BASES.find((x) => !x.set && x.slot === b.slot && x.tier === b.tier + 1 && (b.jobs ? x.jobs?.[0] === b.jobs[0] : !x.jobs)) ?? null;
+  if (b.set || (e.star ?? 0) >= STAR_MAX) return null;
+  return { star: (e.star ?? 0) + 1 };
 }
-export const upgradeCost = (e: Equip) => { const n = upgradeTarget(e); return n ? { gold: Math.round(equipPrice(n.tier, e.rarity) * 0.5), stones: 8 * n.tier } : null; };
+export const upgradeCost = (e: Equip, s?: GameState) => {
+  const n = upgradeTarget(e); if (!n) return null;
+  const t = Math.min(7, EQUIP_BY_ID[e.baseId].tier + n.star);
+  return { gold: Math.round(equipPrice(t, e.rarity) * 0.5 * (s ? priceMult(s) : 1)), stones: 8 * t };
+};
 export function upgradeEquip(s: GameState, equipUid: string): Result {
   const f = findEquip(s, equipUid);
   if (!f) return fail('장비를 찾을 수 없습니다');
-  const n = upgradeTarget(f.e), c = upgradeCost(f.e);
-  if (!n || !c) return fail('더 올릴 수 없는 장비예요 (7티어·세트 장비)');
+  const n = upgradeTarget(f.e), c = upgradeCost(f.e, s);
+  if (!n || !c) return fail(`더 올릴 수 없어요 (별 ${STAR_MAX}개·세트 장비)`);
   if (s.gold < c.gold) return fail('골드가 부족합니다');
   if (s.stones < c.stones) return fail(`강화석이 부족합니다 (${c.stones}개 필요)`);
-  const was = EQUIP_BY_ID[f.e.baseId].name;
   s.gold -= c.gold; s.stones -= c.stones;
-  f.e.baseId = n.id;
-  return { ok: true, msg: `${was} → ${n.name} (${n.tier}티어) 승급! 강화·잠재는 그대로` };
+  f.e.star = n.star;
+  if (f.owner) { const sl = slotOfWorn(f.owner, f.e); if (sl) { const se = ((f.owner.slotEnh ??= {})[sl] ??= { lv: f.e.enhance, fail: f.e.failStack }); se.star = n.star; } }
+  return { ok: true, msg: `${EQUIP_BY_ID[f.e.baseId].name} ${'★'.repeat(n.star)} 승급! 능력치 +${Math.round(STAR_STEP * 100)}%` };
 }
 
 // ───────── 업적 · 칭호 ─────────

@@ -90,6 +90,8 @@ export const FLOOR_BOSS = { hp: 0.9, dmg: 1.1 };
 
 /** 시즌 2 실시간 사냥 설정 (초) */
 export const RT = { heroIv: 0.8, mobIv: 2.2, round: 1.5, maxMobs: 3, spawnIv: 0.8, kills: 20, bossTime: 30, respawn: 2.5, regen: 0.03, walk: 2 };
+/** 석관 얻기 (실시간 사냥): 몹은 확률, 보물 고블린·보스는 확정. 이벤트·던전 보상은 나중에 */
+export const COFFIN = { mobPct: 12, elitePct: 40, goblin: 5, boss: 3 };
 export interface RtState { t: number; ctx: BattleContext; next: Map<Combatant, number>; roundAt: number; spawnAt: number; kills: number; phase: 'mobs' | 'boss' | 'dead'; until: number; signal: 'clear' | 'fail' | null; cursor: number; gone: Map<Combatant, number>; lamp: number; incoming: Map<Combatant, number> }
 
 export class Expedition {
@@ -355,6 +357,7 @@ export class Expedition {
     // 걸어 들어온 몹 합류
     for (const [m, at] of rt.incoming) if (rt.t >= at) {
       rt.incoming.delete(m); ctx.enemies.push(m);
+      if (m.passives.has('flee')) m.fleeAt = ctx.round + 8; // 실시간: 나타나고 약 12초 뒤 도망
       rt.next.set(m, rt.t + this.rng.range(0.1, 0.4));
     }
     // 행동
@@ -377,7 +380,8 @@ export class Expedition {
       if (e.flags.fled) continue;
       this.collect([e], this.floor);
       if (rt.phase === 'mobs') rt.kills++;
-      rt.lamp += rt.phase === 'boss' ? 10 : 1; // 램프 횟수
+      // 석관: 보스·고블린 확정, 정예·일반 몹은 확률
+      rt.lamp += rt.phase === 'boss' ? COFFIN.boss : e.passives.has('flee') ? COFFIN.goblin : this.rng.chance(e.tags.has('elite') ? COFFIN.elitePct : COFFIN.mobPct) ? 1 : 0;
     }
     for (const [e, at] of rt.gone) if (rt.t - at > 1.2) { rt.gone.delete(e); ctx.enemies = ctx.enemies.filter((x) => x !== e); rt.next.delete(e); }
     // 보스
@@ -387,6 +391,9 @@ export class Expedition {
       if (b && !b.alive) {
         if (this.isBossFloor()) { const z = MONSTERS[zoneOf(this.floor).boss.id]; this.bossesKilled.push(z.id); }
         this.floorsCleared++; this.floorDone = true;
+        // 층을 깨면 HP·MP 가득
+        for (const p of this.party) if (p.alive && p.hp < p.maxHp) { const v = p.maxHp - p.hp; p.hp = p.maxHp; ctx.log.push({ t: 'heal', from: p.name, to: p.name, amount: Math.round(v), hpLeft: Math.round(p.hp), maxHp: p.maxHp }); }
+        for (const p of this.party) if (p.alive) p.mp = p.maxMp;
         rt.signal = 'clear';
         ctx.log.push({ t: 'result', win: true, rounds: ctx.round });
       } else if (rt.t >= rt.until) {

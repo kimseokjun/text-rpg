@@ -31,6 +31,8 @@ export interface Combatant {
   side: 'party' | 'enemy';
   /** 시즌 2 숫자 배율 (몹: 이 배율로 골드도 커짐) */
   inf?: number;
+  /** 보물 고블린이 도망가는 라운드 (없으면 4) */
+  fleeAt?: number;
   base: Stats;            // 전투 밖 최종 스탯
   extra: Extras;
   conditional: Modifier[];
@@ -327,7 +329,7 @@ function endOfRound(ctx: BattleContext) {
     if (e.passives.has('mender') && boss && boss !== e && boss.hp < boss.maxHp) heal(ctx, e, boss, boss.maxHp * 0.04);
   }
   // 보물 고블린: 4라운드가 지나면 도망
-  for (const e of alive(ctx.enemies)) if (e.passives.has('flee') && ctx.round >= 4) {
+  for (const e of alive(ctx.enemies)) if (e.passives.has('flee') && ctx.round >= (e.fleeAt ?? 4)) {
     e.alive = false; e.flags.fled = true;
     ctx.log.push({ t: 'special', who: e.name, text: '보물 자루를 끌어안고 도망쳤다!' });
   }
@@ -444,7 +446,8 @@ export function pickFoe(ctx: BattleContext, c: Combatant, prefer?: 'lowest'): Co
   if (!list.length) return;
   const lowest = (l: Combatant[]) => l.reduce((a, b) => (pctOf(a) <= pctOf(b) ? a : b));
   if (c.side === 'party' && !ctx.pvp) {
-    if (ctx.front && c.pref !== 'boss') return list[0];
+    // 실시간 사냥: 보물 고블린이 있으면 먼저, 아니면 먼저 온(맨 앞) 몹
+    if (ctx.front && c.pref !== 'boss') return list.find((e) => e.passives.has('flee')) ?? list[0];
     // 보물 고블린이 있으면 먼저 노림 (도망가기 전에)
     const gob = list.find((e) => e.passives.has('flee') || e.tags.has('priority'));
     if (gob) return gob;

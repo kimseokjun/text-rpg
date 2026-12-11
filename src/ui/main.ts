@@ -1,9 +1,9 @@
 import './style.css';
 import { canAdvance, levelCap, syncSkillSlots, unlockedSkills, MAX_TRANSCEND, TRANSCEND_NEED } from '../core/character';
 import { S2_OPEN, screenOpen, contentOf, CONTENT_NAME } from '../data/s2open';
-import { S2_SKILLS, SKILL_KIND_NAME, SKILL_SLOTS, SKILL_PRESETS, cdSec } from '../data/s2skills';
+import { S2_SKILLS, SKILL_KIND_NAME, SKILL_SLOTS, cdSec } from '../data/s2skills';
 import { GROWTH, growthBuy, growthCost, type GrowthKey } from '../data/growth';
-import { mitigation, rowOf } from '../core/combat';
+import { mitigation, rowOf, SKILL_LV_STEP } from '../core/combat';
 import { charPower, floorPower, hasHealer, noHealerFactor, partyPower, powerLevel } from '../core/power';
 import type { ExpeditionSettings, FloorResult } from '../core/dungeon';
 import { finalStats, expToNext, STAT_KEYS } from '../core/stats';
@@ -367,12 +367,14 @@ const avatar = (c: Character, size = 44) => c.look ? pxCanvas(c.look, size, { st
 const equipIcon = (e: Equip, size = 34) => { const b = EQUIP_BY_ID[e.baseId]; return `<span class="eqi" style="width:${size}px;height:${size}px">${equipSprite(equipKind(b.slot, b.jobs?.[0]), b.tier, { size, set: b.set })}${b.set ? '' : `<img src="./sprites/eq/${b.id}.png" alt="" onload="this.parentNode.classList.add('has')" onerror="this.remove()">`}</span>`; };
 const POTION_COLOR: Record<string, string> = { p_str: '#d8443a', p_str2: '#ff3a2a', p_iron: '#8a94a4', p_iron2: '#c8d0dc', p_sage: '#3f7fd8', p_sage2: '#6a5aff', p_wind: '#6fcf97', p_luck: '#e8c84a', p_life: '#ff70a0', p_greed: '#d8a030' };
 const potionIcon = (id: string, size = 30) => itemSprite('potion', { size, color: POTION_COLOR[id] ?? '#d8443a' });
+/** 승급 별 */
+const starTag = (e: Equip) => (e.star ? `<b class="stars" aria-label="승급 ${e.star}">${'★'.repeat(e.star)}</b>` : '');
 function equipLine(e: Equip, opts: { pot?: boolean } = {}) {
   const b = EQUIP_BY_ID[e.baseId];
   const pm = S ? G.priceMult(S) : 1, big = new Set(['hp', 'atk', 'mag', 'def', 'res']);
   const st = Object.entries(equipStats(e)).map(([k, v]) => `<span class="nw">${STAT_LABEL[k as StatKey]} +${fmt((v as number) * (big.has(k) ? pm : 1))}${k === 'crit' ? '%p' : ''}</span>`).join(', ');
   const opt = opts.pot === false ? '' : potSummary(e);
-  return `<span class="eico r${e.rarity}e ${b.set ? 'setico' : ''}">${equipIcon(e)}</span><span class="iname r${e.rarity}">${esc(b.name)}${e.enhance ? ` +${e.enhance}` : ''}</span>${b.set ? ` <span class="settag">${esc(SET_BY_ID[b.set].name)} 세트</span>` : ''} <span class="small mute">${RARITY_NAME[e.rarity]}${b.jobs ? ` · ${b.jobs.map((j) => JOBS[j].name).join('/')}` : ''}</span><div class="istat">${st}${opt ? ` · ${opt}` : ''}</div>`;
+  return `<span class="eico r${e.rarity}e ${b.set ? 'setico' : ''}">${equipIcon(e)}</span><span class="iname r${e.rarity}">${esc(b.name)}${e.enhance ? ` +${e.enhance}` : ''}</span>${starTag(e)}${b.set ? ` <span class="settag">${esc(SET_BY_ID[b.set].name)} 세트</span>` : ''} <span class="small mute">${RARITY_NAME[e.rarity]}${b.jobs ? ` · ${b.jobs.map((j) => JOBS[j].name).join('/')}` : ''}</span><div class="istat">${st}${opt ? ` · ${opt}` : ''}</div>`;
 }
 const STAT_LABEL: Record<StatKey, string> = { hp: 'HP', mp: 'MP', atk: '공격', mag: '마력', def: '방어', res: '마저', agi: '민첩', crit: '치명타 확률' };
 const MOD_LABEL: Record<string, string> = { ...STAT_LABEL, goldGain: '골드 획득', expGain: '경험치 획득', itemGain: '아이템 드롭', dmgTaken: '받는 피해', mpCost: 'MP 소모', evade: '회피', healPower: '회복량', skillDmg: '스킬 데미지', physDmg: '물리 피해', normalDmg: '일반 공격', bossDmg: '보스 피해', resPierce: '마저 무시', defPierce: '방어 무시', magTaken: '받는 마법 피해' };
@@ -599,10 +601,10 @@ function enhanceCtl(e: Equip) {
     <span class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-a="enhance" data-e="${esc(e.uid)}">강화</button>${[5, 10, 15].filter((t) => e.enhance < t).slice(0, 2).map((t) => `<button class="btn ghost sm" data-a="autoEnh" data-e="${esc(e.uid)}" data-v="${t}" title="성공할 때까지 자동으로 강화 (재료가 떨어지면 멈춤)">+${t}까지</button>`).join('')}</span>${upgradeRow(e)}</div>`;
 }
 function upgradeRow(e: Equip) {
-  const n = G.upgradeTarget(e), c = G.upgradeCost(e);
-  // 재료가 있을 때만 승급 줄 표시 (화면 간소화)
-  if (!n || !c || !S || S.stones < c.stones || S.gold < c.gold) return '';
-  return `<span class="small mute" style="display:block;margin-top:4px">승급 → <b>${esc(n.name)}</b> (${n.tier}티어) · 강화석 ${c.stones} · ${fmt(c.gold)}G <button class="btn ghost sm" data-a="upgrade" data-e="${esc(e.uid)}" title="강화 단계와 잠재능력은 그대로 유지">승급</button></span>`;
+  const n = G.upgradeTarget(e), c = G.upgradeCost(e, S ?? undefined);
+  if (!n || !c || !S) return '';
+  const can = S.stones >= c.stones && S.gold >= c.gold;
+  return `<span class="small mute" style="display:block;margin-top:4px">승급 → <b class="stars">${'★'.repeat(n.star)}</b> 능력치 +${n.star * 20}% · 강화석 ${c.stones} · ${fmt(c.gold)}G <button class="btn ghost sm" data-a="upgrade" data-e="${esc(e.uid)}" ${can ? '' : 'disabled'} title="장비는 그대로, 별이 하나 늘어요">승급</button></span>`;
 }
 
 /** 캐릭터 한 명의 장비 3칸 묶음 */
@@ -3209,9 +3211,16 @@ function viewCharModal(uid: string, as: 'modal' | 'hero' | 'skills' = 'modal') {
   const cdTxt = (id: string) => (SKILLS[id].cd ? `쿨타임 ${cdSec(SKILLS[id].cd)}초` : `MP ${SKILLS[id].mp}`);
   const lvOf = (id: string) => c.skillLv?.[id] ?? 1;
   const lvBtn = (id: string) => lvOf(id) >= G.SKILL_LV_MAX ? '<span class="small mute">최대</span>' : `<button class="btn ghost sm" data-a="skillLv" data-uid="${esc(uid)}" data-v="${esc(id)}" ${(s.skillBooks ?? 0) < G.skillLvCost(lvOf(id)) ? 'disabled' : ''} title="스킬 책 ${G.skillLvCost(lvOf(id))}권 · 위력 +8%">📘${G.skillLvCost(lvOf(id))}</button>`;
+  /** 스킬 위력 요약 (레벨 반영): 피해 배율·회복·보호막 */
+  const skPow = (id: string, lv: number) => {
+    const m = 1 + (lv - 1) * SKILL_LV_STEP;
+    return SKILLS[id].effects.map((e) => e.type === 'damage' ? `피해 ${Math.round(e.power * m * 100)}%${(e.hits ?? 1) > 1 ? `×${e.hits}` : ''}${e.target === 'all' ? ' (전체)' : ''}`
+      : e.type === 'heal' ? `회복 HP ${Math.round(e.pctMaxHp * m)}%` : e.type === 'shield' ? `보호막 HP ${Math.round(e.pctMaxHp * m)}%` : '').filter(Boolean).join(' · ');
+  };
+  const skNext = (id: string) => { const lv = lvOf(id), now = skPow(id, lv); if (!now) return ''; return lv >= G.SKILL_LV_MAX ? `<div class="sknext"><b>Lv.${lv}</b> ${now} <span class="mute">· 최대 레벨</span></div>` : `<div class="sknext"><b>Lv.${lv}</b> ${now} <span class="arr">→</span> <b class="up">Lv.${lv + 1}</b> <span class="up">${skPow(id, lv + 1)}</span> <span class="mute">· 📘${G.skillLvCost(lv)}권</span></div>`; };
   const sk4 = Math.min(skillSel ?? c.skillSlots.length - 1, Math.max(0, c.skillSlots.length - 1));
   const skills = c.skillSlots.map((sl, i) => `<div class="sitem ${skillSel === i ? 'on' : ''}"><button class="linkb n" data-a="skillSel" data-i="${i}" aria-pressed="${skillSel === i}" title="이 칸을 골라 아래에서 바꿀 스킬을 누르세요">${i + 1}</button><span class="t">${kindTag(sl.skillId)} ${skillTip(sl.skillId)} <b class="small">Lv.${lvOf(sl.skillId)}</b> <span class="small mute">${cdTxt(sl.skillId)}${condText(sl.condition)}</span></span>
-    ${lvBtn(sl.skillId)}<button class="btn ghost sm" data-a="skillUp" data-uid="${esc(uid)}" data-i="${i}" aria-label="위로" ${i === 0 ? 'disabled' : ''}>↑</button><button class="btn ghost sm" data-a="skillDown" data-uid="${esc(uid)}" data-i="${i}" aria-label="아래로" ${i === c.skillSlots.length - 1 ? 'disabled' : ''}>↓</button></div>`).join('');
+    ${lvBtn(sl.skillId)}<button class="btn ghost sm" data-a="skillUp" data-uid="${esc(uid)}" data-i="${i}" aria-label="위로" ${i === 0 ? 'disabled' : ''}>↑</button><button class="btn ghost sm" data-a="skillDown" data-uid="${esc(uid)}" data-i="${i}" aria-label="아래로" ${i === c.skillSlots.length - 1 ? 'disabled' : ''}>↓</button>${skNext(sl.skillId)}</div>`).join('');
   const learned = unlockedSkills(c).filter((id) => S2_SKILLS[id] && !c.skillSlots.some((x) => x.skillId === id))
     .map((id) => `<div class="sitem"><span class="t">${kindTag(id)} ${skillTip(id)} <b class="small">Lv.${lvOf(id)}</b> <span class="small mute">${cdTxt(id)}</span></span>${lvBtn(id)}<button class="btn sm" data-a="skillEquip" data-uid="${esc(uid)}" data-v="${esc(id)}" data-i="${sk4}">${sk4 + 1}번 칸에 장착</button></div>`).join('');
   const locked = JOBS[c.jobId].skills.filter((x) => x.level > c.level).map((x) => `<div class="sitem lockedsk"><span class="t mute">${kindTag(x.skillId)} ${skillTip(x.skillId)}</span><span class="small mute">Lv.${x.level}</span></div>`).join('');
@@ -3274,7 +3283,6 @@ function viewCharModal(uid: string, as: 'modal' | 'hero' | 'skills' = 'modal') {
     ${slotDetail}
     <div class="row" style="justify-content:space-between;margin-top:10px;flex-wrap:wrap;gap:6px"><details class="help"><summary title="도움말">?</summary><p class="small mute">장비 칸을 누르면 자세히 보고 바꿀 수 있어요. 자동 장착은 가방 장비 중 전투력이 가장 높아지는 걸로 7칸을 채워요.</p></details><span class="row" style="gap:6px"><button class="btn ghost sm" data-a="unequipAll" data-uid="${esc(uid)}">전체 해제</button><button class="btn sm" data-a="autoEquip" data-uid="${esc(uid)}">자동 장착</button></span></div>
     ${setStatus(c)}` : charTab === 'cos' ? (c.look ? pxCosPanel(c) : mercCosPanel(c)) : charTab === 'skill' ? `
-    <div class="presets" role="group" aria-label="스킬 프리셋">${Array.from({ length: SKILL_PRESETS }, (_, i) => `<button class="${(c.preset ?? 0) === i ? 'on' : ''}" data-a="presetSel" data-uid="${esc(uid)}" data-v="${i}" aria-pressed="${(c.preset ?? 0) === i}">프리셋 ${i + 1}</button>`).join('')}</div>
     <div class="sec" style="margin-top:0"><h3>장착 스킬 ${c.skillSlots.length}/${SKILL_SLOTS} <span class="small mute">📘 스킬 책 ${s.skillBooks ?? 0}권</span></h3><p class="small mute">위에서부터 조건이 맞고 재사용 대기가 끝난 스킬을 씁니다. 번호를 눌러 칸을 고르고, 아래에서 바꿀 스킬을 누르세요.</p><div class="slist">${skills}</div></div>
     ${learned ? `<div class="sec"><h3>배운 스킬</h3><div class="slist">${learned}</div></div>` : ''}
     ${locked ? `<div class="sec"><h3>앞으로 배울 스킬</h3><div class="slist">${locked}</div></div>` : ''}
@@ -3437,7 +3445,7 @@ function renderSkbar() {
     skKey = key;
     el.innerHTML = `<div class="skl"><button class="skauto ${auto ? 'on' : ''}" data-a="skAuto" aria-pressed="${auto}" title="${auto ? '스킬 자동 사용 중 (누르면 직접만)' : '스킬은 누를 때만 (누르면 자동)'}">AUTO</button><button class="skspd" data-a="speed" data-v="${speed === 2 ? 1 : 2}" aria-label="전투 속도 ${speed}배 (누르면 바꿈)">x${speed}</button></div>
       <div class="skrow">${me.skillSlots.map((sl) => { const k = SKILLS[sl.skillId]; return `<button class="skc" data-a="skCast" data-v="${esc(sl.skillId)}" data-sk="${esc(k.name)}" aria-label="${esc(k.name)}" title="${esc(`${k.name} · 쿨타임 ${cdSec(k.cd)}초 · ${describeSkill(k)}`)}">${skillIcon(sl.skillId)}<span class="skcd"></span><em>Lv.${me.skillLv?.[sl.skillId] ?? 1}</em></button>`; }).join('')}</div>
-      <div class="skside"><button class="skpre" data-a="skPreset" aria-label="스킬 프리셋 ${(me.preset ?? 0) + 1} (누르면 다음)">P${(me.preset ?? 0) + 1}</button><button class="skset" data-a="go" data-to="skills" aria-label="스킬 바꾸기">⚙</button></div>`;
+      <div class="skside"><button class="skset" data-a="go" data-to="skills" aria-label="스킬 바꾸기">⚙</button></div>`;
   }
   updSkCd();
 }
@@ -3487,7 +3495,7 @@ const SLOT_SHORT: Record<EquipSlot, string> = { weapon: '무기', hat: '모자',
 function gearGrid(c: Character, sel: EquipSlot | null) {
   const cell = (sl: EquipSlot) => {
     const e = c.equipment[sl], lv = c.slotEnh?.[sl]?.lv ?? 0;
-    return `<button class="gslot ${e ? `r${e.rarity}` : 'gnone'} ${sel === sl ? 'on' : ''}" data-a="charSlot" data-v="${sl}" aria-pressed="${sel === sl}" aria-label="${SLOT_SHORT[sl]}${e ? ` ${esc(EQUIP_BY_ID[e.baseId].name)}` : ' 비어 있음'}">${e ? equipIcon(e, 34) : `<span>${SLOT_SHORT[sl]}</span>`}${e?.ilv ? `<em>Lv.${e.ilv}</em>` : ''}${lv ? `<b>+${lv}</b>` : ''}</button>`;
+    return `<button class="gslot ${e ? `r${e.rarity}` : 'gnone'} ${sel === sl ? 'on' : ''}" data-a="charSlot" data-v="${sl}" aria-pressed="${sel === sl}" aria-label="${SLOT_SHORT[sl]}${e ? ` ${esc(EQUIP_BY_ID[e.baseId].name)}` : ' 비어 있음'}">${e ? equipIcon(e, 34) : `<span>${SLOT_SHORT[sl]}</span>`}${e?.ilv ? `<em>Lv.${e.ilv}</em>` : ''}${lv ? `<b>+${lv}</b>` : ''}${e?.star ? `<i class="gstar">${'★'.repeat(e.star)}</i>` : ''}</button>`;
   };
   const pet = S ? G.activePet(S) : null;
   return `<div class="ggrid">${EQUIP_SLOTS.map(cell).join('')}<button class="gslot pet" data-a="go" data-to="pets"><span>${pet ? esc(PET_BY_ID[pet.kind].name) : '펫'}</span></button></div>`;
@@ -3566,7 +3574,7 @@ function viewLampModal() {
     return `<div class="lrow"><span>${STAT_LABEL[k as StatKey]}</span><b>${v < 100 && v % 1 ? v.toFixed(1) : fmt(v)}${k === 'crit' ? '%' : ''}</b>${other ? (d > 0 ? '<i class="up">▲</i>' : d < 0 ? '<i class="dn">▼</i>' : '<i></i>') : ''}</div>`;
   }).join('');
   const card = (x: Equip | undefined, label: string, other?: Record<string, number>) => `<div class="lpaper ${label === 'NEW' ? 'new' : ''}"><span class="lrib">${label}</span>
-    ${x ? `<div class="lhead"><span class="lico r${x.rarity}b">${equipIcon(x, 40)}<small>Lv.${x.ilv ?? 1}</small></span><b class="iname r${x.rarity}">[${RARITY_NAME[x.rarity]}] ${esc(EQUIP_BY_ID[x.baseId].name)}${x.enhance ? ` +${x.enhance}` : ''}</b></div>
+    ${x ? `<div class="lhead"><span class="lico r${x.rarity}b">${equipIcon(x, 40)}<small>Lv.${x.ilv ?? 1}</small></span><b class="iname r${x.rarity}">[${RARITY_NAME[x.rarity]}] ${esc(EQUIP_BY_ID[x.baseId].name)}${x.enhance ? ` +${x.enhance}` : ''}</b>${starTag(x)}</div>
       <div class="lstats">${rows(label === 'NEW' ? nw : now, other)}</div>${potSummary(x) ? `<div class="lpot">${potSummary(x)}</div>` : ''}` : '<p class="lempty">비어 있음</p>'}</div>`;
   return `<div class="modal"><div class="mbox lampm2" role="dialog" aria-modal="true" aria-label="석관 장비">
     ${card(c.cur, `현재 ${SLOT_SHORT[c.slot]}`)}
@@ -3956,8 +3964,6 @@ app.addEventListener('click', (ev) => {
     case 'lampAutoOpt': { const a = G.lampAutoSet(s!); if (d.k === 'minR') a.minR = Number(d.v); else if (d.k === 'n') a.n = Number(d.v); else if (d.k === 'stop') a.stop = !a.stop; saveGame(s!); renderModal(); break; }
     case 'lampAutoGo': modal = null; lampAuto = true; lampAutoTick(); render(); break;
     case 'gearSlot': CHAR_TAB = 'equip'; charSlot = d.v as EquipSlot; screen = 'hero'; render(); break;
-    case 'skPreset': { const me = G.hero(s!); if (me) commit(G.setPreset(s!, me.uid, ((me.preset ?? 0) + 1) % SKILL_PRESETS)); break; }
-    case 'presetSel': commit(G.setPreset(s!, d.uid!, Number(d.v))); break;
     case 'skAuto': { const h = G.huntState(s!); h.autoSkill = h.autoSkill === false; saveGame(s!); renderSkbar(); toast(h.autoSkill ? '스킬 자동 사용' : '스킬은 직접 눌러서만 써요'); break; }
     case 'skCast': {
       const u = heroUnit();

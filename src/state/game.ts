@@ -22,7 +22,7 @@ import { EGG_PRICE, PET_BY_ID, PET_EVO_GOLD, PET_GRADE_NAME, PET_MAX_STARS, hatc
 import { charPower, partyPower } from '../core/power';
 import { JOBS, jobAtLevel, s2JobOf } from '../data/jobs';
 import { S2_SKILLS, SKILL_PRESETS } from '../data/s2skills';
-import { GROWTH_BY_KEY, growthBuy, growthMods, type GrowthKey } from '../data/growth';
+import { GROWTH_BY_KEY, GROWTH_SCALE, growthBuy, growthMods, type GrowthKey } from '../data/growth';
 import { SKILLS } from '../data/skills';
 import { AWAKEN_COST, CARD_BY_ID, CARD_SETS, DECK_SIZE, cardValue, MAX_AWAKEN, cardMods, openPack, type OwnedCard } from '../data/cards';
 import { MERC_BY_ID } from '../data/mercenaries';
@@ -53,6 +53,8 @@ export interface GameState {
   gacha?: { lv: number; exp: number; total: number };
   /** 시즌 2 골드 성장 레벨 */
   growth?: Partial<Record<GrowthKey, number>>;
+  /** 골드 성장 2차 재조정 환산 끝 */
+  growthV2?: boolean;
   /** 숙련도 (생활 기술별 레벨·경험치, 최대 Lv.20) */
   mastery?: Record<string, { lv: number; xp: number }>;
   /** 오늘 군단장의 핵을 받은 마왕성·마왕방 보스 (한국 시간 오전 4시 초기화) */
@@ -239,6 +241,7 @@ export function newGame(heroName: string, job: BaseJob = 'warrior'): GameState {
   hero.equipment.weapon = { uid: 'start_w', baseId: START_WEAPON[job], rarity: 1, enhance: 0, failStack: 0, options: [] };
   hero.equipment.armor = { uid: 'start_a', baseId: 'a_cloth1', rarity: 1, enhance: 0, failStack: 0, options: [] };
   return {
+    growthV2: true,
     v: SAVE_VERSION, heroName: hero.name, gold: 400, stones: 2, blessings: 0, refineStones: 0, pets: [], activePet: null, shards: 0, cores: 0, scales: 0, coreMerged: true, daily: { date: '', used: {}, cleared: {} }, raid: { week: 0, date: '', used: 0, dmg: {}, claimed: {}, everKilled: {}, best: 0 },
     roster: [hero], party: [hero.uid], board: [], boardLocks: [], guildLevel: 1,
     inventory: [], potions: { p_str: 1 }, maxFloor: 0, bossesKilled: [],
@@ -1246,6 +1249,11 @@ export function migrate(raw: any): GameState | null {
     if (!e || !b) continue;
     convertCritLines(e.options, b.slot, b.tier, e.pot ?? 1, false);
     convertCritLines(e.add, b.slot, b.tier, e.addG ?? 1, true);
+  }
+  // 골드 성장 2차: 예전 레벨 ×5 (같은 세기)
+  if (!s.growthV2) {
+    if (s.growth) for (const k of Object.keys(s.growth) as GrowthKey[]) { const g = GROWTH_BY_KEY[k]; s.growth[k] = Math.min(g?.max ?? Infinity, (s.growth[k] ?? 0) * GROWTH_SCALE); }
+    s.growthV2 = true;
   }
   syncInf(s);
   for (const c of s.roster) syncSkillSlots(c); // 시즌 2: 스킬 칸 4 → 6

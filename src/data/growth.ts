@@ -1,6 +1,8 @@
 /**
  * 시즌 2 골드 성장: 골드로 스탯 레벨을 올린다 (×1·×10·×100·최대).
- * 수치·비용: 층 클리어 골드(20층 약 1.3천, 60층 약 1.2만)에 맞춘 1차값. 성장은 표준 캐릭터보다 조금 앞서게 해 주는 여유분이다.
+ * 2차(2026-12-11): 방치형처럼 레벨이 자주 오르게 — 비용 증가를 완만하게(×1.006/레벨 + 직선 2%), 대신 레벨당 효과를 1/5로.
+ * 1분 사냥이면 Lv50에서 +13~140, Lv200에서 +2~50 정도. 40층까지 공격력에 몰면 약 Lv550(예전 Lv90과 비슷한 세기).
+ * 성장은 표준 캐릭터보다 조금 앞서게 해 주는 여유분이다. 예전 레벨은 migrate에서 ×5로 환산(GROWTH_SCALE).
  */
 import type { Modifier } from '../core/types';
 
@@ -26,18 +28,20 @@ export interface GrowthDef {
 const P = (key: Modifier['key'], value: number): Modifier => ({ key, kind: 'flat', value, scope: 'party' });
 
 export const GROWTH: GrowthDef[] = [
-  { key: 'atk', name: '공격력', unit: '공격·마력', per: 1, base: 30, rate: 1.05, mods: (lv) => [P('atk', lv), P('mag', lv)] },
-  { key: 'hp', name: '체력', unit: '최대 HP', per: 12, base: 30, rate: 1.05, mods: (lv) => [P('hp', 12 * lv)] },
-  { key: 'def', name: '방어력', unit: '방어·마저', per: 0.5, base: 40, rate: 1.05, mods: (lv) => [P('def', 0.5 * lv), P('res', 0.5 * lv)] },
-  { key: 'crit', name: '치명타 확률', unit: '%p', per: 0.1, max: 300, base: 100, rate: 1.04, mods: (lv) => [P('crit', 0.1 * lv)] },
-  { key: 'critDmg', name: '치명타 피해', unit: '%p', per: 0.5, base: 100, rate: 1.05, mods: (lv) => [P('critDmg', 0.005 * lv)] },
-  { key: 'evade', name: '회피', unit: '%p', per: 0.05, max: 200, base: 150, rate: 1.05, mods: (lv) => [P('evade', 0.05 * lv)] },
+  { key: 'atk', name: '공격력', unit: '공격·마력', per: 0.2, base: 10, rate: 1.006, mods: (lv) => [P('atk', 0.2 * lv), P('mag', 0.2 * lv)] },
+  { key: 'hp', name: '체력', unit: '최대 HP', per: 2.4, base: 10, rate: 1.006, mods: (lv) => [P('hp', 2.4 * lv)] },
+  { key: 'def', name: '방어력', unit: '방어·마저', per: 0.1, base: 13, rate: 1.006, mods: (lv) => [P('def', 0.1 * lv), P('res', 0.1 * lv)] },
+  { key: 'crit', name: '치명타 확률', unit: '%p', per: 0.02, max: 1500, base: 33, rate: 1.005, mods: (lv) => [P('crit', 0.02 * lv)] },
+  { key: 'critDmg', name: '치명타 피해', unit: '%p', per: 0.1, base: 33, rate: 1.006, mods: (lv) => [P('critDmg', 0.001 * lv)] },
+  { key: 'evade', name: '회피', unit: '%p', per: 0.01, max: 1000, base: 50, rate: 1.006, mods: (lv) => [P('evade', 0.01 * lv)] },
 ];
+/** 2차 재조정 때 예전 레벨을 바꾸는 배수 (레벨당 효과가 1/5가 됨) */
+export const GROWTH_SCALE = 5;
 export const GROWTH_BY_KEY = Object.fromEntries(GROWTH.map((g) => [g.key, g])) as Record<GrowthKey, GrowthDef>;
 
 /** lv → lv+1 비용 */
 /** mult: 시즌 2 숫자 배율 (state/game.ts priceMult) */
-export const growthCost = (g: GrowthDef, lv: number, mult = 1) => Math.round(g.base * (1 + lv * 0.1) * Math.pow(g.rate, lv) * mult);
+export const growthCost = (g: GrowthDef, lv: number, mult = 1) => Math.round(g.base * (1 + lv * 0.02) * Math.pow(g.rate, lv) * mult);
 
 /** 지금 레벨에서 n번(또는 골드가 허락하는 만큼) 올릴 때: 실제로 올리는 횟수와 총비용 */
 export function growthBuy(g: GrowthDef, lv: number, want: number, gold: number, mult = 1): { n: number; cost: number } {

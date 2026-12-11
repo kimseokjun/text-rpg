@@ -1088,7 +1088,7 @@ function viewTraining() {
     const b = growthBuy(g, lv, want, s.gold, pm);
     const next = growthCost(g, lv, pm);
     const flat = g.key === 'atk' || g.key === 'hp' || g.key === 'def';
-    const val = (x: number) => (flat ? fmt(x * g.per * pm) : `${(x * g.per).toFixed(g.per < 0.1 ? 2 : 1)}%`);
+    const val = (x: number) => { if (!flat) return `${(x * g.per).toFixed(g.per < 0.1 ? 2 : 1)}%`; const v = x * g.per * pm; return v < 100 && v % 1 ? v.toFixed(1) : fmt(v); };
     const step = Math.max(1, b.n);
     return `<div class="gcard ${maxed ? 'max' : b.n ? 'can' : ''}">
       <div class="gtop">${growIco(g.key)}<div class="gname"><b>${esc(g.name)}</b><small>Lv.${fmt(lv)}${g.max ? `/${g.max}` : ''}</small></div></div>

@@ -22,7 +22,7 @@ import { EGG_PRICE, PET_BY_ID, PET_EVO_GOLD, PET_GRADE_NAME, PET_MAX_STARS, hatc
 import { charPower, partyPower } from '../core/power';
 import { JOBS, jobAtLevel, s2JobOf } from '../data/jobs';
 import { S2_SKILLS, SKILL_PRESETS } from '../data/s2skills';
-import { GROWTH_BY_KEY, GROWTH_SCALE, growthBuy, growthMods, type GrowthKey } from '../data/growth';
+import { GROWTH_BY_KEY, GROWTH_SCALE, growthBandLimit, growthBuy, growthMods, type GrowthKey } from '../data/growth';
 import { SKILLS } from '../data/skills';
 import { AWAKEN_COST, CARD_BY_ID, CARD_SETS, DECK_SIZE, cardValue, MAX_AWAKEN, cardMods, openPack, type OwnedCard } from '../data/cards';
 import { MERC_BY_ID } from '../data/mercenaries';
@@ -869,7 +869,9 @@ export function buyGrowth(s: GameState, key: GrowthKey, want: number): Result {
   if (!g) return fail('알 수 없는 성장');
   const lv = s.growth?.[key] ?? 0;
   if (g.max !== undefined && lv >= g.max) return fail('이미 최대 레벨이에요');
-  const { n, cost } = growthBuy(g, lv, want, s.gold, priceMult(s));
+  const limit = growthBandLimit(s.growth);
+  if (lv >= limit) return fail(`다른 성장 스탯을 Lv.${limit}까지 올리면 다음 구간이 열려요`);
+  const { n, cost } = growthBuy(g, lv, want, s.gold, priceMult(s), limit);
   if (!n) return fail('골드가 부족합니다');
   s.gold -= cost;
   s.growth = { ...s.growth, [key]: lv + n };

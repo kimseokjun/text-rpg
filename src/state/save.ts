@@ -45,9 +45,8 @@ export async function loadGame(): Promise<GameState | null> {
         if (session?.user.id !== owner) return null;
         if (cloud) {
           const saved = migrate(JSON.parse(cloud.json));
-          if (saved) {
-            try { localStorage.setItem(key, JSON.stringify(saved)); } catch { /* 저장소 없음 */ }
-          }
+          if (!saved) throw new Error('Invalid season 2 save');
+          try { localStorage.setItem(key, JSON.stringify(saved)); } catch { /* 저장소 없음 */ }
           return saved;
         }
         if (local) {
@@ -55,10 +54,13 @@ export async function loadGame(): Promise<GameState | null> {
           cloudStatus = imported ? 'saved' : 'error';
           if (!imported) {
             const concurrent = await loadCloud();
-            if (concurrent && session?.user.id === owner) return migrate(JSON.parse(concurrent.json));
+            if (!concurrent || session?.user.id !== owner) throw new Error('Season 2 save import failed');
+            const saved = migrate(JSON.parse(concurrent.json));
+            if (!saved) throw new Error('Invalid season 2 save');
+            return saved;
           }
         }
-      } catch { cloudStatus = 'error'; }
+      } catch (error) { cloudStatus = 'error'; throw error; }
       return session?.user.id === owner ? local : null;
     }
     let cloud: GameState | null = null;

@@ -56,7 +56,7 @@ type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'dail
 let S: G.GameState | null = null;
 let screen: Screen = 'title';
 let modal: { kind: 'char'; uid: string } | { kind: 'save' } | { kind: 'idle' } | { kind: 'lamp' } | { kind: 'odds' } | { kind: 'lampAuto' } | null = null;
-let toastMsg: { text: string; bad: boolean } | null = null;
+let toastMsg: { text: string; bad: boolean; equipment: boolean } | null = null;
 let toastTimer = 0;
 let lastSave: G.GameState | null = null;
 let useBlessing = false;
@@ -85,15 +85,15 @@ const fmt = (n: number) => {
 const stars = (g: number) => `<span class="stars g${g}">${'★'.repeat(g)}</span>`;
 const pctW = (a: number, b: number) => `${Math.max(0, Math.min(100, (a / Math.max(1, b)) * 100)).toFixed(1)}%`;
 
-function toast(text: string, bad = false) {
-  toastMsg = { text, bad };
+function toast(text: string, bad = false, equipment = false) {
+  toastMsg = { text, bad, equipment };
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => { toastMsg = null; renderToast(); }, Math.max(2600, text.length * 70));
   renderToast();
 }
 function renderToast() {
   document.querySelector('.toast')?.remove();
-  if (toastMsg) app.insertAdjacentHTML('beforeend', `<div class="toast ${toastMsg.bad ? 'bad' : ''}" role="status">${esc(toastMsg.text)}</div>`);
+  if (toastMsg) app.insertAdjacentHTML('beforeend', `<div class="toast ${toastMsg.bad ? 'bad' : ''} ${toastMsg.equipment ? 'equipment-toast' : ''}" role="status">${esc(toastMsg.text)}</div>`);
 }
 // ───────── 채팅·친구 (서버 버전) ─────────
 let chatOpen = false;
@@ -278,6 +278,7 @@ async function logout() {
     stopSocial();
     S = null; lastSave = null; modal = null; screen = 'title';
     entryFailed = false; authMode = 'login'; authErr = '';
+    lampAuto = false; lampResume = false; clearTimeout(lampT);
     render();
   } catch {
     toast('연결에 실패했어요. 잠시 후 다시 시도하세요.', true);
@@ -3541,7 +3542,7 @@ function lampPanel() {
   const s = S!;
   const g = G.gachaState(s), need = G.gachaNeed(g.lv);
   return `<section class="gearp lamponly" aria-label="석관"><div class="lamprow">
-      <button class="lbtn ${lampAuto || lampResume ? 'on' : ''}" data-a="${lampAuto || lampResume ? 'lampAuto' : 'lampAutoSet'}" aria-pressed="${lampAuto || lampResume}">${lampAuto || lampResume ? '자동 열기 중<small>누르면 정지</small>' : '자동 열기'}</button>
+      <button class="lbtn ${lampAuto || lampResume ? 'on' : ''}" data-a="${lampAuto || lampResume ? 'lampAuto' : 'lampAutoSet'}" aria-pressed="${lampAuto || lampResume}">${lampResume ? '장비 선택 대기<small>누르면 정지</small>' : lampAuto ? '자동 열기 중<small>누르면 정지</small>' : '자동 열기'}</button>
       <button class="lamp ${(s.lamp ?? 0) > 0 ? 'ready' : ''}" data-a="lampRub" data-hold="1" aria-label="석관 열기 (남은 ${s.lamp ?? 0}회)"><span class="limg" aria-hidden="true"></span><b>${uiIco('coffin', 's')}${fmt(s.lamp ?? 0)}</b><small>열기</small></button>
       <button class="lxp" data-a="lampOdds" title="석관 레벨별 등급 확률 보기">${g.lv < G.GACHA_MAX ? `<span>석관 Lv.${g.lv}</span><i><i style="width:${pctW(g.exp, need)}"></i></i><small>${g.exp}/${need} · 확률 ▸</small>` : '<span>최대 · 확률 ▸</span>'}</button>
     </div></section>`;
@@ -3577,8 +3578,8 @@ function lampAutoTick() {
     for (let i = 0; i < n; i++) {
       const r = G.lampAutoOne(s);
       if (r.lvUp) toast(`🎉 석관 진급! Lv.${r.lvUp}`);
-      if (r.equipped) toast(`장착! ${EQUIP_BY_ID[r.equipped.baseId].name} (전투력 +${fmt(r.gain ?? 0)})`);
-      if (r.stop) { lampAuto = false; lampResume = true; modal = { kind: 'lamp' }; toast('더 좋은 장비가 나왔어요'); break; }
+      if (r.equipped) toast(`장착 · ${EQUIP_BY_ID[r.equipped.baseId].name} (전투력 +${fmt(r.gain ?? 0)})`, false, true);
+      if (r.stop) { lampAuto = false; lampResume = true; break; }
       if (!r.ok) { lampAuto = false; break; }
     }
     commit();
@@ -3612,8 +3613,8 @@ function viewLampModal() {
   const card = (x: Equip | undefined, label: string, other?: Record<string, number>) => `<div class="lpaper ${label === '새 장비' ? 'new' : ''}"><span class="lrib">${label}</span>
     ${x ? `<div class="lhead"><span class="lico r${x.rarity}b">${equipIcon(x, 40)}<small>Lv.${x.ilv ?? 1}</small></span><b class="iname r${x.rarity}">[${RARITY_NAME[x.rarity]}] ${esc(EQUIP_BY_ID[x.baseId].name)}${x.enhance ? ` +${x.enhance}` : ''}</b>${starTag(x)}</div>
       <div class="lstats">${rows(label === '새 장비' ? nw : now, other)}</div>${potSummary(x) ? `<div class="lpot">${potSummary(x)}</div>` : ''}` : '<p class="lempty">비어 있음</p>'}</div>`;
-  return `<div class="modal"><div class="mbox lampm2" role="dialog" aria-modal="true" aria-label="석관 장비">
-    <h3 class="coffin-title">장비 비교 · ${SLOT_SHORT[c.slot]}</h3>
+  return `<div class="modal coffin-side"><div class="mbox lampm2" role="dialog" aria-label="석관 장비">
+    <div class="coffin-head"><h3 class="coffin-title">장비 비교 · ${SLOT_SHORT[c.slot]}</h3><button class="btn ghost sm" data-a="closeModal" aria-label="비교 접기">접기</button></div>
     <div class="coffin-compare">${card(c.cur, '현재 장비')}${card(e, '새 장비', now)}</div>
     <p class="lgain ${c.gain > 0 ? 'up' : 'down'}">전투력 ${c.gain > 0 ? '+' : ''}${fmt(c.gain)}</p>
     <div class="lbtns"><button class="lb red" data-a="lampScrap">분해<small>강화석 +${G.dismantleValue(e)}</small></button><button class="lb green" data-a="lampKeep">장착</button></div>
@@ -3721,11 +3722,22 @@ function renderPower() {
   const d = pwPop.to - pwPop.from, up = d > 0;
   app.insertAdjacentHTML('beforeend', `<div class="pwpop ${up ? 'up' : 'down'}" role="status"><span class="small">전투력</span> ${fmt(pwPop.from)} → <b>${fmt(pwPop.to)}</b> <em>${up ? '▲' : '▼'} ${up ? '+' : '−'}${fmt(Math.abs(d))}</em></div>`);
 }
+function renderEquipmentAlert() {
+  const existing = app.querySelector<HTMLButtonElement>('.equipment-alert');
+  const item = screen !== 'title' && modal?.kind !== 'lamp' ? S?.lampPending : undefined;
+  if (existing?.dataset.item === item?.uid) return;
+  existing?.remove();
+  if (!item) return;
+  app.insertAdjacentHTML('beforeend', `<button class="equipment-alert" data-a="lampCompare" data-item="${esc(item.uid)}">
+    ${equipIcon(item, 24)}<span><b>새 장비</b><small>${esc(EQUIP_BY_ID[item.baseId].name)}</small></span><span aria-hidden="true">›</span>
+  </button>`);
+}
 function renderModal() {
   const boxY = document.querySelector('.mbox')?.scrollTop;
   const sameModal = modal && lastModalKey === JSON.stringify(modal);
   document.querySelector('.modal')?.remove();
   lastModalKey = modal ? JSON.stringify(modal) : '';
+  renderEquipmentAlert();
   if (!modal) return;
   app.insertAdjacentHTML('beforeend', modal.kind === 'char' ? viewCharModal(modal.uid) : modal.kind === 'idle' ? viewIdleModal() : modal.kind === 'lamp' ? viewLampModal() : modal.kind === 'odds' ? viewOddsModal() : modal.kind === 'lampAuto' ? viewLampAutoModal() : viewSaveModal());
   if (sameModal && boxY != null) { const b = document.querySelector('.mbox'); if (b) b.scrollTop = boxY; }
@@ -3997,7 +4009,19 @@ app.addEventListener('click', (ev) => {
     case 'huntStart': startHuntRun(); break;
     case 'lampRub': lampRub(); break;
     case 'lampOdds': modal = { kind: 'odds' }; renderModal(); break;
-    case 'lampKeep': case 'lampScrap': { const r = G.lampResolve(s!, d.a === 'lampKeep'); if (r.msg) toast(r.msg); modal = null; commit(); if (lampResume) { lampResume = false; lampAuto = true; lampT = window.setTimeout(lampAutoTick, 450); render(); } break; }
+    case 'lampCompare': if (s?.lampPending) { modal = { kind: 'lamp' }; renderModal(); } break;
+    case 'lampKeep': case 'lampScrap': {
+      const r = G.lampResolve(s!, d.a === 'lampKeep');
+      if (r.msg) toast(r.msg, !r.ok, true);
+      if (!r.ok) break;
+      modal = null;
+      if (lampResume) {
+        lampResume = false;
+        lampAuto = true;
+        lampT = window.setTimeout(lampAutoTick, 450);
+      }
+      commit(); break;
+    }
     case 'lampAuto': if (lampResume) { lampResume = false; render(); break; } lampAuto = !lampAuto; if (lampAuto) lampAutoTick(); render(); break;
     case 'lampAutoSet': modal = { kind: 'lampAuto' }; renderModal(); break;
     case 'lampAutoOpt': { const a = G.lampAutoSet(s!); if (d.k === 'minR') a.minR = Number(d.v); else if (d.k === 'n') a.n = Number(d.v); else if (d.k === 'stop') a.stop = !a.stop; saveGame(s!); renderModal(); break; }

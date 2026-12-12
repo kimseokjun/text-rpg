@@ -1727,3 +1727,67 @@ body.shellon:not(.titleon) .bgmbox:focus-within input { pointer-events: auto; }
 .entry-s2 .panel { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
 .entry-s2 .field input, .entry-s2 button { min-height: 44px; }
 .entry-s2 .jobpick button { padding-inline: 6px; }
+
+.shell.open:not(.full) {
+  --battle-peek: max(var(--hudh), calc((100% - var(--tabh) - var(--chath)) * 0.62));
+}
+.shell.open:not(.full) .sheet { top: var(--battle-peek); }
+.shell.open:not(.full) .bstage {
+  height: max(var(--hudh), calc((100% - var(--chath)) * 0.62));
+}
+.equipment-alert, .shellon .toast.equipment-toast {
+  position: fixed;
+  z-index: 346;
+  top: 132px;
+  right: calc(max(0px, 50vw - 300px) + 8px);
+  bottom: auto;
+  left: auto;
+  transform: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: min(154px, 45vw);
+  min-height: 36px;
+  padding: 4px 6px;
+  border: 1px solid #a18158;
+  border-radius: 4px;
+  background: #241b27;
+  color: #f6ead8;
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+}
+.equipment-alert { cursor: pointer; }
+.equipment-alert .eqi { flex-shrink: 0; }
+.equipment-alert span { min-width: 0; }
+.equipment-alert small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #ccb9aa;
+}
+.shellon .toast.equipment-toast { top: 180px; pointer-events: none; box-shadow: none; }
+.modal.coffin-side {
+  inset: auto calc(max(0px, 50vw - 300px) + 8px) 90px auto;
+  z-index: 350;
+  padding: 0;
+  background: none;
+}
+.shellon .coffin-side .lampm2 {
+  width: min(300px, calc(100vw - 16px));
+  max-height: min(48dvh, 350px);
+  padding: 8px;
+  gap: 6px;
+  border: 1px solid #a18158;
+  border-radius: 6px;
+  background: #241b27;
+}
+.coffin-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.coffin-side .coffin-title { font-size: 13px; }
+.coffin-side .coffin-compare { gap: 5px; }
+.coffin-side .lhead { min-height: 78px; }
+.coffin-side .lico { width: 44px; height: 44px; }
+.coffin-side .lbtns { gap: 6px; }
+.coffin-side .lb { min-height: 40px; font-size: 14px; }

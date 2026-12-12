@@ -2,7 +2,7 @@ import './style.css';
 import { canAdvance, levelCap, syncSkillSlots, unlockedSkills, MAX_TRANSCEND, TRANSCEND_NEED } from '../core/character';
 import { S2_OPEN, screenOpen, contentOf, CONTENT_NAME } from '../data/s2open';
 import { S2_SKILLS, SKILL_KIND_NAME, SKILL_SLOTS, cdSec } from '../data/s2skills';
-import { GROWTH, growthBuy, growthCost, type GrowthKey } from '../data/growth';
+import { GROWTH, growthBandLimit, growthBuy, growthCost, type GrowthKey } from '../data/growth';
 import { mitigation, rowOf, SKILL_LV_STEP } from '../core/combat';
 import { charPower, floorPower, hasHealer, noHealerFactor, partyPower, powerLevel } from '../core/power';
 import type { ExpeditionSettings, FloorResult } from '../core/dungeon';
@@ -1121,10 +1121,12 @@ function viewTraining() {
   const s = S!;
   const want = growthStep || 1e9;
   const pm = G.priceMult(s);
+  const bandLimit = growthBandLimit(s.growth);
   const cards = GROWTH.map((g) => {
     const lv = s.growth?.[g.key] ?? 0;
     const maxed = g.max !== undefined && lv >= g.max;
-    const b = growthBuy(g, lv, want, s.gold, pm);
+    const locked = !maxed && lv >= bandLimit;
+    const b = growthBuy(g, lv, want, s.gold, pm, bandLimit);
     const next = growthCost(g, lv, pm);
     const flat = g.key === 'atk' || g.key === 'hp' || g.key === 'def';
     const val = (x: number) => { if (!flat) return `${(x * g.per).toFixed(g.per < 0.1 ? 2 : 1)}%`; const v = x * g.per * pm; return v < 100 && v % 1 ? v.toFixed(1) : fmt(v); };
@@ -1132,13 +1134,14 @@ function viewTraining() {
     return `<div class="gcard ${maxed ? 'max' : b.n ? 'can' : ''}">
       <div class="gtop">${growIco(g.key)}<div class="gname"><b>${esc(g.name)}</b><small>Lv.${fmt(lv)}${g.max ? `/${g.max}` : ''}</small></div></div>
       <div class="gval">+${val(lv)}</div>
-      <div class="gnext">${maxed ? '최대 레벨' : `다음 <b>+${val(lv + step)}</b>`}</div>
-      <button class="gbuy" data-a="growBuy" data-hold="1" data-v="${g.key}" ${maxed || !b.n ? 'disabled' : ''}>${maxed ? 'MAX' : `<span>Lv +${fmt(step)}</span><b>${uiIco('gold', 's')}${fmt(b.n ? b.cost : next)}</b>`}</button>
+      <div class="gnext">${maxed ? '최대 레벨' : locked ? '다음 구간 대기' : `다음 <b>+${val(lv + step)}</b>`}</div>
+      <button class="gbuy" data-a="growBuy" data-hold="1" data-v="${g.key}" ${maxed || !b.n ? 'disabled' : ''}>${maxed ? '최대 레벨' : locked ? '구간 한도 도달' : `<span>Lv +${fmt(step)}</span><b>${uiIco('gold', 's')}${fmt(b.n ? b.cost : next)}</b>`}</button>
     </div>`;
   }).join('');
   return `<div class="wrap growwrap">${backBtn()}
     <div class="ghead"><h2>성장</h2><span class="ggold">${uiIco('gold')}<b>${fmt(s.gold)}</b></span></div>
     <div class="gstep" role="group" aria-label="한 번에 올릴 양">${([1, 10, 100, 0] as const).map((n) => `<button class="${growthStep === n ? 'on' : ''}" data-a="growStep" data-v="${n}" aria-pressed="${growthStep === n}">${n ? `×${n}` : '최대'}</button>`).join('')}</div>
+    <p class="small mute">현재 한도 <b>Lv.${fmt(bandLimit)}</b> · 나머지 스탯도 이 구간에 도달하면 다음 100레벨이 열려요.</p>
     <div class="gcards">${cards}</div>
     <p class="small mute gtip">꾹 누르면 계속 올라가요 · 올린 스탯은 영원히 남아요</p>
   </div>`;
@@ -3647,7 +3650,7 @@ const TABS: [Screen, string, string, Screen[]][] = [
 function tabDot(to: Screen, s: G.GameState, me: Character | null) {
   if (!me) return false;
   if (to === 'hero') return canAdvance(me);
-  if (to === 'training') return GROWTH.some((g) => (g.max === undefined || (s.growth?.[g.key] ?? 0) < g.max) && growthCost(g, s.growth?.[g.key] ?? 0, G.priceMult(s)) <= s.gold);
+  if (to === 'training') return GROWTH.some((g) => growthBuy(g, s.growth?.[g.key] ?? 0, 1, s.gold, G.priceMult(s), growthBandLimit(s.growth)).n > 0);
   if (to === 'skills') return unlockedSkills(me).some((id) => S2_SKILLS[id] && (me.skillLv?.[id] ?? 1) < G.SKILL_LV_MAX && (s.skillBooks ?? 0) >= G.skillLvCost(me.skillLv?.[id] ?? 1));
   if (to === 'gate') return DAILIES.some((d) => G.dailyOpen(s, d) && G.dailyLeft(s, d.id) > 0);
   return false;

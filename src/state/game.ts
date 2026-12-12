@@ -1,5 +1,5 @@
 import { inf } from '../core/inflate';
-import { questOpen } from '../data/s2open';
+import { S2_OPEN, questOpen } from '../data/s2open';
 import { advanceJob, canAdvance, createHero, gainExp, levelCap, newUid, syncSkillSlots, unlockedSkills } from '../core/character';
 import { tierOfIlv, STAR_MAX, STAR_STEP } from '../core/stats';
 import { expToNext, finalStats, partyMods } from '../core/stats';
@@ -13,7 +13,7 @@ import { MAX_FLOOR, MONSTERS, floorName, regionOf, zoneOf } from '../data/monste
 import { R4, abyssLevel, r4Reward, r4Slot, r4Today, type R4BossId, type R4Diff } from '../data/raid4';
 import { CHESTS, MISSIONS, dRewardText, type DReward } from '../data/missions';
 import { CRAFT_COST, MYTH_CRAFT_COST, MYTH_SET, RAID_CRAFT_COST, RAID_SET } from '../data/sets';
-import { DAILY_BY_ID, DAILY_LIMIT, dailyReward, kstDate, type DailyDef } from '../data/daily';
+import { DAILY_BY_ID, DAILY_LIMIT, DAILY_STAGES, dailyAvailable, dailyReward, kstDate, type DailyDef } from '../data/daily';
 import { rewardScale } from '../data/monsters';
 import { MILESTONES, MILESTONE_SCALES, RAID_DIFF, RAID_DIFF_NAME, RAID_LIMIT, attemptReward, raidMaxHp, raidWeek, type RaidDiff } from '../data/raid';
 import { COSMETICS, COS_BY_ID, FREE_HEADS, MERC_KINDS, raidCosmetics, type AvatarLook, type AvatarState, type CosKind } from '../data/cosmetics';
@@ -280,8 +280,8 @@ export function dailyState(s: GameState) {
   return s.daily;
 }
 export const dailyLeft = (s: GameState, id: string) => DAILY_LIMIT - (dailyState(s).used[id] ?? 0);
-export const dailyOpen = (s: GameState, d: DailyDef) => s.maxFloor >= d.unlockFloor;
-export const stageOpen = (s: GameState, d: DailyDef, k: number) => dailyOpen(s, d) && s.maxFloor >= d.stageUnlock(k);
+export const dailyOpen = (s: GameState, d: DailyDef) => dailyAvailable(d, S2_OPEN.dungeon) && s.maxFloor >= d.unlockFloor;
+export const stageOpen = (s: GameState, d: DailyDef, k: number) => Number.isInteger(k) && k >= 1 && k <= DAILY_STAGES && dailyOpen(s, d) && s.maxFloor >= d.stageUnlock(k);
 export const bump = (s: GameState, k: string, n = 1) => {
   s.cnt ??= {};
   // 날짜가 바뀐 뒤 첫 행동이면 일일 미션 기준을 먼저 잡음 (오늘 한 것부터 셈)
@@ -303,6 +303,7 @@ export function startDaily(s: GameState, id: string, stage: number, potions: str
 /** 소탕: 클리어한 단계는 전투 없이 보상 */
 export function sweepDaily(s: GameState, id: string, stage: number): Result {
   const d = DAILY_BY_ID[id];
+  if (!d || !stageOpen(s, d, stage)) return fail('아직 열리지 않은 단계예요');
   const st = dailyState(s);
   if ((st.cleared[id] ?? 0) < stage) return fail('한 번 클리어한 단계만 소탕할 수 있어요');
   if (dailyLeft(s, id) <= 0) return fail('오늘 입장 횟수를 다 썼어요 (오전 4시에 초기화)');
@@ -310,12 +311,14 @@ export function sweepDaily(s: GameState, id: string, stage: number): Result {
   const goldMult = 1 + (fromCharacterExtra(s)?.goldGain ?? 0) / 100;
   const r = dailyReward(d, stage, rewardScale(d.stageFloor(stage)));
   s.gold += Math.round(r.gold * goldMult); s.stones += r.stones; s.blessings += r.blessings; s.refineStones += r.refineStones; s.shards += r.shards; s.cores += r.cores; s.runes = (s.runes ?? 0) + r.runes;
+  grantBooks(s, r.books);
+  if (r.coffins) s.lamp = (s.lamp ?? 0) + r.coffins;
   const ups: string[] = [];
   if (r.exp) {
     const party = partyChars(s), each = r.exp / Math.max(1, party.length);
     for (const c of party) { const lv = c.level; gainExp(c, each); syncSkillSlots(c); if (c.level > lv) ups.push(`${c.name} Lv.${c.level}`); }
   }
-  const parts = [r.gold && `골드 ${r.gold.toLocaleString('ko-KR')}`, r.exp && `경험치 ${r.exp.toLocaleString('ko-KR')}`, r.stones && `강화석 ${r.stones}`, r.blessings && `축복 ${r.blessings}`, r.refineStones && `제련석 ${r.refineStones}`, r.cores && `핵 ${r.cores}`, r.runes && `고대 룬석 ${r.runes}`].filter(Boolean);
+  const parts = [r.books && `스킬 책 ${r.books}권`, r.coffins && `석관 ${r.coffins}개`, r.gold && `골드 ${r.gold.toLocaleString('ko-KR')}`, r.exp && `경험치 ${r.exp.toLocaleString('ko-KR')}`, r.stones && `강화석 ${r.stones}`, r.blessings && `축복 ${r.blessings}`, r.refineStones && `제련석 ${r.refineStones}`, r.cores && `핵 ${r.cores}`, r.runes && `고대 룬석 ${r.runes}`].filter(Boolean);
   news(s, `${d.name} ${stage}단계 소탕: ${parts.join(', ')}`);
   bump(s, 'daily');
   return { ok: true, msg: `소탕 완료! ${parts.join(' · ')}${ups.length ? ` · ${ups.join(', ')}` : ''}` };
@@ -889,7 +892,7 @@ export function levelSkill(s: GameState, uid: string, skillId: string): Result {
   const lv = c.skillLv?.[skillId] ?? 1;
   if (lv >= SKILL_LV_MAX) return fail('이미 최대 레벨이에요');
   const cost = skillLvCost(lv);
-  if ((s.skillBooks ?? 0) < cost) return fail(`스킬 책이 ${cost}권 필요해요 (보스를 잡으면 1권)`);
+  if ((s.skillBooks ?? 0) < cost) return fail(`스킬 책이 ${cost}권 필요해요 (봉인된 서고와 보스 처치로 획득)`);
   s.skillBooks = (s.skillBooks ?? 0) - cost;
   c.skillLv = { ...c.skillLv, [skillId]: lv + 1 };
   return { ok: true, msg: `${SKILLS[skillId].name} Lv.${lv + 1}` };
@@ -1094,6 +1097,7 @@ export interface ExpeditionSummary {
   newMaxFloor: boolean;
   /** 시즌 2 스킬 책 (보스 처치마다 1권) */
   books?: number;
+  coffins?: number;
 }
 
 const REASON: Record<string, string> = {
@@ -1159,7 +1163,11 @@ export function finishExpedition(s: GameState, ex: Expedition): ExpeditionSummar
   const raidLines = ex.settings.raid ? applyRaid(s, ex) : undefined;
   const dly = ex.settings.daily;
   const failed = ex.stopReason === 'wipe' || ex.stopReason === 'timeout';
-  const won = !failed;
+  const won = !failed && (!dly || ex.floorsCleared > 0);
+  const rewardDef = dly ? DAILY_BY_ID[dly.id] : undefined;
+  const dailyBonus = dly && rewardDef && won ? dailyReward(rewardDef, dly.stage, 0) : undefined;
+  const coffins = dailyBonus?.coffins ?? 0;
+  if (coffins) s.lamp = (s.lamp ?? 0) + coffins;
   if (dly && won) {
     const st = dailyState(s);
     st.used[dly.id] = (st.used[dly.id] ?? 0) + 1;
@@ -1193,7 +1201,7 @@ export function finishExpedition(s: GameState, ex: Expedition): ExpeditionSummar
     : `${s.day - 1}일차 탐험: ${floorName(ex.floor)}까지, 골드 ${ex.loot.gold} 획득.`);
   for (const l of levelUps) news(s, `${l.name} Lv.${l.to} 달성!`);
   return {
-    reason: ex.settings.rift ? (failed ? `카드 던전 ${ex.floor}층에서 ${ex.stopReason === 'timeout' ? '시간 초과로 후퇴' : '전멸'}` : `카드 던전 ${ex.floorsCleared}층 완주!`) : ex.settings.tower ? (failed ? `무한 탑 ${ex.floor}층에서 막혔다${ex.towerCleared ? ` (${ex.towerCleared}층까지 돌파)` : ''}` : `무한 탑 ${ex.towerCleared}층까지 돌파하고 귀환`) : ex.settings.raid ? (ex.raidKilled ? '군단장 벨리알 처치!' : `벨리알에게 ${ex.raidDealt.toLocaleString('ko-KR')} 피해 (${((ex.raidDealt / ex.settings.raid.maxHp) * 100).toFixed(1)}%)`) : dly ? (won ? `${DAILY_BY_ID[dly.id].name} ${dly.stage}단계 클리어!` : ex.stopReason === 'timeout' ? '시간 초과… 입장 횟수는 차감되지 않았다' : '파티 전멸… 입장 횟수는 차감되지 않았다') : ex.repeating && ex.stopReason === 'target' ? '반복 파밍을 마치고 귀환했다' : REASON[ex.stopReason ?? 'manual'],
+    reason: ex.settings.rift ? (failed ? `카드 던전 ${ex.floor}층에서 ${ex.stopReason === 'timeout' ? '시간 초과로 후퇴' : '전멸'}` : `카드 던전 ${ex.floorsCleared}층 완주!`) : ex.settings.tower ? (failed ? `무한 탑 ${ex.floor}층에서 막혔다${ex.towerCleared ? ` (${ex.towerCleared}층까지 돌파)` : ''}` : `무한 탑 ${ex.towerCleared}층까지 돌파하고 귀환`) : ex.settings.raid ? (ex.raidKilled ? '군단장 벨리알 처치!' : `벨리알에게 ${ex.raidDealt.toLocaleString('ko-KR')} 피해 (${((ex.raidDealt / ex.settings.raid.maxHp) * 100).toFixed(1)}%)`) : dly ? (won ? `${DAILY_BY_ID[dly.id].name} ${dly.stage}단계 클리어!` : ex.stopReason === 'timeout' ? '시간 초과… 입장 횟수는 차감되지 않았다' : '던전 미완료 · 입장 횟수는 그대로예요') : ex.repeating && ex.stopReason === 'target' ? '반복 파밍을 마치고 귀환했다' : REASON[ex.stopReason ?? 'manual'],
     towerLines,
     autoLine: auto.line,
     daily: ex.settings.rift ? `카드 던전 · 오늘 남은 횟수 ${cardDunLeft(s)}회` : ex.settings.tower ? `무한 탑 · 최고 기록 ${s.tower?.best ?? 0}층` : ex.settings.raid ? `레이드 · ${RAID_DIFF_NAME[ex.settings.raid.diff]}` : dly ? `${DAILY_BY_ID[dly.id].name} ${dly.stage}단계` : undefined,
@@ -1208,7 +1216,7 @@ export function finishExpedition(s: GameState, ex: Expedition): ExpeditionSummar
     insured: !!ex.settings.insured,
     floor: ex.floor, repeat: ex.repeating, runs: ex.floorsCleared, gold: ex.loot.gold, exp: ex.loot.exp,
     stones: ex.loot.stones, blessings: ex.loot.blessings, refineStones: ex.loot.refineStones, runes: ex.loot.runes ?? 0, ess: ex.loot.ess ?? 0, cardPacks: ex.settings.multi ? 0 : ex.loot.cardPacks ?? 0, goblins: ex.goblins, shards: ex.loot.shards, cores: ex.loot.cores, equips: ex.loot.equips, levelUps,
-    bosses: ex.bossesKilled, newMaxFloor: newMax, books: grantBooks(s, ex.bossesKilled.length),
+    bosses: ex.bossesKilled, newMaxFloor: newMax, books: grantBooks(s, ex.bossesKilled.length + (dailyBonus?.books ?? 0)), coffins,
   };
 }
 

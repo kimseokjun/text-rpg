@@ -11,7 +11,7 @@ import { gradeWeights, BOARD_SIZE, enhanceCost, enhanceRate, refreshSlotCost, ro
 import { equipStats } from '../core/stats';
 import { GRADE_NAME, RARITY_NAME, TARGET_NAME, type Grade, type Row, type TargetPref, type UnitSnap, type BaseJob, type BattleEvent, type JobId, type Character, type Equip, type EquipSlot, type BaseSlot, type Rarity, type StatKey, type Modifier, EQUIP_SLOTS, wornSlots } from '../core/types';
 import { raidWeek, MILESTONE_SCALES, RAID_DIFF, RAID_DIFFS, RAID_DIFF_NAME, RAID_LIMIT, RAID_ROUNDS, nextResetText, raidForm, raidMaxHp, type RaidDiff } from '../data/raid';
-import { DAILIES, DAILY_BY_ID, DAILY_LIMIT, DAILY_STAGES, dailyReward, kstDate } from '../data/daily';
+import { DAILIES, DAILY_BY_ID, DAILY_LIMIT, DAILY_STAGES, dailyAvailable, dailyReward, kstDate } from '../data/daily';
 import { CRAFT_COST, MYTH_CRAFT_COST, MYTH_SET, RAID_CRAFT_COST, RAID_SET, SETS, SET_BASES, SET_BY_ID, SET_DROP_CHANCE, SET_RARITY } from '../data/sets';
 import { PET_KINDS, EGG_ODDS, EGG_PRICE, PET_BY_ID, PET_GRADE_NAME, PET_GRADE_PCT, PET_MAX_STARS, PET_EVO_GOLD, petName, petEffectText, petSellPrice, type Pet } from '../data/pets';
 import { EQUIP_BASES, EQUIP_BY_ID, MAX_POTIONS, OPTION_SLOTS, POTIONS, REFINE_CHANCE, tierOfFloor, POT_NAME, POT_UP, POT_PITY, POT_POOLS, potSlot, potValue, type PotSlot } from '../data/items';
@@ -1176,6 +1176,7 @@ function runLabel(f: number) {
 const dailyStage: Record<string, number> = {};
 const REWARD_ICON: Record<string, () => string> = {
   gold: () => itemSprite('gold', { size: 40 }), refine: () => itemSprite('refine', { size: 40 }), stone: () => itemSprite('stone', { size: 40 }),
+  books: () => uiIco('book'), coffins: () => uiIco('coffin'),
   exp: () => itemSprite('scroll', { size: 40 }), legion: () => equipSprite('accessory', 8, { size: 40, set: 'demon' }),
 };
 let raidDiff: RaidDiff = 'normal';
@@ -2296,7 +2297,7 @@ function viewTower() {
 function viewDaily() {
   const s = S!;
   const power = G.statePower(s);
-  const cards = DAILIES.map((d) => {
+  const cards = DAILIES.filter((d) => dailyAvailable(d, S2_OPEN.dungeon)).map((d) => {
     const open = G.dailyOpen(s, d);
     if (!open) return `<div class="panel daily locked"><div class="row" style="gap:10px">${REWARD_ICON[d.reward]()}<div><h3 style="margin:0">${esc(d.name)}</h3><p class="small mute" style="margin:2px 0 0">${d.unlockFloor >= 50 ? '마왕숲 50층 클리어' : `마왕숲 ${d.unlockFloor}층 클리어`} 후 개방</p></div></div></div>`;
     const cleared = G.dailyState(s).cleared[d.id] ?? 0;
@@ -2304,7 +2305,7 @@ function viewDaily() {
     const st = Math.min(dailyStage[d.id] ?? Math.min(maxOpen, cleared + 1), maxOpen);
     const f = d.stageFloor(st), need = floorPower(f);
     const r = dailyReward(d, st, rewardScale(f));
-    const rw = [r.gold && `골드 ${fmt(r.gold)}`, r.exp && `경험치 ${fmt(r.exp)} (파티 나눔)`, r.stones && `강화석 ${r.stones}`, r.blessings && `축복 ${r.blessings}`, r.refineStones && `제련석 ${r.refineStones}`, r.cores && `군단장의 핵 ${r.cores}`, r.runes && `고대 룬석 ${r.runes}`].filter(Boolean).join(' · ');
+    const rw = [r.books && `스킬 책 ${r.books}권`, r.coffins && `석관 ${r.coffins}개`, r.gold && `골드 ${fmt(r.gold)}`, r.exp && `경험치 ${fmt(r.exp)} (파티 나눔)`, r.stones && `강화석 ${r.stones}`, r.blessings && `축복 ${r.blessings}`, r.refineStones && `제련석 ${r.refineStones}`, r.cores && `군단장의 핵 ${r.cores}`, r.runes && `고대 룬석 ${r.runes}`].filter(Boolean).join(' · ');
     const left = G.dailyLeft(s, d.id);
     const lv = powerLevel(power, f, hasHealer(G.partyChars(s)));
     return `<div class="panel daily">
@@ -3134,6 +3135,8 @@ function viewResult() {
       <div><span class="small mute">강화석</span><b>+${r.stones}</b></div>
       <div><span class="small mute">축복 주문서</span><b>+${r.blessings}</b></div>
       <div><span class="small mute">제련석</span><b>+${r.refineStones ?? 0}</b></div>
+      ${r.books ? `<div><span class="small mute">스킬 책</span><b>+${r.books}</b></div>` : ''}
+      ${r.coffins ? `<div><span class="small mute">석관</span><b>+${r.coffins}</b></div>` : ''}
       ${r.cores ? `<div><span class="small mute">군단장의 핵</span><b>+${r.cores}</b></div>` : ''}
       ${r.runes ? `<div><span class="small mute">고대 룬석</span><b>+${r.runes}</b></div>` : ''}
       ${r.ess ? `<div><span class="small mute">신화의 정수</span><b style="color:#c8a8ff">+${r.ess}</b></div>` : ''}
@@ -3603,7 +3606,7 @@ const TABS: [Screen, string, string, Screen[]][] = [
   ['hero', 'hero', '영웅', ['hero', 'smith', 'refinery', 'forge']],
   ['training', 'growth', '성장', ['training']],
   ['skills', 'skill', '스킬', ['skills']],
-  ['gate', 'dungeon', '던전', ['gate', 'tower', 'daily', 'carddun', 'raid', 'raid4', 'world', 'duel', 'multi']],
+  [S2_OPEN.dungeon ? 'gate' : 'daily', 'dungeon', '던전', ['daily', 'gate', 'tower', 'carddun', 'raid', 'raid4', 'world', 'duel', 'multi']],
   ['shop', 'shop', '상점', ['shop']],
 ];
 /** 탭 빨간 점: 지금 할 수 있는 게 있으면 */
@@ -3612,7 +3615,7 @@ function tabDot(to: Screen, s: G.GameState, me: Character | null) {
   if (to === 'hero') return canAdvance(me);
   if (to === 'training') return GROWTH.some((g) => (g.max === undefined || (s.growth?.[g.key] ?? 0) < g.max) && growthCost(g, s.growth?.[g.key] ?? 0, G.priceMult(s)) <= s.gold);
   if (to === 'skills') return unlockedSkills(me).some((id) => S2_SKILLS[id] && (me.skillLv?.[id] ?? 1) < G.SKILL_LV_MAX && (s.skillBooks ?? 0) >= G.skillLvCost(me.skillLv?.[id] ?? 1));
-  if (to === 'gate') return DAILIES.some((d) => G.dailyOpen(s, d) && G.dailyLeft(s, d.id) > 0);
+  if (to === 'gate' || to === 'daily') return DAILIES.some((d) => G.dailyOpen(s, d) && G.dailyLeft(s, d.id) > 0);
   return false;
 }
 function tabbar() {

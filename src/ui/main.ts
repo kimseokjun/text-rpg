@@ -277,6 +277,7 @@ async function logout() {
     }
     stopSocial();
     S = null; lastSave = null; modal = null; screen = 'title';
+    entryFailed = false; authMode = 'login'; authErr = '';
     render();
   } catch {
     toast('연결에 실패했어요. 잠시 후 다시 시도하세요.', true);
@@ -397,6 +398,28 @@ const KIND_NAME_EQ: Record<BaseSlot, string> = { weapon: '무기', hat: '모자'
 const BASE_ORDER: Record<BaseSlot, number> = { weapon: 0, hat: 1, armor: 2, bottom: 3, accessory: 4, ring: 5 };
 
 // ───────── 화면들 ─────────
+const S2_ENTRY = CLOUD && Cloud.S2TEST;
+let entryLoading = S2_ENTRY;
+let entryFailed = false;
+async function enterAccount() {
+  if (!S2_ENTRY) { lastSave = await loadGame(); render(); return; }
+  entryLoading = true;
+  entryFailed = false;
+  render();
+  try {
+    lastSave = await loadGame();
+    if (lastSave) {
+      S = lastSave;
+      screen = 'town';
+    }
+  } catch {
+    lastSave = null;
+    entryFailed = true;
+  } finally {
+    entryLoading = false;
+    render();
+  }
+}
 let authMode: 'login' | 'signup' = 'login';
 let authBusy = false;
 let authErr = '';
@@ -409,10 +432,11 @@ function authForm() {
     ${authMode === 'signup' ? '<div class="field"><label for="authPw2">비밀번호 확인</label><input id="authPw2" type="password" autocomplete="new-password" minlength="6" required></div>' : ''}
     ${authErr ? `<p class="small" style="color:var(--bad);margin:0">${esc(authErr)}</p>` : ''}
     <button class="btn" type="submit" ${authBusy ? 'disabled' : ''}>${authBusy ? '잠시만요…' : authMode === 'login' ? '로그인' : '가입하고 시작'}</button>
-    <p class="small mute" style="margin:0">계정에 저장되어 어느 기기에서든 이어할 수 있어요. 비밀번호 찾기는 아직 없으니 잘 기억해 두세요.</p>
+    ${!S2_ENTRY || authMode === 'signup' ? '<p class="small mute" style="margin:0">비밀번호 찾기는 아직 없으니 잘 기억해 두세요.</p>' : ''}
   </form>`;
 }
 async function submitAuth() {
+  if (authBusy || entryLoading) return;
   const id = (document.getElementById('authId') as HTMLInputElement)?.value ?? '';
   const pw = (document.getElementById('authPw') as HTMLInputElement)?.value ?? '';
   const pw2 = (document.getElementById('authPw2') as HTMLInputElement | null)?.value;
@@ -422,14 +446,31 @@ async function submitAuth() {
   const err = authMode === 'login' ? await Cloud.signIn(id, pw) : await Cloud.signUp(id, pw);
   authBusy = false;
   if (err) { authErr = err; render(); return; }
-  lastSave = await loadGame();
-  render();
+  await enterAccount();
   startSocial();
   if (authMode === 'signup') Cloud.logEvent('signup', '');
   toast(authMode === 'login' ? `${Cloud.username}님 어서 오세요` : '가입 완료!');
 }
 let newJob: BaseJob = 'warrior';
+function characterForm() {
+  return `<div class="panel grid">
+        <div class="field"><label for="heroName">주인공 이름</label><input type="text" id="heroName" maxlength="8" placeholder="용사" value="${S2_ENTRY ? '' : '킹'}"></div>
+        <div class="field"><span class="small mute">직업 (한 번 고르면 쭉 키워요)</span><div class="jobpick" role="radiogroup" aria-label="직업">${(['warrior', 'mage', 'archer', 'priest'] as BaseJob[]).map((b) => `<button type="button" role="radio" aria-checked="${newJob === b}" class="${newJob === b ? 'on' : ''}" data-a="pickJob" data-v="${b}">${charSprite(b, JOBS[b].name, 1, { size: 40 })}<b>${esc(JOBS[b].name)}</b><span class="small mute">${esc(JOBS[b].desc)}</span></button>`).join('')}</div></div>
+        <button class="btn ${lastSave ? 'ghost' : ''}" data-a="newGame">${S2_ENTRY ? '캐릭터 만들기' : '새 게임 시작'}</button>
+        ${S2_ENTRY ? '' : '<button class="btn ghost sm" data-a="openSave">세이브 코드로 불러오기</button>'}
+      </div>`;
+}
 function viewTitle() {
+  if (S2_ENTRY) {
+    const authenticated = !!Cloud.session;
+    const heading = entryLoading || entryFailed ? '진행 불러오기' : authenticated ? '캐릭터 만들기' : '지하묘지의 용병단';
+    const body = entryLoading ? '<p role="status">계정과 진행 상황을 확인하고 있어요…</p>'
+      : entryFailed ? '<p role="alert">저장 데이터를 불러오지 못했어요.</p><button class="btn" data-a="retryEntry">다시 시도</button>'
+      : authenticated ? characterForm() : authForm();
+    return `<main class="entry-s2"><section class="tbox"><h1>${heading}</h1>${body}
+      ${authenticated && !entryLoading ? '<button class="btn ghost sm" data-a="logout">로그아웃</button>' : ''}
+    </section></main>`;
+  }
   return `<div class="title">
     <div class="scene">${townScene()}</div>
     <div class="tbox">
@@ -438,12 +479,7 @@ function viewTitle() {
       <p class="mute">마을 지하의 봉인된 묘지에서 마물이 올라오기 시작했다. 홀로 검을 든 모험가가 되어 던전 깊은 곳의 진실을 밝혀내자.</p>
       ${CLOUD && !Cloud.session ? authForm() : `${CLOUD ? `<p class="small">접속 중: <b>${esc(Cloud.username)}</b> <button class="btn ghost sm" data-a="logout">로그아웃</button></p>` : ''}
       ${lastSave ? `<button class="btn" data-a="continue">이어하기 · ${esc(lastSave.heroName)} ${lastSave.day}일차</button>` : ''}
-      <div class="panel grid">
-        <div class="field"><label for="heroName">주인공 이름</label><input type="text" id="heroName" maxlength="8" placeholder="용사" value="킹"></div>
-        <div class="field"><span class="small mute">직업 (한 번 고르면 쭉 키워요)</span><div class="jobpick" role="radiogroup" aria-label="직업">${(['warrior', 'mage', 'archer', 'priest'] as BaseJob[]).map((b) => `<button type="button" role="radio" aria-checked="${newJob === b}" class="${newJob === b ? 'on' : ''}" data-a="pickJob" data-v="${b}">${charSprite(b, JOBS[b].name, 1, { size: 40 })}<b>${esc(JOBS[b].name)}</b><span class="small mute">${esc(JOBS[b].desc)}</span></button>`).join('')}</div></div>
-        <button class="btn ${lastSave ? 'ghost' : ''}" data-a="newGame">새 게임 시작</button>
-        <button class="btn ghost sm" data-a="openSave">세이브 코드로 불러오기</button>
-      </div>
+      ${characterForm()}
       <p class="small mute">${remoteReady() ? '진행 상황은 계정에 자동 저장됩니다.' : '진행 상황은 이 브라우저에 자동 저장됩니다.'}</p>`}
     </div>
   </div>`;
@@ -3713,7 +3749,9 @@ app.addEventListener('click', (ev) => {
   const s = S;
   curAction = d.a ?? '';
   switch (d.a) {
+    case 'retryEntry': if (S2_ENTRY && Cloud.session && !entryLoading) void enterAccount(); break;
     case 'newGame': {
+      if (S2_ENTRY && (!Cloud.session || entryLoading || entryFailed || lastSave || S)) break;
       const name = (document.getElementById('heroName') as HTMLInputElement).value.trim().slice(0, 8) || '용사';
       S = G.newGame(name, newJob); G.huntState(S).on = true; ensureLook(S); screen = 'town'; commit(); break;
     }
@@ -4124,8 +4162,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
 async function boot() {
   render();
   await initRemote();
-  lastSave = await loadGame();
-  render();
+  await enterAccount();
   startSocial();
 }
 boot();

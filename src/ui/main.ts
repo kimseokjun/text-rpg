@@ -434,7 +434,7 @@ function viewTitle() {
     <div class="scene">${townScene()}</div>
     <div class="tbox">
       <h1>지하묘지의 용병단</h1>
-      ${Cloud.S2TEST ? '<p class="s2test">🧪 시즌 2 테스트 서버 · 저장은 이 기기에만 남고 언제든 초기화될 수 있어요</p>' : ''}
+      ${Cloud.S2TEST ? '<p class="s2test">시즌 2 · 진행 상황은 계정에 저장돼요</p>' : ''}
       <p class="mute">마을 지하의 봉인된 묘지에서 마물이 올라오기 시작했다. 홀로 검을 든 모험가가 되어 던전 깊은 곳의 진실을 밝혀내자.</p>
       ${CLOUD && !Cloud.session ? authForm() : `${CLOUD ? `<p class="small">접속 중: <b>${esc(Cloud.username)}</b> <button class="btn ghost sm" data-a="logout">로그아웃</button></p>` : ''}
       ${lastSave ? `<button class="btn" data-a="continue">이어하기 · ${esc(lastSave.heroName)} ${lastSave.day}일차</button>` : ''}

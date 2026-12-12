@@ -32,6 +32,35 @@ export const remoteReady = () => (CLOUD ? !!session : !!docRef);
 export async function loadGame(): Promise<GameState | null> {
   if (CLOUD) {
     if (!session) return null;
+    if (S2TEST) {
+      const owner = session.user.id;
+      const key = `${LS_KEY}-${owner}`;
+      let local: GameState | null = null;
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) local = migrate(JSON.parse(raw));
+      } catch { /* 로컬 세이브를 읽지 못함 */ }
+      try {
+        const cloud = await loadCloud();
+        if (session?.user.id !== owner) return null;
+        if (cloud) {
+          const saved = migrate(JSON.parse(cloud.json));
+          if (saved) {
+            try { localStorage.setItem(key, JSON.stringify(saved)); } catch { /* 저장소 없음 */ }
+          }
+          return saved;
+        }
+        if (local) {
+          const imported = await queueCloudSave(local, JSON.stringify(local), owner, true);
+          cloudStatus = imported ? 'saved' : 'error';
+          if (!imported) {
+            const concurrent = await loadCloud();
+            if (concurrent && session?.user.id === owner) return migrate(JSON.parse(concurrent.json));
+          }
+        }
+      } catch { cloudStatus = 'error'; }
+      return session?.user.id === owner ? local : null;
+    }
     let cloud: GameState | null = null;
     try { const c = await loadCloud(); if (c) cloud = migrate(JSON.parse(c.json)); } catch { /* 무시 */ }
     let local: GameState | null = null;
@@ -78,7 +107,6 @@ export function saveGame(s: GameState) {
     if (!session) return;
     const owner = session.user.id;
     try { localStorage.setItem(`${LS_KEY}-${owner}`, json); } catch { /* 무시 */ }
-    if (S2TEST) { cloudStatus = 'saved'; return; } // 시즌 2 테스트: 이 기기에만 저장
     clearTimeout(cloudTimer);
     cloudTimer = window.setTimeout(async () => {
       cloudStatus = 'saving';
@@ -119,7 +147,6 @@ export async function wipeSave() {
 /** 바로 서버에 저장 (서버가 세이브를 읽어야 할 때) */
 export async function saveGameNow(s: GameState): Promise<boolean> {
   if (!CLOUD || !session) return false;
-  if (S2TEST) return true; // 이 기기에만 저장 (saveGame에서 이미 씀)
   clearTimeout(cloudTimer);
   const owner = session.user.id;
   const json = JSON.stringify(s);

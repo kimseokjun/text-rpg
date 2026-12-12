@@ -4,7 +4,7 @@ import { createClient, type SupabaseClient, type Session } from '@supabase/supab
 export const SUPABASE_URL = 'https://jchkcapuukwuurclchid.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_xHEkhPTXooT5HSNMTedm2g_mVTC8wAd'; // 공개용 키 (RLS로 보호)
 export const CLOUD = import.meta.env.VITE_CLOUD === '1';
-/** 시즌 2 테스트 주소(/s2/) 빌드: 로그인·채팅·매칭만 같은 서버를 쓰고, 세이브·랭킹·기록은 서버에 남기지 않는다.
+/** 시즌 2 테스트 주소(/s2/) 빌드: 계정은 공유하고 세이브와 랭킹은 시즌별 테이블에 저장한다.
  *  실시간 채널과 채팅은 s2- 이름으로 나눠 지금 게임 플레이어와 섞이지 않게 한다. */
 export const S2TEST = import.meta.env.VITE_S2 === '1';
 const chn = (n: string) => (S2TEST ? `s2-${n}` : n);
@@ -63,18 +63,39 @@ export async function signOut(): Promise<boolean> {
   return true;
 }
 
-/** 클라우드 세이브 */
+/** 시즌 2는 마지막으로 읽은 버전에서만 저장해 다른 기기의 진행을 덮지 않는다. */
+let s2Loaded: { owner: string; revision: number } | undefined;
 export async function loadCloud(): Promise<{ json: string; day: number; updated_at: string } | null> {
-  if (S2TEST) return null;
   if (!sb || !session) return null;
-  const { data, error } = await sb.from('saves').select('data, day, updated_at').eq('user_id', session.user.id).maybeSingle();
+  const owner = session.user.id;
+  if (S2TEST) {
+    s2Loaded = undefined;
+    const { data, error } = await sb.from('s2_saves').select('data, day, updated_at, revision').eq('user_id', owner).maybeSingle();
+    if (error) throw error;
+    if (session?.user.id !== owner) return null;
+    s2Loaded = { owner, revision: data?.revision ?? 0 };
+    return data ? { json: JSON.stringify(data.data), day: data.day, updated_at: data.updated_at } : null;
+  }
+  const { data, error } = await sb.from('saves').select('data, day, updated_at').eq('user_id', owner).maybeSingle();
   if (error || !data) return null;
   return { json: JSON.stringify(data.data), day: data.day, updated_at: data.updated_at };
 }
 export async function saveCloud(state: unknown, day: number, power: number): Promise<boolean> {
-  if (S2TEST) return false;
   if (!sb || !session) return false;
-  const { error } = await sb.from('saves').upsert({ user_id: session.user.id, data: state, day, power, updated_at: new Date().toISOString() });
+  const user_id = session.user.id;
+  const record = { data: state, day, power, updated_at: new Date().toISOString() };
+  if (S2TEST) {
+    if (s2Loaded?.owner !== user_id) return false;
+    const revision = s2Loaded.revision;
+    const query = revision === 0
+      ? sb.from('s2_saves').insert({ user_id, ...record })
+      : sb.from('s2_saves').update({ ...record, revision: revision + 1 }).eq('user_id', user_id).eq('revision', revision);
+    const { data, error } = await query.select('revision').maybeSingle();
+    if (error || !data || session?.user.id !== user_id) return false;
+    s2Loaded = { owner: user_id, revision: data.revision };
+    return true;
+  }
+  const { error } = await sb.from('saves').upsert({ user_id, ...record });
   return !error;
 }
 
@@ -82,22 +103,21 @@ export async function saveCloud(state: unknown, day: number, power: number): Pro
 export interface RankRow { username: string; power: number; tower_best: number; raid_best: number; max_floor: number }
 export type RankKind = 'tower_best' | 'power' | 'raid_best';
 export async function pushRank(r: { power: number; tower_best: number; raid_best: number; raid_week: number; max_floor: number }) {
-  if (S2TEST) return;
   if (!sb || !session) return;
-  await sb.from('ranks').upsert({ user_id: session.user.id, ...r });
+  await sb.from(S2TEST ? 's2_ranks' : 'ranks').upsert({ user_id: session.user.id, ...r });
 }
 export async function fetchRanks(kind: RankKind, raidWeek: number): Promise<{ top: RankRow[]; mine: number | null } | null> {
   if (!sb) return null;
-  let q = sb.from('ranks').select('username, power, tower_best, raid_best, max_floor').gt(kind, 0).order(kind, { ascending: false }).limit(50);
+  let q = sb.from(S2TEST ? 's2_ranks' : 'ranks').select('username, power, tower_best, raid_best, max_floor').gt(kind, 0).order(kind, { ascending: false }).limit(50);
   if (kind === 'raid_best') q = q.eq('raid_week', raidWeek);
   const { data, error } = await q;
   if (error) return null;
   let mine: number | null = null;
   if (session) {
-    const me = await sb.from('ranks').select('power, tower_best, raid_best, raid_week').eq('user_id', session.user.id).maybeSingle();
+    const me = await sb.from(S2TEST ? 's2_ranks' : 'ranks').select('power, tower_best, raid_best, raid_week').eq('user_id', session.user.id).maybeSingle();
     const v = me.data ? (me.data as any)[kind] as number : 0;
     if (v > 0 && (kind !== 'raid_best' || me.data!.raid_week === raidWeek)) {
-      let c = sb.from('ranks').select('user_id', { count: 'exact', head: true }).gt(kind, v);
+      let c = sb.from(S2TEST ? 's2_ranks' : 'ranks').select('user_id', { count: 'exact', head: true }).gt(kind, v);
       if (kind === 'raid_best') c = c.eq('raid_week', raidWeek);
       const r = await c;
       mine = (r.count ?? 0) + 1;
@@ -172,7 +192,7 @@ export async function loadFriends(): Promise<Friend[]> {
   if (!ids.length) return [];
   const [p, rk] = await Promise.all([
     sb.from('profiles').select('id, username').in('id', ids),
-    sb.from('ranks').select('user_id, power, tower_best').in('user_id', ids),
+    sb.from(S2TEST ? 's2_ranks' : 'ranks').select('user_id, power, tower_best').in('user_id', ids),
   ]);
   const name = Object.fromEntries(((p.data ?? []) as { id: string; username: string }[]).map((x) => [x.id, x.username]));
   const rr = Object.fromEntries(((rk.data ?? []) as { user_id: string; power: number; tower_best: number }[]).map((x) => [x.user_id, x]));

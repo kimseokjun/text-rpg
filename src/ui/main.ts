@@ -291,10 +291,10 @@ const uiIco = (n: string, cls = '') => `<i class="ui-ico ${cls}" style="backgrou
 function topbar() {
   if (!S) return '';
   const me = G.hero(S);
-  if (me) return `<header class="top hud">
+  if (me) return `<header class="top hud" aria-label="영웅과 보유 재화">
     <button class="hme" data-a="go" data-to="hero" aria-label="내 캐릭터">${avatar(me, 34)}<span class="hmt"><b>${esc(me.name)}</b><small>Lv.${me.level} ${esc(JOBS[me.jobId].name)}</small><small class="cp">${uiIco('power', 's')}${fmt(G.statePower(S))}</small><i class="hxp"><i style="width:${pctW(me.exp, expToNext(me.level))}"></i></i></span>${canAdvance(me) ? '<em class="sdot"></em>' : ''}</button>
-    <div class="hres"><span class="g" title="골드">${uiIco('gold')}<b id="hgold">${fmt(S.gold + liveGold)}</b></span><span title="스킬 책">${uiIco('book')}<b>${fmt(S.skillBooks ?? 0)}</b></span></div>
-    <button class="hmenu" data-a="go" data-to="${screen === 'more' ? 'town' : 'more'}" aria-label="메뉴">☰${G.achReadyCount(S) || mailbox.length ? '<em class="sdot"></em>' : ''}</button>
+    <div class="hres"><span class="g" title="골드" aria-label="골드">${uiIco('gold')}<b id="hgold">${fmt(S.gold + liveGold)}</b></span><span title="스킬 책">${uiIco('book')}<b>${fmt(S.skillBooks ?? 0)}</b></span></div>
+    <button class="hmenu" data-a="go" data-to="${screen === 'more' ? 'town' : 'more'}" aria-label="메뉴" aria-expanded="${screen === 'more'}">${uiIco('menu')}${G.achReadyCount(S) || mailbox.length ? '<em class="sdot"></em>' : ''}</button>
   </header>`;
   return `<header class="top"><div class="wrap">
     <h1>지하묘지의 용병단</h1>
@@ -3393,7 +3393,7 @@ function renderBattle() {
 }
 function viewIdle() {
   const s = S!;
-  return `<div class="wrap">${stageShell('forest')}<div class="idlebox"><button class="btn huntbtn" data-a="huntStart"><b>⚔️ 사냥 시작</b><span>${s.maxFloor ? `${esc(floorName(Math.min(MAX_FLOOR, s.maxFloor + 1)))}부터` : '1층부터'}</span></button></div></div>`;
+  return `<div class="wrap">${stageShell('forest')}<div class="idlebox"><button class="btn huntbtn" data-a="huntStart"><b>사냥 시작</b><span>${s.maxFloor ? `${esc(floorName(Math.min(MAX_FLOOR, s.maxFloor + 1)))}부터` : '1층부터'}</span></button></div></div>`;
 }
 /** 사냥이 켜져 있고 다른 전투가 없으면 다시 사냥을 이어간다 */
 let resumeT = 0;
@@ -3504,11 +3504,11 @@ function gearGrid(c: Character, sel: EquipSlot | null) {
 function lampPanel() {
   const s = S!;
   const g = G.gachaState(s), need = G.gachaNeed(g.lv);
-  return `<div class="gearp lamponly"><div class="lamprow">
-      <button class="lbtn ${lampAuto || lampResume ? 'on' : ''}" data-a="${lampAuto || lampResume ? 'lampAuto' : 'lampAutoSet'}" aria-pressed="${lampAuto || lampResume}">${lampAuto || lampResume ? '자동 중<small>누르면 멈춤</small>' : '자동'}</button>
-      <button class="lamp ${(s.lamp ?? 0) > 0 ? 'ready' : ''}" data-a="lampRub" data-hold="1" aria-label="석관 열기 (남은 ${s.lamp ?? 0}회)"><span class="limg" aria-hidden="true"></span><b>${uiIco('coffin', 's')}${fmt(s.lamp ?? 0)}</b><small>석관 Lv.${g.lv}</small></button>
-      <button class="lxp" data-a="lampOdds" title="석관 레벨별 등급 확률 보기">${g.lv < G.GACHA_MAX ? `<span>진급</span><i><i style="width:${pctW(g.exp, need)}"></i></i><small>${g.exp}/${need} · 확률 ▸</small>` : '<span>최대 · 확률 ▸</span>'}</button>
-    </div></div>`;
+  return `<section class="gearp lamponly" aria-label="석관"><div class="lamprow">
+      <button class="lbtn ${lampAuto || lampResume ? 'on' : ''}" data-a="${lampAuto || lampResume ? 'lampAuto' : 'lampAutoSet'}" aria-pressed="${lampAuto || lampResume}">${lampAuto || lampResume ? '자동 열기 중<small>누르면 정지</small>' : '자동 열기'}</button>
+      <button class="lamp ${(s.lamp ?? 0) > 0 ? 'ready' : ''}" data-a="lampRub" data-hold="1" aria-label="석관 열기 (남은 ${s.lamp ?? 0}회)"><span class="limg" aria-hidden="true"></span><b>${uiIco('coffin', 's')}${fmt(s.lamp ?? 0)}</b><small>열기</small></button>
+      <button class="lxp" data-a="lampOdds" title="석관 레벨별 등급 확률 보기">${g.lv < G.GACHA_MAX ? `<span>석관 Lv.${g.lv}</span><i><i style="width:${pctW(g.exp, need)}"></i></i><small>${g.exp}/${need} · 확률 ▸</small>` : '<span>최대 · 확률 ▸</span>'}</button>
+    </div></section>`;
 }
 function homeBits() { return `<div class="homeq">${questPanel()}</div>${lampPanel()}`; }
 /** 램프 문지르기: 장비 1개 → 비교 창 (자동이면 알아서 장착·분해) */
@@ -3573,12 +3573,12 @@ function viewLampModal() {
     const v = o[k] ?? 0, d = other ? v - (other[k] ?? 0) : 0;
     return `<div class="lrow"><span>${STAT_LABEL[k as StatKey]}</span><b>${v < 100 && v % 1 ? v.toFixed(1) : fmt(v)}${k === 'crit' ? '%' : ''}</b>${other ? (d > 0 ? '<i class="up">▲</i>' : d < 0 ? '<i class="dn">▼</i>' : '<i></i>') : ''}</div>`;
   }).join('');
-  const card = (x: Equip | undefined, label: string, other?: Record<string, number>) => `<div class="lpaper ${label === 'NEW' ? 'new' : ''}"><span class="lrib">${label}</span>
+  const card = (x: Equip | undefined, label: string, other?: Record<string, number>) => `<div class="lpaper ${label === '새 장비' ? 'new' : ''}"><span class="lrib">${label}</span>
     ${x ? `<div class="lhead"><span class="lico r${x.rarity}b">${equipIcon(x, 40)}<small>Lv.${x.ilv ?? 1}</small></span><b class="iname r${x.rarity}">[${RARITY_NAME[x.rarity]}] ${esc(EQUIP_BY_ID[x.baseId].name)}${x.enhance ? ` +${x.enhance}` : ''}</b>${starTag(x)}</div>
-      <div class="lstats">${rows(label === 'NEW' ? nw : now, other)}</div>${potSummary(x) ? `<div class="lpot">${potSummary(x)}</div>` : ''}` : '<p class="lempty">비어 있음</p>'}</div>`;
+      <div class="lstats">${rows(label === '새 장비' ? nw : now, other)}</div>${potSummary(x) ? `<div class="lpot">${potSummary(x)}</div>` : ''}` : '<p class="lempty">비어 있음</p>'}</div>`;
   return `<div class="modal"><div class="mbox lampm2" role="dialog" aria-modal="true" aria-label="석관 장비">
-    ${card(c.cur, `현재 ${SLOT_SHORT[c.slot]}`)}
-    ${card(e, 'NEW', now)}
+    <h3 class="coffin-title">장비 비교 · ${SLOT_SHORT[c.slot]}</h3>
+    <div class="coffin-compare">${card(c.cur, '현재 장비')}${card(e, '새 장비', now)}</div>
     <p class="lgain ${c.gain > 0 ? 'up' : 'down'}">전투력 ${c.gain > 0 ? '+' : ''}${fmt(c.gain)}</p>
     <div class="lbtns"><button class="lb red" data-a="lampScrap">분해<small>강화석 +${G.dismantleValue(e)}</small></button><button class="lb green" data-a="lampKeep">장착</button></div>
   </div></div>`;
@@ -3592,13 +3592,14 @@ function viewLampAutoModal() {
     <div class="lpaper">
       <div class="lopt"><span>장비 등급</span><div class="lsel">${rs.map((r) => `<button class="r${r} ${a.minR === r ? 'on' : ''}" data-a="lampAutoOpt" data-k="minR" data-v="${r}" aria-pressed="${a.minR === r}">${RARITY_NAME[r]}</button>`).join('')}</div><small>이상만 비교 · 아래 등급은 바로 분해</small></div>
       <div class="lopt"><span>한 번에 여는 수</span><div class="lsel">${G.LAMP_AUTO_N.map((o) => lv >= o.lv ? `<button class="${a.n === o.n ? 'on' : ''}" data-a="lampAutoOpt" data-k="n" data-v="${o.n}" aria-pressed="${a.n === o.n}">${o.n}개</button>` : `<button disabled title="석관 Lv.${o.lv}부터">🔒${o.n}<small>Lv.${o.lv}</small></button>`).join('')}</div></div>
-      <label class="lchk"><button class="cb ${a.stop ? 'on' : ''}" data-a="lampAutoOpt" data-k="stop" aria-pressed="${a.stop}" aria-label="더 좋은 장비가 나오면 멈춤">${a.stop ? '✔' : ''}</button><span>더 좋은 장비가 나오면 멈추고 보여 주기</span></label>
+      <label class="lchk"><button class="cb ${a.stop ? 'on' : ''}" data-a="lampAutoOpt" data-k="stop" aria-pressed="${a.stop}" aria-label="더 좋은 장비 비교 후 자동 열기 계속">${a.stop ? '✔' : ''}</button><span>더 좋은 장비를 고른 뒤 자동 열기 계속</span></label>
     </div>
     <p class="lwarn">조건에 맞지 않거나 전투력이 낮은 장비는 자동으로 분해해요</p>
     <div class="lbtns"><button class="lb" data-a="closeModal">닫기</button><button class="lb green" data-a="lampAutoGo" ${(s.lamp ?? 0) < 1 ? 'disabled' : ''}>시작</button></div>
   </div></div>`;
 }
 const TABS: [Screen, string, string, Screen[]][] = [
+  ['town', 'power', '사냥', ['town', 'dungeon']],
   ['hero', 'hero', '영웅', ['hero', 'smith', 'refinery', 'forge']],
   ['training', 'growth', '성장', ['training']],
   ['skills', 'skill', '스킬', ['skills']],
@@ -3616,7 +3617,7 @@ function tabDot(to: Screen, s: G.GameState, me: Character | null) {
 }
 function tabbar() {
   const me = S ? G.hero(S) : null;
-  return `<nav class="tabbar" aria-label="메뉴">${TABS.map(([to, ic, n, grp]) => { const on = grp.includes(screen); const open = screenOpen(to); const dot = open && !!S && tabDot(to, S, me ?? null); return `<button class="${on ? 'on' : ''} ${open ? '' : 'locked'}" data-a="go" data-to="${on ? 'town' : to}" aria-pressed="${on}"><i style="background-image:url(./sprites/ui/ico_${ic}.png)"></i><span>${n}</span>${dot ? '<em class="sdot"></em>' : ''}</button>`; }).join('')}</nav>`;
+  return `<nav class="tabbar" aria-label="메뉴">${TABS.map(([to, ic, n, grp]) => { const on = grp.includes(screen); const open = screenOpen(to); const dot = open && !!S && tabDot(to, S, me ?? null); return `<button class="${on ? 'on' : ''} ${open ? '' : 'locked'}" data-a="go" data-to="${on ? 'town' : to}" aria-current="${on ? 'page' : 'false'}"><i aria-hidden="true" style="background-image:url(./sprites/ui/ico_${ic}.png)"></i><span>${n}</span>${dot ? '<em class="sdot"></em>' : ''}</button>`; }).join('')}</nav>`;
 }
 function renderNow() {
   if (pz && screen !== 'plaza') plazaLeave();

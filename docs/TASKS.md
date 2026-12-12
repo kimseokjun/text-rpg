@@ -44,3 +44,4 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 성장 스탯 아이콘 (ART_SPEC 10-7) | Codex | `public/sprites/ui/st_*.png` (그림 파일만) | 완료 (`claude/season2`에 적용, PR은 시즌 2 병합 때 닫기) | `codex/stat-icons` (#38) |
 | 시즌 2 장비 아이콘 63종 (ART_SPEC 10-8) | Codex | `public/sprites/eq/*.png` (그림 파일만) | 완료 (`claude/season2`에 적용, PR은 시즌 2 병합 때 닫기) | `codex/eq-icons` (#39) |
 | 시즌 2 숫자 인플레이션·성장 카드·스킬 연출·스킬 6칸+프리셋 | Claude Code | `src/core/inflate.ts`, `src/core/*`, `src/state/game.ts`, `src/ui/*` | 완료 (테스트 서버) | `claude/season2` |
+| 시즌 2 공통 UI 개편 | Codex | 사냥 HUD·탭, 성장·영웅·스킬, 석관 비교 | 검토 대기 | `codex/s2-ui-refresh` |

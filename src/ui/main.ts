@@ -2331,10 +2331,49 @@ function viewTower() {
   </div>`;
 }
 
+let selectedDailyId: string | null = null;
+
+const DAILY_REWARD_NAME = {
+  books: '스킬 책', coffins: '석관', gold: '골드', refine: '제련석',
+  stone: '강화석', exp: '경험치', legion: '군단장의 핵',
+};
+
+function viewDungeonHub(s: G.GameState) {
+  const cards = DAILIES.map((d) => {
+    const available = dailyAvailable(d, S2_OPEN.dungeon);
+    const open = available && G.dailyOpen(s, d);
+    const left = open ? G.dailyLeft(s, d.id) : 0;
+    return `<article class="dungeon-card dungeon-${d.id}${open ? '' : ' locked'}">
+      <span class="dungeon-art" aria-hidden="true">${spriteImg(`mon/${d.elite}`, 58) ?? monsterSprite(d.elite, { size: 48 })}</span>
+      <div class="dungeon-card-info"><h3>${esc(d.name)}</h3>
+        <span class="dungeon-reward">${REWARD_ICON[d.reward]()}${DAILY_REWARD_NAME[d.reward]}</span></div>
+      ${open ? `<div class="dungeon-entry"><span class="dungeon-count">남은 횟수 <b>${left}/${DAILY_LIMIT}</b></span>
+        <button class="btn sm" data-a="dailyDetail" data-id="${d.id}" aria-label="${esc(d.name)} 단계 선택">${left ? '단계 선택' : '상세 보기'}</button></div>`
+        : `<span class="dungeon-locked">${available ? esc(unlockShort(d.unlockFloor)) + ' 클리어 후 개방' : '미개방'}</span>`}
+    </article>`;
+  }).join('');
+  const modes: [string, string][] = [
+    ['gate', '지역 탐험'], ['tower', '무한 탑'], ['carddun', '카드 던전'], ['raid', '레이드'],
+    ...(CLOUD ? [['raid4', '4인 레이드'], ['world', '월드보스'], ['multi', '멀티 던전']] as [string, string][] : []),
+  ];
+  return `<div class="wrap dungeon-hub">
+    <div class="dungeon-hub-head"><h2>던전</h2><button class="btn ghost sm" data-a="go" data-to="town" aria-label="던전 닫기">✕</button></div>
+    <p class="dungeon-reset">일일 입장 횟수 · 매일 오전 4시 초기화 (한국 시간)</p>
+    <div class="dungeon-cards">${cards}</div>
+    <h3>그 외 던전</h3>
+    <div class="dungeon-modes">${modes.map(([to, name]) => S2_OPEN.dungeon
+      ? `<button class="btn ghost sm" data-a="go" data-to="${to}">${name}</button>`
+      : `<span>${name} <small>미개방</small></span>`).join('')}</div>
+  </div>`;
+}
+
 function viewDaily() {
   const s = S!;
+  const selected = selectedDailyId ? DAILIES.find((d) => d.id === selectedDailyId && dailyAvailable(d, S2_OPEN.dungeon) && G.dailyOpen(s, d)) : undefined;
+  if (Cloud.S2TEST && !selected) return viewDungeonHub(s);
   const power = G.statePower(s);
-  const cards = DAILIES.filter((d) => dailyAvailable(d, S2_OPEN.dungeon)).map((d) => {
+  const entries = selected ? [selected] : DAILIES.filter((d) => dailyAvailable(d, S2_OPEN.dungeon));
+  const cards = entries.map((d) => {
     const open = G.dailyOpen(s, d);
     if (!open) return `<div class="panel daily locked"><div class="row" style="gap:10px">${REWARD_ICON[d.reward]()}<div><h3 style="margin:0">${esc(d.name)}</h3><p class="small mute" style="margin:2px 0 0">${d.unlockFloor >= 50 ? '마왕숲 50층 클리어' : `마왕숲 ${d.unlockFloor}층 클리어`} 후 개방</p></div></div></div>`;
     const cleared = G.dailyState(s).cleared[d.id] ?? 0;
@@ -2357,6 +2396,10 @@ function viewDaily() {
         <span class="small mute">실패하면 입장 횟수는 그대로</span></div>
     </div>`;
   }).join('');
+  if (selected) return `<div class="wrap dungeon-detail">
+    <div class="dungeon-hub-head"><button class="btn ghost sm" data-a="go" data-to="daily">← 던전 목록</button>${ticketBtn('daily')}</div>
+    <div class="dailies">${cards}</div>
+  </div>`;
   return `<div class="wrap">${backBtn()}
     <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><h2>일일 던전</h2>${ticketBtn('daily')}</div>
     <p class="mute">던전마다 하루 ${DAILY_LIMIT}번 (한국 시간 오전 4시 초기화). 단계마다 개방 조건(🔒)이 표시돼 있고, 한 번 클리어한 단계는 <b>소탕</b>으로 바로 보상을 받을 수 있어요.</p>
@@ -3360,7 +3403,7 @@ function viewSaveModal() {
 /** 다시 그려도 스크롤 위치 유지 (같은 창·같은 화면일 때) */
 let lastView = '';
 function keepScroll(draw: () => void) {
-  const key = screen;
+  const key = screen === 'daily' ? `daily:${selectedDailyId ?? ''}` : screen;
   const sameScreen = key === lastView;
   const prevModal = lastModalKey;
   const winY = window.scrollY;
@@ -3643,7 +3686,7 @@ const TABS: [Screen, string, string, Screen[]][] = [
   ['hero', 'hero', '영웅', ['hero', 'smith', 'refinery', 'forge']],
   ['training', 'growth', '성장', ['training']],
   ['skills', 'skill', '스킬', ['skills']],
-  [S2_OPEN.dungeon ? 'gate' : 'daily', 'dungeon', '던전', ['daily', 'gate', 'tower', 'carddun', 'raid', 'raid4', 'world', 'duel', 'multi']],
+  ['daily', 'dungeon', '던전', ['daily', 'gate', 'tower', 'carddun', 'raid', 'raid4', 'world', 'duel', 'multi']],
   ['shop', 'shop', '상점', ['shop']],
 ];
 /** 탭 빨간 점: 지금 할 수 있는 게 있으면 */
@@ -3779,7 +3822,7 @@ app.addEventListener('click', (ev) => {
     }
     case 'pickJob': { const v = (document.getElementById('heroName') as HTMLInputElement | null)?.value; newJob = d.v as BaseJob; render(); const el = document.getElementById('heroName') as HTMLInputElement | null; if (el && v !== undefined) el.value = v; break; }
     case 'continue': S = lastSave; screen = 'town'; commit(); break;
-    case 'go': if (d.to === 'forge' && screen === 'raid') forgeSet = RAID_SET;
+    case 'go': selectedDailyId = null; if (d.to === 'forge' && screen === 'raid') forgeSet = RAID_SET;
       screen = d.to as Screen; modal = null; boardConfirm = null; if (screen === 'gate') gateRegion = null; if (screen === 'duel') { duelLast = null; loadDuelLog(); } render(); window.scrollTo(0, 0); break;
     case 'openChar': confirmDismiss = null; charSlot = null; CHAR_TAB = 'equip'; modal = { kind: 'char', uid: d.uid! }; renderModal(); break;
     case 'charTab': CHAR_TAB = d.v as typeof CHAR_TAB; rr(); break;
@@ -3983,6 +4026,13 @@ app.addEventListener('click', (ev) => {
     case 'setMode': if (s) { s.settings.mode = d.v as 'advance' | 'repeat'; commit(); } break;
     case 'raidDiff': raidDiff = d.v as RaidDiff; render(); break;
     case 'raidGo': startRaidRun(); break;
+    case 'dailyDetail': {
+      const dungeon = DAILY_BY_ID[d.id!];
+      if (!dungeon || !dailyAvailable(dungeon, S2_OPEN.dungeon) || !G.dailyOpen(s!, dungeon)) break;
+      selectedDailyId = dungeon.id;
+      render();
+      break;
+    }
     case 'dailyStage': dailyStage[d.id!] = Number(d.v); render(); break;
     case 'dailySweep': commit(G.sweepDaily(s!, d.id!, Number(d.v))); break;
     case 'dailyGo': startDailyRun(d.id!, Number(d.v)); break;

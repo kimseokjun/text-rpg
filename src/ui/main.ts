@@ -520,7 +520,7 @@ function questPanel() {
     if (!repeat) return '';
     const ready = repeat.ready || G.supplyQuestList(s, 'daily').some((item) => item.ready) || G.supplyQuestList(s, 'weekly').some((item) => item.ready);
     return `<div class="quest slim s2-guide ${ready ? 'ready' : ''}">
-      <span class="small mute">반복</span><b>사냥 ${repeat.done}/${repeat.need}</b><span class="small mute qrw">${esc(supplyRewardText(repeat.reward))}</span>
+      <span class="small mute">반복</span><b>${esc(repeat.title)} ${repeat.done}/${repeat.need}</b><span class="small mute qrw">${esc(supplyRewardText(repeat.reward))}</span>
       <button class="btn sm guide-action" data-a="go" data-to="quests">${ready ? '퀘스트 보상' : '퀘스트'}</button></div>`;
   }
   if (!q) return `<div class="quest done"><b>🏆 모든 목표 달성!</b> <span class="small mute">이제 무한 탑 기록과 레이드에 도전하세요.</span></div>`;
@@ -549,11 +549,15 @@ function viewSupplyQuests() {
       <button class="btn sm ${q.ready ? '' : 'ghost'}" data-a="supplyClaim" data-v="${supplyTab}" data-id="${q.id}" ${q.ready ? '' : 'disabled'}>${q.claimed ? '받음' : '받기'}</button></article>`).join('');
   return `<div class="wrap supply-board">${backBtn()}<div class="supply-head"><h2>퀘스트</h2><b>다이아 ${fmt(gem)}</b></div>
     <div class="tabs supply-tabs" role="group" aria-label="퀘스트 종류">${tabs.map(([key, name, list]) => `<button class="${supplyTab === key ? 'on' : ''}" data-a="supplyTab" data-v="${key}" aria-pressed="${supplyTab === key}">${name}${list.some((item) => item.ready) ? '<span class="supply-dot" aria-label="받을 보상 있음"></span>' : ''}</button>`).join('')}</div>
-    <p class="small mute">${supplyTab === 'repeat' ? '보상을 받으면 다음 목표가 바로 열려요. 초과한 처치는 이어서 계산해요.'
+    <p class="small mute">${supplyTab === 'repeat' ? '몬스터 잡기 → 스킬 뽑기 → 펫 뽑기 순서로 반복해요. 초과한 횟수는 다음 순환에 이어서 계산해요.'
       : supplyTab === 'daily' ? '매일 오전 4시 초기화 (한국 시간)' : supplyTab === 'weekly' ? '매주 월요일 오전 4시 초기화 (한국 시간)'
       : '스킬 소환권은 스킬 책과 같은 재화예요.'}</p>
     <div class="supply-list">${body}</div>
     ${supplyTab === 'exchange' ? '<div class="row supply-links"><button class="btn ghost sm" data-a="go" data-to="skills">스킬 소환</button><button class="btn ghost sm" data-a="go" data-to="pets">펫 우리</button></div>' : ''}
+    ${supplyTab === 'repeat' && !repeat[0]?.ready && repeat[0]?.key === 'skillDraw'
+      ? '<div class="row supply-links"><button class="btn sm" data-a="go" data-to="skills">스킬 뽑기</button></div>' : ''}
+    ${supplyTab === 'repeat' && !repeat[0]?.ready && repeat[0]?.key === 'petDraw'
+      ? '<div class="row supply-links"><button class="btn sm" data-a="go" data-to="pets">펫 뽑기</button></div>' : ''}
   </div>`;
 }
 
@@ -3510,6 +3514,7 @@ function viewSkillCollection(s: G.GameState, c: Character) {
   const owned = c.skillCopies ?? {};
   const uid = esc(c.uid);
   const pool = G.skillDrawPool(c);
+  const stonesOnly = G.skillDrawGivesStones(s, c);
   const fresh = pool.filter((id) => owned[id] === undefined);
   const untilNew = G.SKILL_DRAW_PITY - (c.skillDrawStreak ?? 0);
   const books = s.skillBooks ?? 0;
@@ -3537,10 +3542,10 @@ function viewSkillCollection(s: G.GameState, c: Character) {
   return `<section class="panel skill-altar" aria-label="스킬 소환">
     <div class="skill-altar-head"><h3>스킬 소환</h3><span class="tag">${uiIco('book', 's')} ${fmt(books)}권</span></div>
     <div class="skill-altar-display" aria-hidden="true">${collection.slice(0, 3).map(({ skillId }) => skillIcon(skillId)).join('')}</div>
-    <div class="skill-draw-actions">${[1, 10].map((n) => `<button class="btn sm" data-a="skillDraw" data-uid="${uid}" data-v="${n}" ${books >= n && pool.length ? '' : 'disabled'}>${n}회 소환 <small>${n}권</small></button>`).join('')}</div>
+    <div class="skill-draw-actions">${[1, 10].map((n) => `<button class="btn sm" data-a="skillDraw" data-uid="${uid}" data-v="${n}" ${books >= n && (pool.length || stonesOnly) ? '' : 'disabled'}>${n}회 소환 <small>${n}권</small></button>`).join('')}</div>
     ${G.supplyQuestsUnlocked(s) ? '<button class="linkb small" data-a="supplyExchangeOpen">다이아 교환</button>' : ''}
     <p class="small mute">첫 획득은 스킬 습득, 중복 카드는 강화에 사용해요.${fresh.length ? ` 새 스킬까지 최대 <b>${untilNew}회</b>.` : ''}</p>
-    <details><summary class="small mute">소환 대상과 확률</summary><p class="small mute">${pool.length ? `현재 직업·레벨에서 소환 가능한 스킬 ${pool.length}종이 같은 확률로 나와요. 새 스킬 확정 회차에는 미보유 스킬만 같은 확률로 나와요.` : '현재 소환할 스킬이 없어요.'} 스킬 책은 봉인된 서고와 보스 처치에서 얻어요.</p></details>
+    <details><summary class="small mute">소환 대상과 확률</summary><p class="small mute">${pool.length ? `현재 직업·레벨에서 소환 가능한 스킬 ${pool.length}종이 같은 확률로 나와요. 새 스킬 확정 회차에는 미보유 스킬만 같은 확률로 나와요.` : stonesOnly ? '현재 스킬이 모두 최대 레벨이면 소환 1회마다 강화석 1개를 받아요.' : '현재 소환할 스킬이 없어요.'} 스킬 책은 봉인된 서고와 보스 처치에서 얻어요.</p></details>
     ${skillPulls.length ? `<div class="skill-pulls" role="status" aria-label="소환 결과">${skillPulls.map((pull) => `<span>${skillIcon(pull.id)}<b>${esc(SKILLS[pull.id].name)}</b><small>${pull.learned ? '신규' : ''}${pull.copies ? ` ${pull.copies}장` : ''}</small></span>`).join('')}</div>` : ''}
   </section>
   <section class="skill-equipped"><h3>장착 스킬 ${c.skillSlots.length}/${SKILL_SLOTS}</h3><div class="skill-portraits">${slots}</div></section>
@@ -3974,7 +3979,7 @@ function tabDot(to: Screen, s: G.GameState, me: Character | null) {
   if (to === 'hero') return canAdvance(me);
   if (to === 'training') return GROWTH.some((g) => growthBuy(g, s.growth?.[g.key] ?? 0, 1, s.gold, G.priceMult(s), growthBandLimit(s.growth)).n > 0);
   if (to === 'skills') return unlockedSkills(me).some((id) => S2_SKILLS[id] && G.canLevelSkill(s, me, id))
-    || (!!me.skillCopies && (s.skillBooks ?? 0) > 0 && G.skillDrawPool(me).length > 0);
+    || (!!me.skillCopies && (s.skillBooks ?? 0) > 0 && (G.skillDrawPool(me).length > 0 || G.skillDrawGivesStones(s, me)));
   if (to === 'gate' || to === 'daily') return DAILIES.some((d) => G.dailyOpen(s, d) && G.dailyLeft(s, d.id) > 0);
   return false;
 }

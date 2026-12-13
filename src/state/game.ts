@@ -11,7 +11,7 @@ import { GRADE_NAME, RARITY_NAME, TARGET_NAME, type Grade, type Character, type 
 import { EQUIP_BASES, EQUIP_BY_ID, OPTION_POOL, OPTION_SLOTS, POTIONS, MAX_POTIONS, RARITY_MULT, TIER_INFO, refineGoldCost, refineStoneCost, rollOption, rollLine, rollLines, convertCritLines, POT_NAME, POT_UP, POT_PITY, addRuneCost } from '../data/items';
 import { MAX_FLOOR, MONSTERS, floorName, regionOf, zoneOf } from '../data/monsters';
 import { R4, abyssLevel, r4Reward, r4Slot, r4Today, type R4BossId, type R4Diff } from '../data/raid4';
-import { GEM_EXCHANGES, SUPPLY_QUEST_GROUPS, REPEAT_QUESTS, supplyRewardText, type QuestSupplies, type SupplyQuestKind } from '../data/questRewards';
+import { GEM_EXCHANGES, SUPPLY_QUEST_GROUPS, REPEAT_QUESTS, supplyRewardText, type QuestSupplies, type SupplyQuest, type SupplyQuestKind } from '../data/questRewards';
 import { CHESTS, MISSIONS, dRewardText, type DReward } from '../data/missions';
 import { CRAFT_COST, MYTH_CRAFT_COST, MYTH_SET, RAID_CRAFT_COST, RAID_SET } from '../data/sets';
 import { DAILY_BY_ID, DAILY_LIMIT, DAILY_STAGES, dailyAvailable, dailyReward, kstDate, type DailyDef } from '../data/daily';
@@ -120,7 +120,7 @@ export interface GameState {
   s2GuideIdx?: number;
   petTickets?: number;
   supplyProgress?: {
-    repeat: { index: number; usedKills: number };
+    repeat: { index: number; used: Partial<Record<SupplyQuest['key'], number>> };
     daily: SupplyQuestPeriod;
     weekly: SupplyQuestPeriod;
   };
@@ -161,7 +161,6 @@ const START_WEAPON: Record<BaseJob, string> = { warrior: 'w_sword1', mage: 'w_st
 export const GEM_START = 300;
 /** 보석 얻는 곳: 처음 깬 층 보스 · 지역 보스, 목표(퀘스트) · 업적 단계, 일일 던전 */
 export const GEM_GAIN = { floorBoss: 5, zoneBoss: 30, quest: 30, ach: 20, daily: 10 };
-export const GACHA_COST: Record<1 | 10 | 30, number> = { 1: 10, 10: 95, 30: 270 };
 export const GACHA_MAX = 20;
 /** 램프 진급까지 필요한 사용 횟수 (Lv1 100회 → Lv19 1만 회, 버섯커 키우기식 급증) */
 const GACHA_NEED = [100, 150, 250, 400, 600, 800, 1000, 1300, 1600, 2000, 2500, 3000, 3600, 4200, 5000, 6000, 7000, 8500, 10000];
@@ -311,7 +310,7 @@ export const dailyOpen = (s: GameState, d: DailyDef) => dailyAvailable(d, S2_OPE
 export const stageOpen = (s: GameState, d: DailyDef, k: number) => Number.isInteger(k) && k >= 1 && k <= DAILY_STAGES && dailyOpen(s, d) && (k === 1 || (s.daily.cleared[d.id] ?? 0) >= k - 1);
 export const bump = (s: GameState, k: string, n = 1) => {
   s.cnt ??= {};
-  if ((k === 'huntKill' || k === 'growth' || k === 'dailyClear') && supplyQuestsUnlocked(s)) syncSupplyProgress(s);
+  if ((k === 'huntKill' || k === 'growth' || k === 'dailyClear' || k === 'skillDraw' || k === 'petDraw') && supplyQuestsUnlocked(s)) syncSupplyProgress(s);
   // 날짜가 바뀐 뒤 첫 행동이면 일일 미션 기준을 먼저 잡음 (오늘 한 것부터 셈)
   if (s.dm?.date !== kstDate()) s.dm = { date: kstDate(), base: { ...s.cnt }, chests: [] };
   s.cnt[k] = (s.cnt[k] ?? 0) + n;
@@ -523,6 +522,7 @@ export function buyEggs(s: GameState, n: number, useTickets = false): Result {
   const r = rngOf(s);
   const before = s.pets.length;
   const got = Array.from({ length: n }, () => addPet(s, hatch(r)));
+  if (useTickets) bump(s, 'petDraw', n);
   const merged = before + n - s.pets.length;
   const best = got.reduce((a, b) => (b.grade > a.grade ? b : a));
   lastHatch = got.map((p) => ({ kind: p.kind, grade: p.grade }));
@@ -926,6 +926,11 @@ export const SKILL_DRAW_PITY = 5;
 export const skillDrawPool = (c: Character) => eligibleSkills(c)
   .filter((id) => S2_SKILLS[id] && (c.skillLv?.[id] ?? 1) < SKILL_LV_MAX);
 
+/** 최대 레벨만 남아도 반복 퀘스트를 끝낼 수 있도록, 이 경우에만 소환 보상을 강화석으로 대체한다. */
+export function skillDrawGivesStones(s: GameState, c: Character): boolean {
+  return supplyQuestsUnlocked(s) && eligibleSkills(c).some((id) => S2_SKILLS[id]) && !skillDrawPool(c).length;
+}
+
 export interface SkillPull { id: string; copies: number; learned: boolean }
 export function drawSkills(s: GameState, uid: string, count: number): Result & { pulls?: SkillPull[] } {
   const c = byUid(s, uid);
@@ -933,7 +938,13 @@ export function drawSkills(s: GameState, uid: string, count: number): Result & {
   if (count !== 1 && count !== 10) return fail('소환 횟수를 확인해 주세요');
   if ((s.skillBooks ?? 0) < count) return fail(`스킬 책이 ${count}권 필요해요`);
   const pool = skillDrawPool(c);
-  if (!pool.length) return fail('현재 소환 가능한 스킬을 모두 최대 레벨까지 올렸어요');
+  if (!pool.length) {
+    if (!skillDrawGivesStones(s, c)) return fail('현재 소환할 스킬이 없어요');
+    s.skillBooks = (s.skillBooks ?? 0) - count;
+    s.stones += count;
+    bump(s, 'skillDraw', count);
+    return { ok: true, pulls: [], msg: `최대 레벨 스킬 소환 · 강화석 ${count}개` };
+  }
   const owned = c.skillCopies, rng = rngOf(s);
   const pulls = new Map<string, SkillPull>();
   s.skillBooks = (s.skillBooks ?? 0) - count;
@@ -1500,7 +1511,10 @@ function syncSupplyProgress(s: GameState, now = Date.now()) {
   const day = kstDate(now), week = String(raidWeek(now));
   const period = (key: string): SupplyQuestPeriod => ({ key, baseline: { ...s.cnt }, claimed: [] });
   const progress = s.supplyProgress ??= {
-    repeat: { index: 0, usedKills: s.cnt?.huntKill ?? 0 },
+    repeat: {
+      index: 0,
+      used: Object.fromEntries(REPEAT_QUESTS.map(({ key }) => [key, s.cnt?.[key] ?? 0])),
+    },
     daily: period(day), weekly: period(week),
   };
   if (progress.daily.key !== day) progress.daily = period(day);
@@ -1514,7 +1528,7 @@ export function supplyQuestList(s: GameState, kind: SupplyQuestKind, now = Date.
   const repeat = kind === 'repeat';
   const quests = repeat ? [REPEAT_QUESTS[state.repeat.index % REPEAT_QUESTS.length]] : SUPPLY_QUEST_GROUPS[kind];
   return quests.map((quest) => {
-    const baseline = repeat ? state.repeat.usedKills : state[kind].baseline[quest.key] ?? 0;
+    const baseline = (repeat ? state.repeat.used[quest.key] : state[kind].baseline[quest.key]) ?? 0;
     const done = Math.min(quest.need, Math.max(0, (s.cnt?.[quest.key] ?? 0) - baseline));
     const claimed = !repeat && state[kind].claimed.includes(quest.id);
     const reward = { ...quest.reward };
@@ -1540,7 +1554,7 @@ export function claimSupplyQuest(s: GameState, kind: SupplyQuestKind, id: string
   const state = syncSupplyProgress(s, now);
   if (kind === 'repeat') {
     state.repeat.index++;
-    state.repeat.usedKills += quest.need;
+    state.repeat.used[quest.key] = (state.repeat.used[quest.key] ?? 0) + quest.need;
   } else state[kind].claimed.push(id);
   grantSupplies(s, quest.reward);
   return { ok: true, msg: `퀘스트 보상 · ${supplyRewardText(quest.reward)}` };

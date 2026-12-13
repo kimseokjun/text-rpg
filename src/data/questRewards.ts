@@ -10,14 +10,14 @@ export interface QuestSupplies {
 export interface SupplyQuest {
   id: string;
   title: string;
-  key: 'huntKill' | 'growth' | 'dailyClear';
+  key: 'huntKill' | 'growth' | 'dailyClear' | 'skillDraw' | 'petDraw';
   need: number;
   reward: QuestSupplies;
 }
 export const REPEAT_QUESTS: SupplyQuest[] = [
-  { id: 'hunt40', title: '사냥터 몬스터 처치', key: 'huntKill', need: 40, reward: { gold: 550, skillBooks: 1 } },
-  { id: 'hunt60', title: '사냥터 몬스터 처치', key: 'huntKill', need: 60, reward: { coffins: 2, stones: 3 } },
-  { id: 'hunt80', title: '사냥터 몬스터 처치', key: 'huntKill', need: 80, reward: { skillBooks: 1, gems: 10 } },
+  { id: 'hunt100', title: '몬스터 잡기', key: 'huntKill', need: 100, reward: { skillBooks: 10 } },
+  { id: 'skill10', title: '스킬 뽑기', key: 'skillDraw', need: 10, reward: { petTickets: 10 } },
+  { id: 'pet10', title: '펫 뽑기', key: 'petDraw', need: 10, reward: { gold: 2000, coffins: 5, gems: 100, blessings: 1 } },
 ];
 export const DAILY_QUESTS: SupplyQuest[] = [
   { id: 'hunt', title: '사냥터 몬스터 처치', key: 'huntKill', need: 60, reward: { gold: 1500, coffins: 3 } },
@@ -30,10 +30,11 @@ export const WEEKLY_QUESTS: SupplyQuest[] = [
   { id: 'dungeons', title: '일일 던전 클리어 또는 소탕', key: 'dailyClear', need: 12, reward: { skillBooks: 10, petTickets: 2 } },
 ];
 
+export const GEM_DRAW_PRICE = 100;
 export const GEM_EXCHANGES = [
-  { id: 'skill', name: '스킬 소환권', price: 20, reward: { skillBooks: 1 } },
-  { id: 'coffin', name: '석관', price: 10, reward: { coffins: 1 } },
-  { id: 'pet', name: '펫 소환권', price: 60, reward: { petTickets: 1 } },
+  { id: 'skill', name: '스킬 소환권', price: GEM_DRAW_PRICE, reward: { skillBooks: 1 } },
+  { id: 'coffin', name: '석관', price: GEM_DRAW_PRICE, reward: { coffins: 1 } },
+  { id: 'pet', name: '펫 소환권', price: GEM_DRAW_PRICE, reward: { petTickets: 1 } },
 ] as const;
 
 export type SupplyQuestKind = 'repeat' | 'daily' | 'weekly';

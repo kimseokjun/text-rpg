@@ -39,14 +39,26 @@ export const GROWTH: GrowthDef[] = [
 export const GROWTH_SCALE = 5;
 export const GROWTH_BY_KEY = Object.fromEntries(GROWTH.map((g) => [g.key, g])) as Record<GrowthKey, GrowthDef>;
 
+export const GROWTH_BAND = 100;
+
+/** 먼저 모든 성장 스탯을 현재 구간 끝까지 올려야 다음 구간이 열린다. */
+export function growthBandLimit(levels: Partial<Record<GrowthKey, number>> | undefined): number {
+  const lowest = Math.min(...GROWTH.map((g) => {
+    const lv = levels?.[g.key] ?? 0;
+    return g.max !== undefined && lv >= g.max ? Infinity : lv;
+  }));
+  return (Math.floor(lowest / GROWTH_BAND) + 1) * GROWTH_BAND;
+}
+
 /** lv → lv+1 비용 */
 /** mult: 시즌 2 숫자 배율 (state/game.ts priceMult) */
 export const growthCost = (g: GrowthDef, lv: number, mult = 1) => Math.round(g.base * (1 + lv * 0.02) * Math.pow(g.rate, lv) * mult);
 
 /** 지금 레벨에서 n번(또는 골드가 허락하는 만큼) 올릴 때: 실제로 올리는 횟수와 총비용 */
-export function growthBuy(g: GrowthDef, lv: number, want: number, gold: number, mult = 1): { n: number; cost: number } {
+export function growthBuy(g: GrowthDef, lv: number, want: number, gold: number, mult = 1, bandLimit = Infinity): { n: number; cost: number } {
   let n = 0, cost = 0;
-  while (n < want && (g.max === undefined || lv + n < g.max)) {
+  const limit = Math.min(g.max ?? Infinity, bandLimit);
+  while (n < want && lv + n < limit) {
     const c = growthCost(g, lv + n, mult);
     if (cost + c > gold) break;
     cost += c; n++;

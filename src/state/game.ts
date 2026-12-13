@@ -22,6 +22,7 @@ import { ACHS, ACH_BY_ID, ACH_MS, ACH_REWARD, achPoints, achReady, titleMods, un
 import { EGG_PRICE, PET_BY_ID, PET_EVO_GOLD, PET_GRADE_NAME, PET_MAX_STARS, hatch, petMods, petName, petSellPrice, petValue, type Pet } from '../data/pets';
 import { charPower, partyPower } from '../core/power';
 import { JOBS, jobAtLevel, s2JobOf } from '../data/jobs';
+import { LEGEND_DRAW_LIMIT, SKILL_CARD_BY_ID, SKILL_CARD_ODDS, SKILL_CARDS, SKILL_GRADES, skillCardOpen } from '../data/skillCards';
 import { S2_SKILLS, SKILL_PRESETS } from '../data/s2skills';
 import { GROWTH_BY_KEY, GROWTH_SCALE, growthBandLimit, growthBuy, growthMods, type GrowthKey } from '../data/growth';
 import { SKILLS } from '../data/skills';
@@ -119,6 +120,7 @@ export interface GameState {
   questIdx?: number;
   s2GuideIdx?: number;
   petTickets?: number;
+  petLegendMisses?: number;
   supplyProgress?: {
     repeat: { index: number; used: Partial<Record<SupplyQuest['key'], number>> };
     daily: SupplyQuestPeriod;
@@ -466,7 +468,7 @@ export function aiCompanion(me: Character, base: BaseJob, i: number): Character 
   c.uid = `ai_${i}_${base}`; c.isHero = false;
   c.jobId = jobAtLevel(base, [1, 20, 50, 70, 90][t - 1]);
   c.name = `용병 ${JOBS[c.jobId].name}`;
-  c.skillSlots = []; c.skillLv = {}; delete c.skillCopies; delete c.skillDrawStreak; syncSkillSlots(c);
+  c.skillSlots = []; c.skillLv = {}; delete c.skillCopies; delete c.skillDrawStreak; delete c.skillLegendMisses; syncSkillSlots(c);
   return c;
 }
 export const statePower = (s: GameState) => partyPower(partyChars(s), petPartyMods(s));
@@ -521,7 +523,11 @@ export function buyEggs(s: GameState, n: number, useTickets = false): Result {
   }
   const r = rngOf(s);
   const before = s.pets.length;
-  const got = Array.from({ length: n }, () => addPet(s, hatch(r)));
+  const got = Array.from({ length: n }, () => {
+    const pet = hatch(r, useTickets && (s.petLegendMisses ?? 0) >= LEGEND_DRAW_LIMIT - 1 ? 5 : 1);
+    if (useTickets) s.petLegendMisses = pet.grade === 5 ? 0 : (s.petLegendMisses ?? 0) + 1;
+    return addPet(s, pet);
+  });
   if (useTickets) bump(s, 'petDraw', n);
   const merged = before + n - s.pets.length;
   const best = got.reduce((a, b) => (b.grade > a.grade ? b : a));
@@ -923,45 +929,50 @@ export const SKILL_LV_MAX = 10;
 /** lv → lv+1에 드는 스킬 책 */
 export const skillLvCost = (lv: number) => lv;
 export const SKILL_DRAW_PITY = 5;
-export const skillDrawPool = (c: Character) => eligibleSkills(c)
-  .filter((id) => S2_SKILLS[id] && (c.skillLv?.[id] ?? 1) < SKILL_LV_MAX);
+export const skillDrawPool = (c: Character) => SKILL_CARDS[JOBS[c.jobId].base];
 
-/** 최대 레벨만 남아도 반복 퀘스트를 끝낼 수 있도록, 이 경우에만 소환 보상을 강화석으로 대체한다. */
-export function skillDrawGivesStones(s: GameState, c: Character): boolean {
-  return supplyQuestsUnlocked(s) && eligibleSkills(c).some((id) => S2_SKILLS[id]) && !skillDrawPool(c).length;
-}
-
-export interface SkillPull { id: string; copies: number; learned: boolean }
+export interface SkillPull { id: string; copies: number; learned: boolean; stones: number }
 export function drawSkills(s: GameState, uid: string, count: number): Result & { pulls?: SkillPull[] } {
   const c = byUid(s, uid);
   if (!c?.skillCopies) return fail('스킬 소환을 사용할 수 없어요');
   if (count !== 1 && count !== 10) return fail('소환 횟수를 확인해 주세요');
   if ((s.skillBooks ?? 0) < count) return fail(`스킬 책이 ${count}권 필요해요`);
-  const pool = skillDrawPool(c);
-  if (!pool.length) {
-    if (!skillDrawGivesStones(s, c)) return fail('현재 소환할 스킬이 없어요');
-    s.skillBooks = (s.skillBooks ?? 0) - count;
-    s.stones += count;
-    bump(s, 'skillDraw', count);
-    return { ok: true, pulls: [], msg: `최대 레벨 스킬 소환 · 강화석 ${count}개` };
-  }
-  const owned = c.skillCopies, rng = rngOf(s);
+  const pool = skillDrawPool(c), owned = c.skillCopies, rng = rngOf(s);
   const pulls = new Map<string, SkillPull>();
   s.skillBooks = (s.skillBooks ?? 0) - count;
   for (let i = 0; i < count; i++) {
-    const fresh = pool.filter((id) => owned[id] === undefined);
-    const streak: number = c.skillDrawStreak ?? 0;
-    const id = rng.pick(fresh.length && streak >= SKILL_DRAW_PITY - 1 ? fresh : pool);
+    const misses: number = c.skillLegendMisses ?? 0;
+    const legendaryDue = misses >= LEGEND_DRAW_LIMIT - 1;
+    const fresh = pool.filter(({ id }) => owned[id] === undefined);
+    const noveltyDue = fresh.length > 0 && (c.skillDrawStreak ?? 0) >= SKILL_DRAW_PITY - 1;
+    const candidates = legendaryDue ? pool.filter((card) => card.grade === 5) : noveltyDue ? fresh : pool;
+    const grades = SKILL_GRADES.filter((grade) => candidates.some((card) => card.grade === grade));
+    const grade = rng.weighted(grades, (g) => SKILL_CARD_ODDS[g]);
+    const sameGrade = candidates.filter((card) => card.grade === grade);
+    const useful = sameGrade.filter(({ id }) => (c.skillLv?.[id] ?? 1) < SKILL_LV_MAX);
+    const { id } = rng.pick(useful.length ? useful : sameGrade);
     const learned = owned[id] === undefined;
+    const maxed = !learned && (c.skillLv?.[id] ?? 1) >= SKILL_LV_MAX;
     if (learned) owned[id] = 0;
+    else if (maxed) s.stones++;
     else owned[id]++;
-    c.skillDrawStreak = learned ? 0 : Math.min(SKILL_DRAW_PITY - 1, streak + 1);
+    c.skillLegendMisses = grade === 5 ? 0 : misses + 1;
+    c.skillDrawStreak = learned ? 0 : Math.min(SKILL_DRAW_PITY - 1, (c.skillDrawStreak ?? 0) + 1);
     const prev = pulls.get(id);
-    pulls.set(id, { id, learned: learned || !!prev?.learned, copies: (prev?.copies ?? 0) + Number(!learned) });
+    pulls.set(id, {
+      id, learned: learned || !!prev?.learned,
+      copies: (prev?.copies ?? 0) + Number(!learned && !maxed),
+      stones: (prev?.stones ?? 0) + Number(maxed),
+    });
   }
   bump(s, 'skillDraw', count);
   syncSkillSlots(c);
   return { ok: true, pulls: [...pulls.values()] };
+}
+
+export function skillCardReady(c: Character, id: string): boolean {
+  const card = SKILL_CARD_BY_ID[id], job = JOBS[c.jobId];
+  return !!card && skillDrawPool(c).includes(card) && c.skillCopies?.[id] !== undefined && skillCardOpen(card, job.tier, c.level);
 }
 
 export function canLevelSkill(s: GameState, c: Character, id: string): boolean {
@@ -974,7 +985,7 @@ function grantBooks(s: GameState, n: number) { if (n > 0) s.skillBooks = (s.skil
 export function levelSkill(s: GameState, uid: string, skillId: string): Result {
   const c = byUid(s, uid);
   if (!c) return fail('캐릭터를 찾을 수 없습니다');
-  if (!unlockedSkills(c).includes(skillId)) return fail('아직 배우지 않은 스킬이에요');
+  if (c.skillCopies ? !skillCardReady(c, skillId) : !unlockedSkills(c).includes(skillId)) return fail('아직 사용할 수 없는 스킬이에요');
   const lv = c.skillLv?.[skillId] ?? 1;
   if (lv >= SKILL_LV_MAX) return fail('이미 최대 레벨이에요');
   const cost = skillLvCost(lv);
@@ -982,14 +993,15 @@ export function levelSkill(s: GameState, uid: string, skillId: string): Result {
   if (c.skillCopies) c.skillCopies[skillId] -= cost;
   else s.skillBooks = (s.skillBooks ?? 0) - cost;
   c.skillLv = { ...c.skillLv, [skillId]: lv + 1 };
-  return { ok: true, msg: `${SKILLS[skillId].name} Lv.${lv + 1}` };
+  return { ok: true, msg: `${SKILL_CARD_BY_ID[skillId]?.name ?? SKILLS[skillId].name} Lv.${lv + 1}` };
 }
 
 export function levelAllSkills(s: GameState, uid: string): Result {
   const c = byUid(s, uid);
   if (!c?.skillCopies) return fail('일괄 강화를 사용할 수 없어요');
   let upgraded = 0;
-  for (const id of unlockedSkills(c)) {
+  for (const { id } of skillDrawPool(c)) {
+    if (!skillCardReady(c, id)) continue;
     while (canLevelSkill(s, c, id)) {
       const result = levelSkill(s, uid, id);
       if (!result.ok) return result;

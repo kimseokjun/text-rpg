@@ -2020,3 +2020,16 @@ body.shellon:not(.titleon) .bgmbox:focus-within input { pointer-events: auto; }
 .supply-progress progress { flex:1; width:0; height:8px; accent-color:var(--gold); }
 .supply-progress span { font-variant-numeric:tabular-nums; }
 .supply-board .supply-links { margin-top:8px; }
+
+.legend-meter {
+  display:flex; align-items:center; gap:8px;
+  margin:6px 0; color:var(--gold); font-size:11px;
+}
+.legend-meter progress { min-width:24px; flex:1; height:8px; accent-color:var(--gold); }
+.skill-kind-tabs { margin:4px 0 6px; }
+.skill-card.r1b { border-color:#817287; }
+.skill-card.r2b { border-color:#5aa85a; }
+.skill-card.r3b { border-color:#4a8ad8; }
+.skill-card.r4b { border-color:#a85ad8; }
+.skill-card.r5b { border-color:#cb9846; }
+.skill-card.equipped { outline:1px solid var(--gold); outline-offset:-2px; }

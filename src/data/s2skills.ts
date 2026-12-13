@@ -70,6 +70,16 @@ export const S2_SKILLS: Record<string, Def> = {
   p_angel: sk({ id: 'p_angel', name: '수호 천사', kind: 'party', mp: 0, cd: 8, effects: [{ type: 'shield', target: 'party', pctMaxHp: 25, turns: 3 }], defaultCondition: { type: 'allyHpBelow', pct: 50 } }),
   p_heaven: sk({ id: 'p_heaven', name: '천상의 심판', kind: 'atk', mp: 0, cd: 7, effects: [{ type: 'damage', scale: 'atk+mag', power: 3.4, target: 'all', undeadBonus: 0.5 }] }),
   p_archangel: sk({ id: 'p_archangel', name: '대천사 강림', kind: 'buff', mp: 0, cd: 8, effects: [{ type: 'buff', target: 'self', mods: [pct('atk', 50), pct('mag', 50), pct('healPower', 50)], turns: 4 }], defaultCondition: { type: 'notActive' } }),
+  // 소환 전용 액티브. 전직으로 얻는 기본 슬롯과 같은 전투 규칙을 사용한다.
+  w_crossCut: sk({ id: 'w_crossCut', name: '십자 가르기', kind: 'atk', mp: 0, cd: 3, effects: [{ type: 'damage', scale: 'atk', power: 1.05, hits: 2, target: 'single' }] }),
+  w_emberArc: sk({ id: 'w_emberArc', name: '잿불의 반월', kind: 'atk', mp: 0, cd: 5, effects: [{ type: 'damage', scale: 'atk', power: 1.9, target: 'all' }] }),
+  m_arcNeedle: sk({ id: 'm_arcNeedle', name: '마력 바늘', kind: 'atk', mp: 0, cd: 3, effects: [{ type: 'damage', scale: 'mag', power: 1.0, hits: 2, target: 'single' }] }),
+  m_frostRing: sk({ id: 'm_frostRing', name: '서리 고리', kind: 'atk', mp: 0, cd: 5, effects: [{ type: 'damage', scale: 'mag', power: 1.9, target: 'all' }] }),
+  a_twinShot: sk({ id: 'a_twinShot', name: '쌍깃 화살', kind: 'atk', mp: 0, cd: 3, effects: [{ type: 'damage', scale: 'atk', power: 1.05, hits: 2, target: 'single' }] }),
+  a_tailwind: sk({ id: 'a_tailwind', name: '순풍의 사격', kind: 'atk', mp: 0, cd: 5, effects: [{ type: 'damage', scale: 'atk', power: 1.9, target: 'all' }] }),
+  p_dawnStrike: sk({ id: 'p_dawnStrike', name: '새벽빛 일격', kind: 'atk', mp: 0, cd: 3, effects: [{ type: 'damage', scale: 'atk+mag', power: 1.9, target: 'single' }] }),
+  p_beacon: sk({ id: 'p_beacon', name: '잔불의 성표', kind: 'atk', mp: 0, cd: 5, effects: [{ type: 'damage', scale: 'atk+mag', power: 1.85, target: 'all' }] }),
+
 };
 
 /** 차수별로 열리는 레벨: 액티브 2개, 패시브 1개 */

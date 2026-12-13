@@ -2,6 +2,7 @@ import './style.css';
 import { skillDamageLabels } from './skillDamage';
 import { canAdvance, levelCap, syncSkillSlots, unlockedSkills, MAX_TRANSCEND, TRANSCEND_NEED } from '../core/character';
 import { S2_OPEN, screenOpen, contentOf, CONTENT_NAME } from '../data/s2open';
+import { LEGEND_DRAW_LIMIT, SKILL_CARD_BY_ID, SKILL_CARD_ODDS, SKILL_GRADES, passiveCardValue } from '../data/skillCards';
 import { S2_SKILLS, SKILL_KIND_NAME, SKILL_SLOTS, cdSec } from '../data/s2skills';
 import { GROWTH, growthBandLimit, growthBuy, growthCost, type GrowthKey } from '../data/growth';
 import { mitigation, rowOf, SKILL_LV_STEP } from '../core/combat';
@@ -1045,9 +1046,10 @@ function viewPets() {
       : `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${itemSprite('egg', { size: 40 })}<b style="flex:1">펫 알 ${fmt(EGG_PRICE)}G</b>
         <button class="btn" data-a="buyEgg" data-n="1" ${s.gold < EGG_PRICE ? 'disabled' : ''}>1개</button>
         <button class="btn ghost" data-a="buyEgg" data-n="10" ${s.gold < EGG_PRICE * 10 ? 'disabled' : ''}>10개 · ${fmt(EGG_PRICE * 10)}G</button></div>`}
+      ${Cloud.S2TEST ? legendMeter(LEGEND_DRAW_LIMIT - (s.petLegendMisses ?? 0)) : ''}
       ${recent}
       <button class="linkbtn small" data-a="petOdds">${petOdds ? '▴ 접기' : '▾ 확률·규칙 보기'}</button>
-      ${petOdds ? `<p class="small mute" style="margin:4px 0 0">부화 확률: 일반 ${EGG_ODDS[1]}% · 고급 ${EGG_ODDS[2]}% · 희귀 ${EGG_ODDS[3]}% · 영웅 ${EGG_ODDS[4]}% · 전설 ${EGG_ODDS[5]}%<br>등급별 효과 ${Object.values(PET_GRADE_PCT).join('/')}% + ★ 하나당 1%p (최대 ★${PET_MAX_STARS}). 같은 종류·등급이 나오면 자동 합성돼요. 보스 첫 처치·무한 탑·월드보스에서도 알이 나와요.</p>` : ''}
+      ${petOdds ? `<p class="small mute" style="margin:4px 0 0">부화 확률: 일반 ${EGG_ODDS[1]}% · 고급 ${EGG_ODDS[2]}% · 희귀 ${EGG_ODDS[3]}% · 영웅 ${EGG_ODDS[4]}% · 전설 ${EGG_ODDS[5]}%<br>등급별 효과 ${Object.values(PET_GRADE_PCT).join('/')}% + ★ 하나당 1%p (최대 ★${PET_MAX_STARS}). 같은 종류·등급이 나오면 자동 합성돼요. 보스 첫 처치·무한 탑·월드보스에서도 알이 나와요.${Cloud.S2TEST ? ' 천장은 소환권 사용 시 누적되고 전설 펫이 나오면 초기화돼요.' : ''}</p>` : ''}
     </div>
     <div class="row" style="justify-content:space-between;align-items:baseline;margin-top:14px"><h3 style="margin:0">펫 가방 <span class="small mute">${bag.length}마리 · 도감 ${owned.size}/${PET_KINDS.length * 5}</span></h3>
       ${lowN ? `<button class="btn ghost sm" data-a="petSellLow">일반·고급 ${lowN}마리 보내기</button>` : ''}</div>
@@ -3509,47 +3511,61 @@ let CHAR_TAB: 'equip' | 'skill' | 'trait' | 'cos' = 'equip';
 let skillSel: number | null = null;
 let charSlot: EquipSlot | null = null;
 let skillPulls: G.SkillPull[] = [];
+let skillCollectionKind: 'active' | 'passive' = 'active';
 
 function viewSkillCollection(s: G.GameState, c: Character) {
   const owned = c.skillCopies ?? {};
   const uid = esc(c.uid);
   const pool = G.skillDrawPool(c);
-  const stonesOnly = G.skillDrawGivesStones(s, c);
-  const fresh = pool.filter((id) => owned[id] === undefined);
+  const fresh = pool.some(({ id }) => owned[id] === undefined);
   const untilNew = G.SKILL_DRAW_PITY - (c.skillDrawStreak ?? 0);
+  const untilLegend = LEGEND_DRAW_LIMIT - (c.skillLegendMisses ?? 0);
   const books = s.skillBooks ?? 0;
   const chosen = Math.min(skillSel ?? 0, Math.max(0, c.skillSlots.length - 1));
   const equipped = new Set(c.skillSlots.map((slot) => slot.skillId));
-  const canUpgrade = unlockedSkills(c).some((id) => G.canLevelSkill(s, c, id));
+  const canUpgrade = pool.some(({ id }) => G.skillCardReady(c, id) && G.canLevelSkill(s, c, id));
   const slots = c.skillSlots.map(({ skillId }, index) => `<button class="skill-portrait ${chosen === index ? 'on' : ''}" data-a="skillSel" data-i="${index}" aria-pressed="${chosen === index}" aria-label="${index + 1}번 칸 ${esc(SKILLS[skillId].name)}">${skillIcon(skillId)}<small>Lv.${c.skillLv?.[skillId] ?? 1}</small></button>`).join('');
   const job = JOBS[c.jobId];
-  const jobSkills = new Set(job.skills.map(({ skillId }) => skillId));
-  const collection = JOBS[jobAtLevel(job.base, 100)].skills;
-  const cards = collection.filter(({ skillId }) => S2_SKILLS[skillId]).map(({ skillId: id, level }) => {
+  const collection = pool.filter((card) => card.kind === skillCollectionKind);
+  const cards = collection.map((card) => {
+    const { id, level, grade, kind } = card;
     const copies = owned[id];
     const lv = c.skillLv?.[id] ?? 1;
     const cost = G.skillLvCost(lv);
     const active = equipped.has(id);
-    const ready = copies !== undefined && level <= c.level && jobSkills.has(id);
-    return `<article class="skill-card ${ready ? '' : 'locked'} ${active ? 'equipped' : ''}" title="${esc(describeSkill(SKILLS[id]))}">
-      <div class="skill-card-art">${skillIcon(id)}<span class="small">${ready ? `Lv.${lv}` : ''}</span></div>
-      <b>${esc(SKILLS[id].name)}</b>
-      <small class="mute">${!jobSkills.has(id) ? '전직 후 소환' : level > c.level ? `Lv.${level}부터 소환` : copies === undefined ? '미보유 · 소환 가능' : lv >= G.SKILL_LV_MAX ? '최대 레벨' : `중복 ${fmt(copies)}/${cost}장`}</small>
+    const ready = G.skillCardReady(c, id);
+    const effect = card.kind === 'passive' ? `${card.label} ${card.value > 0 ? '+' : ''}${Number(passiveCardValue(card.value, lv).toFixed(2))}%` : describeSkill(SKILLS[id]);
+    return `<article class="skill-card r${grade}b ${ready ? '' : 'locked'} ${active ? 'equipped' : ''}" title="${esc(effect)}">
+      <div class="skill-card-art">${skillIcon(id)}<span class="small g${grade}">${PET_GRADE_NAME[grade]}${copies !== undefined ? ` · Lv.${lv}` : ''}</span></div>
+      <b>${esc(card.name)}</b>
+      ${card.kind === 'passive' ? `<small>${esc(effect)}</small>` : ''}
+      <small class="mute">${job.tier < card.tier ? `${card.tier}차 전직 후 사용` : level > c.level ? `Lv.${level}부터 사용` : copies === undefined ? '미보유' : lv >= G.SKILL_LV_MAX ? '최대 레벨' : `중복 ${fmt(copies)}/${cost}장`}</small>
       ${ready ? `<div class="skill-card-buttons"><button class="btn sm" data-a="skillLv" data-uid="${uid}" data-v="${esc(id)}" ${G.canLevelSkill(s, c, id) ? '' : 'disabled'}>강화</button>
-        ${active ? '<span class="small mute">장착 중</span>' : `<button class="btn ghost sm" data-a="skillEquip" data-uid="${uid}" data-v="${esc(id)}" data-i="${chosen}">장착</button>`}</div>` : ''}
+        ${kind === 'passive' ? '<span class="small mute">상시 적용</span>' : active ? '<span class="small mute">장착 중</span>' : `<button class="btn ghost sm" data-a="skillEquip" data-uid="${uid}" data-v="${esc(id)}" data-i="${chosen}">장착</button>`}</div>` : ''}
     </article>`;
   }).join('');
   return `<section class="panel skill-altar" aria-label="스킬 소환">
     <div class="skill-altar-head"><h3>스킬 소환</h3><span class="tag">${uiIco('book', 's')} ${fmt(books)}권</span></div>
-    <div class="skill-altar-display" aria-hidden="true">${collection.slice(0, 3).map(({ skillId }) => skillIcon(skillId)).join('')}</div>
-    <div class="skill-draw-actions">${[1, 10].map((n) => `<button class="btn sm" data-a="skillDraw" data-uid="${uid}" data-v="${n}" ${books >= n && (pool.length || stonesOnly) ? '' : 'disabled'}>${n}회 소환 <small>${n}권</small></button>`).join('')}</div>
+    <div class="skill-altar-display" aria-hidden="true">${pool.slice(0, 3).map(({ id }) => skillIcon(id)).join('')}</div>
+    ${legendMeter(untilLegend)}
+    <div class="skill-draw-actions">${[1, 10].map((n) => `<button class="btn sm" data-a="skillDraw" data-uid="${uid}" data-v="${n}" ${books >= n ? '' : 'disabled'}>${n}회 소환 <small>${n}권</small></button>`).join('')}</div>
     ${G.supplyQuestsUnlocked(s) ? '<button class="linkb small" data-a="supplyExchangeOpen">다이아 교환</button>' : ''}
-    <p class="small mute">첫 획득은 스킬 습득, 중복 카드는 강화에 사용해요.${fresh.length ? ` 새 스킬까지 최대 <b>${untilNew}회</b>.` : ''}</p>
-    <details><summary class="small mute">소환 대상과 확률</summary><p class="small mute">${pool.length ? `현재 직업·레벨에서 소환 가능한 스킬 ${pool.length}종이 같은 확률로 나와요. 새 스킬 확정 회차에는 미보유 스킬만 같은 확률로 나와요.` : stonesOnly ? '현재 스킬이 모두 최대 레벨이면 소환 1회마다 강화석 1개를 받아요.' : '현재 소환할 스킬이 없어요.'} 스킬 책은 봉인된 서고와 보스 처치에서 얻어요.</p></details>
-    ${skillPulls.length ? `<div class="skill-pulls" role="status" aria-label="소환 결과">${skillPulls.map((pull) => `<span>${skillIcon(pull.id)}<b>${esc(SKILLS[pull.id].name)}</b><small>${pull.learned ? '신규' : ''}${pull.copies ? ` ${pull.copies}장` : ''}</small></span>`).join('')}</div>` : ''}
+    <p class="small mute">현재 직업의 액티브·패시브를 소환해요. 높은 차수 카드도 먼저 모을 수 있어요.${fresh ? ` 새 카드 보호 ${untilNew}회 남음.` : ''}</p>
+    <details><summary class="small mute">소환 확률과 확정 규칙</summary><p class="small mute">${SKILL_GRADES.map((grade) => `${PET_GRADE_NAME[grade]} ${SKILL_CARD_ODDS[grade]}%`).join(' · ')}. 전설이 나오면 전설 천장이 초기화돼요. 전설 확정이 우선하며, 새 카드 확정에서는 미보유 등급의 가중치를 다시 계산해요. 뽑힌 등급을 모두 최대 강화했다면 강화석으로 받아요.</p></details>
+    ${skillPulls.length ? `<div class="skill-pulls" role="status" aria-label="소환 결과">${skillPulls.map((pull) => {
+      const card = SKILL_CARD_BY_ID[pull.id];
+      return `<span class="r${card.grade}b">${skillIcon(card.id)}<b>${esc(card.name)}</b><small>${pull.learned ? '신규' : ''}${pull.copies ? ` ${pull.copies}장` : ''}${pull.stones ? ` 강화석 ${pull.stones}` : ''}</small></span>`;
+    }).join('')}</div>` : ''}
   </section>
   <section class="skill-equipped"><h3>장착 스킬 ${c.skillSlots.length}/${SKILL_SLOTS}</h3><div class="skill-portraits">${slots}</div></section>
-  <section><div class="skill-altar-head"><h3>스킬 보관함</h3><button class="btn sm ghost" data-a="skillLevelAll" data-uid="${uid}" ${canUpgrade ? '' : 'disabled'}>일괄 강화</button></div><div class="skill-collection">${cards}</div></section>`;
+  <section><div class="skill-altar-head"><h3>스킬 보관함</h3><button class="btn sm ghost" data-a="skillLevelAll" data-uid="${uid}" ${canUpgrade ? '' : 'disabled'}>일괄 강화</button></div>
+    <div class="tabs skill-kind-tabs" role="group" aria-label="스킬 종류">${(['active', 'passive'] as const).map((kind) => `<button class="${skillCollectionKind === kind ? 'on' : ''}" data-a="skillCollectionKind" data-v="${kind}" aria-pressed="${skillCollectionKind === kind}">${kind === 'active' ? '액티브' : '패시브'} ${pool.filter((card) => card.kind === kind).length}</button>`).join('')}</div>
+    ${skillCollectionKind === 'passive' ? '<p class="small mute">습득하고 사용 조건을 충족하면 자동으로 적용돼요.</p>' : ''}
+    <div class="skill-collection">${cards}</div></section>`;
+}
+
+function legendMeter(remaining: number) {
+  return `<div class="legend-meter"><b>전설 확정까지 ${remaining}회</b><progress max="${LEGEND_DRAW_LIMIT}" value="${LEGEND_DRAW_LIMIT - remaining}" aria-label="전설 소환까지 진행도"></progress></div>`;
 }
 
 const JOB_EMBLEM = (c: Character) => ({ warrior: '⚔️', mage: '🔮', archer: '🏹', priest: '✨' } as Record<string, string>)[JOBS[c.jobId].base] ?? '';
@@ -3637,7 +3653,7 @@ function viewCharModal(uid: string, as: 'modal' | 'hero' | 'skills' = 'modal') {
     </div>
     ${slotDetail}
     <div class="row" style="justify-content:space-between;margin-top:10px;flex-wrap:wrap;gap:6px"><details class="help"><summary title="도움말">?</summary><p class="small mute">장비 칸을 누르면 자세히 보고 바꿀 수 있어요. 자동 장착은 가방 장비 중 전투력이 가장 높아지는 걸로 7칸을 채워요.</p></details><span class="row" style="gap:6px"><button class="btn ghost sm" data-a="unequipAll" data-uid="${esc(uid)}">전체 해제</button><button class="btn sm" data-a="autoEquip" data-uid="${esc(uid)}">자동 장착</button></span></div>
-    ${setStatus(c)}` : charTab === 'cos' ? (c.look ? pxCosPanel(c) : mercCosPanel(c)) : charTab === 'skill' ? (c.skillCopies ? `${viewSkillCollection(s, c)}<div class="sec"><h3>패시브</h3><div class="slist">${passives}</div></div>` : `
+    ${setStatus(c)}` : charTab === 'cos' ? (c.look ? pxCosPanel(c) : mercCosPanel(c)) : charTab === 'skill' ? (c.skillCopies ? `${viewSkillCollection(s, c)}<div class="sec"><h3>전직 기본 패시브</h3><div class="slist">${passives}</div></div>` : `
     <div class="sec" style="margin-top:0"><h3>장착 스킬 ${c.skillSlots.length}/${SKILL_SLOTS} <span class="small mute">📘 스킬 책 ${s.skillBooks ?? 0}권</span></h3><p class="small mute">위에서부터 조건이 맞고 재사용 대기가 끝난 스킬을 씁니다. 번호를 눌러 칸을 고르고, 아래에서 바꿀 스킬을 누르세요.</p><div class="slist">${skills}</div></div>
     ${learned ? `<div class="sec"><h3>배운 스킬</h3><div class="slist">${learned}</div></div>` : ''}
     ${locked ? `<div class="sec"><h3>앞으로 배울 스킬</h3><div class="slist">${locked}</div></div>` : ''}
@@ -3768,7 +3784,7 @@ function softRender() {
   render();
 }
 /** 스킬 둥근 아이콘 (public/sprites/skill/<id>.png, Codex) */
-const skillIcon = (id: string) => `<span class="ski" style="background-image:url(./sprites/skill/${id}.png)"></span>`;
+const skillIcon = (id: string) => `<span class="ski" style="background-image:url(./sprites/skill/${SKILL_CARD_BY_ID[id]?.icon ?? id}.png)"></span>`;
 let skKey = '';
 let manualQ: string | null = null;
 /** 게임 시계(초): 전투 중에만 흐르고 2배속이면 빨리 흐른다. 스킵은 연출 하나마다 정해진 만큼 더한다 */
@@ -3979,7 +3995,7 @@ function tabDot(to: Screen, s: G.GameState, me: Character | null) {
   if (to === 'hero') return canAdvance(me);
   if (to === 'training') return GROWTH.some((g) => growthBuy(g, s.growth?.[g.key] ?? 0, 1, s.gold, G.priceMult(s), growthBandLimit(s.growth)).n > 0);
   if (to === 'skills') return unlockedSkills(me).some((id) => S2_SKILLS[id] && G.canLevelSkill(s, me, id))
-    || (!!me.skillCopies && (s.skillBooks ?? 0) > 0 && (G.skillDrawPool(me).length > 0 || G.skillDrawGivesStones(s, me)));
+    || (!!me.skillCopies && (s.skillBooks ?? 0) > 0);
   if (to === 'gate' || to === 'daily') return DAILIES.some((d) => G.dailyOpen(s, d) && G.dailyLeft(s, d.id) > 0);
   return false;
 }
@@ -4123,6 +4139,7 @@ app.addEventListener('click', (ev) => {
     case 'setRow': commit(G.setRow(s!, d.uid!, d.v as Row)); break;
     case 'setTarget': commit(G.setTarget(s!, d.uid!, d.v as TargetPref)); break;
     case 'advance': commit(G.advance(s!, d.uid!, d.job as any)); break;
+    case 'skillCollectionKind': if (d.v === 'active' || d.v === 'passive') { skillCollectionKind = d.v; rr(); } break;
     case 'skillDraw': {
       const result = G.drawSkills(s!, d.uid!, Number(d.v));
       if (result.pulls) skillPulls = result.pulls;

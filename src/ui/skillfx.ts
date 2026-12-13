@@ -50,6 +50,10 @@ const BY_NAME: Record<string, FxSpec> = {
   '신성한 폭풍': F('nova', HOLY[0], HOLY[1]), '축복의 비': F('heal', '#f4ffe1', '#8bdba0', { big: true }),
   '정화의 불길': F('meteor', '#fff6c3', '#fca86a'), '수호 천사': F('barrier', '#ffffe3', '#9cbcfb', { big: true }),
   '천상의 심판': F('starfall', HOLY[0], HOLY[1], { big: true }), '대천사 강림': F('aura', HOLY[0], '#c9a2ff', { big: true }),
+  '십자 가르기': F('slash', STEEL[0], '#e89d64'), '잿불의 반월': F('spin', FIRE[0], FIRE[1], { big: true }),
+  '마력 바늘': F('shard', ARC[0], ARC[1]), '서리 고리': F('nova', ICE[0], ICE[1]),
+  '쌍깃 화살': F('volley', NATURE[0], '#67b58d'), '순풍의 사격': F('volley', '#fff1b4', '#52bea0', { big: true }),
+  '새벽빛 일격': F('slash', HOLY[0], HOLY[1]), '잔불의 성표': F('nova', '#fff6c3', '#e1875e'),
   // 레이드 보스
   '심연 강타': F('slash', DARK[0], DARK[1], { big: true }), '공허의 숨결': F('breath', DARK[0], DARK[1], { big: true }), '심연의 표식': F('seal', '#ff9ab0', '#c01040'),
   '사도 소환': F('summon', DARK[0], DARK[1], { icon: '👁' }), '부식의 저주': F('poison', '#c0ff90', '#3a6a1a', { big: true }),

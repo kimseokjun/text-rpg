@@ -1,4 +1,5 @@
 import { ADVANCE_AT, JOBS, TIER_CAP, advanceOptions } from '../data/jobs';
+import { SKILL_CARDS, skillCardOpen } from '../data/skillCards';
 import { SKILLS } from '../data/skills';
 import { COMMON_TRAITS } from '../data/traits';
 import type { MercDef } from '../data/mercenaries';
@@ -11,7 +12,10 @@ let uidSeq = 0;
 export const newUid = (p: string) => `${p}_${Date.now().toString(36)}_${(uidSeq++).toString(36)}`;
 
 export function eligibleSkills(c: Character): string[] {
-  return JOBS[c.jobId].skills.filter((s) => s.level <= c.level).map((s) => s.skillId);
+  const job = JOBS[c.jobId];
+  if (c.skillCopies) return SKILL_CARDS[job.base]
+    .filter((card) => card.kind === 'active' && skillCardOpen(card, job.tier, c.level)).map((card) => card.id);
+  return job.skills.filter((s) => s.level <= c.level).map((s) => s.skillId);
 }
 
 export function unlockedSkills(c: Character): string[] {
@@ -23,7 +27,8 @@ export function unlockedSkills(c: Character): string[] {
 /** 시즌 2: 장착 4칸 기본값 = 생존 1 + 강화 1 + 공격 2 (모자라면 남은 것으로 채움) */
 export function defaultSkillSlots(c: Character): SkillSlot[] {
   const have = new Set(unlockedSkills(c));
-  const order = S2_PRIORITY.filter((id) => have.has(id));
+  const order = S2_PRIORITY.filter((id) => have.delete(id));
+  order.push(...have);
   const kindOf = (id: string) => S2_SKILLS[id]?.kind;
   const pick: string[] = [];
   const take = (f: (id: string) => boolean, n: number) => { for (const id of order) if (pick.length < SKILL_SLOTS && n > 0 && !pick.includes(id) && f(id)) { pick.push(id); n--; } };

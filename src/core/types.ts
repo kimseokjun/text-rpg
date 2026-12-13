@@ -209,6 +209,7 @@ export interface Character {
   /** 키가 있으면 습득, 값은 강화에 쓸 중복 카드 수. */
   skillCopies?: Record<string, number>;
   skillDrawStreak?: number;
+  skillLegendMisses?: number;
   row?: Row;               // 전열/후열 (없으면 직업 기본)
   target?: TargetPref;     // 공격 대상 우선순위
 }

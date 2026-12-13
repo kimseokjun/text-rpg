@@ -11,7 +11,7 @@ import { gradeWeights, BOARD_SIZE, enhanceCost, enhanceRate, refreshSlotCost, ro
 import { equipStats } from '../core/stats';
 import { GRADE_NAME, RARITY_NAME, TARGET_NAME, type Grade, type Row, type TargetPref, type UnitSnap, type BaseJob, type BattleEvent, type JobId, type Character, type Equip, type EquipSlot, type BaseSlot, type Rarity, type StatKey, type Modifier, EQUIP_SLOTS, wornSlots } from '../core/types';
 import { raidWeek, MILESTONE_SCALES, RAID_DIFF, RAID_DIFFS, RAID_DIFF_NAME, RAID_LIMIT, RAID_ROUNDS, nextResetText, raidForm, raidMaxHp, type RaidDiff } from '../data/raid';
-import { DAILIES, DAILY_BY_ID, DAILY_LIMIT, DAILY_STAGES, dailyAvailable, dailyReward, kstDate } from '../data/daily';
+import { DAILIES, DAILY_BY_ID, DAILY_LIMIT, DAILY_STAGES, type DailyLoot, dailyAvailable, dailyReward, kstDate } from '../data/daily';
 import { CRAFT_COST, MYTH_CRAFT_COST, MYTH_SET, RAID_CRAFT_COST, RAID_SET, SETS, SET_BASES, SET_BY_ID, SET_DROP_CHANCE, SET_RARITY } from '../data/sets';
 import { PET_KINDS, EGG_ODDS, EGG_PRICE, PET_BY_ID, PET_GRADE_NAME, PET_GRADE_PCT, PET_MAX_STARS, PET_EVO_GOLD, petName, petEffectText, petSellPrice, type Pet } from '../data/pets';
 import { EQUIP_BASES, EQUIP_BY_ID, MAX_POTIONS, OPTION_SLOTS, POTIONS, REFINE_CHANCE, tierOfFloor, POT_NAME, POT_UP, POT_PITY, POT_POOLS, potSlot, potValue, type PotSlot } from '../data/items';
@@ -51,7 +51,7 @@ import { PX_OPTIONS, type Layer } from './pxAvatar';
 import { charSprite, avatarSprite, AVATAR_HAIRS, AVATAR_PARTS, AVATAR_SKINS, PART_KO } from './pixel';
 import { equipKind, equipSprite, itemSprite, monsterSprite, petSprite } from './sprites';
 
-type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'multi' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun' | 'feedback' | 'more' | 'hero' | 'skills' | 'summon';
+type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'weekly' | 'multi' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun' | 'feedback' | 'more' | 'hero' | 'skills' | 'summon';
 
 let S: G.GameState | null = null;
 let screen: Screen = 'title';
@@ -276,7 +276,7 @@ async function logout() {
       return;
     }
     stopSocial();
-    hourlyHall = null; hourlyHallAt = 0;
+    hourlyHall = null; hourlyHallAt = 0; weekly = undefined; weeklyError = '';
     S = null; lastSave = null; modal = null; screen = 'title';
     entryFailed = false; authMode = 'login'; authErr = '';
     lampAuto = false; lampResume = false; clearTimeout(lampT);
@@ -1124,6 +1124,11 @@ function viewTraining() {
   const want = growthStep || 1e9;
   const pm = G.priceMult(s);
   const bandLimit = growthBandLimit(s.growth);
+  const pending = GROWTH.flatMap((g) => {
+    const remaining = Math.min(g.max ?? bandLimit, bandLimit) - (s.growth?.[g.key] ?? 0);
+    return remaining > 0 ? [`${g.name} +${fmt(remaining)}`] : [];
+  });
+  const finished = GROWTH.length - pending.length;
   const cards = GROWTH.map((g) => {
     const lv = s.growth?.[g.key] ?? 0;
     const maxed = g.max !== undefined && lv >= g.max;
@@ -1143,7 +1148,9 @@ function viewTraining() {
   return `<div class="wrap growwrap">${backBtn()}
     <div class="ghead"><h2>성장</h2><span class="ggold">${uiIco('gold')}<b>${fmt(s.gold)}</b></span></div>
     <div class="gstep" role="group" aria-label="한 번에 올릴 양">${([1, 10, 100, 0] as const).map((n) => `<button class="${growthStep === n ? 'on' : ''}" data-a="growStep" data-v="${n}" aria-pressed="${growthStep === n}">${n ? `×${n}` : '최대'}</button>`).join('')}</div>
-    <p class="small mute">현재 한도 <b>Lv.${fmt(bandLimit)}</b> · 나머지 스탯도 이 구간에 도달하면 다음 100레벨이 열려요.</p>
+    <div class="panel growth-band"><div class="row"><b>Lv.${fmt(bandLimit)} 구간</b><span>${finished}/${GROWTH.length} 달성</span></div>
+      <progress max="${GROWTH.length}" value="${finished}" aria-label="성장 구간 달성 스탯 수"></progress>
+      <div class="small mute">남은 레벨 · ${pending.join(' · ')}</div></div>
     <div class="gcards">${cards}</div>
     <p class="small mute gtip">꾹 누르면 계속 올라가요 · 올린 스탯은 영원히 남아요</p>
   </div>`;
@@ -1863,6 +1870,59 @@ function viewProfile() {
   </div>`;
 }
 
+let weekly: Cloud.WeeklyBoss | undefined;
+let weeklyBusy = false;
+let weeklyError = '';
+
+async function loadWeekly(strike = false) {
+  const s = S;
+  const owner = Cloud.session?.user.id;
+  if (weeklyBusy || !s || !owner) return;
+  weeklyBusy = true;
+  weeklyError = '';
+  render();
+  try {
+    if (strike && !(await saveGameNow(s))) {
+      weeklyError = '저장 후 다시 도전해 주세요.';
+      return;
+    }
+    if (S !== s || Cloud.session?.user.id !== owner) return;
+    const result = await Cloud.weeklyBoss(strike);
+    if (S !== s || Cloud.session?.user.id !== owner) return;
+    if (!result.boss) { weeklyError = result.error ?? '잠시 후 다시 시도해 주세요.'; return; }
+    weekly = result.boss;
+    const added = G.receiveWeeklyCoffins(s, weekly.earned);
+    if (added) {
+      saveGame(s);
+      toast(`주간 보스 보상 · 석관 ${added}개 획득`);
+    } else if (strike && weekly.dealt) toast(`주간 보스에게 ${fmt(weekly.dealt)} 피해!`);
+  } catch {
+    weeklyError = '연결에 실패했어요. 잠시 후 다시 시도해 주세요.';
+  } finally {
+    weeklyBusy = false;
+    if (screen === 'weekly') render();
+  }
+}
+
+function viewWeekly() {
+  const time = weekly ? new Date(weekly.resetsAt).toLocaleString('ko-KR', {
+    timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit',
+  }) : '';
+  const rows = weekly?.leaders.map((r) => `<li class="${r.is_me ? 'me' : ''}"><b>${esc(r.name)}</b><span class="rv">${fmt(r.damage)}</span></li>`).join('');
+  return `<div class="wrap"><div class="dungeon-hub-head"><button class="btn ghost sm" data-a="go" data-to="daily">← 던전 목록</button></div>
+    <h2>주간 보스</h2><div class="panel raidboss">
+      <div class="raidpic">${spriteImg('mon/skeletonKnight', 84) ?? monsterSprite('skeletonKnight', { size: 64 })}</div>
+      <div class="weekly-info"><h3>납골당의 수호자</h3>
+      ${weekly ? `<progress max="${weekly.maxHp}" value="${weekly.hp}" aria-label="주간 보스 남은 체력"></progress><p class="small">${weekly.hp ? `남은 체력 ${fmt(weekly.hp)} / ${fmt(weekly.maxHp)}` : '공동 처치 완료'} · 내 누적 피해 ${fmt(weekly.myDamage)}</p>` : ''}
+      <div class="row"><button class="btn sm" data-a="weeklyStrike" ${!weekly?.hp || weekly.used || weeklyBusy ? 'disabled' : ''}>${weeklyBusy ? '불러오는 중…' : weekly?.used ? '오늘 공격 완료' : '자동 공격 · 하루 1회'}</button>
+      <button class="btn ghost sm" data-a="weeklyRefresh" ${weeklyBusy ? 'disabled' : ''}>새로고침</button></div></div>
+    </div><p class="small mute">저장된 전투력으로 즉시 공격해요. 참여할 때 석관 1개, 이번 주 공동 처치 시 참여자에게 석관 3개를 더 줘요.</p>
+    <p class="small mute">공격 횟수는 매일 오전 4시, 보스는 매주 월요일 오전 4시 초기화${time ? ` · 다음 보스 ${time}` : ''}</p>
+    ${weeklyError ? `<p class="small" role="status">${esc(weeklyError)}</p>` : ''}
+    ${rows ? `<h3>이번 주 기여</h3><ol class="ranklist">${rows}</ol>` : ''}
+  </div>`;
+}
+
 function viewWorld() {
   const s = S!;
   if (!wb && !wbLoading) setTimeout(() => loadWB(true), 0);
@@ -2386,6 +2446,15 @@ const DAILY_REWARD_NAME = {
   stone: '강화석', exp: '경험치', legion: '군단장의 핵',
 };
 
+function dailyLootText(r: DailyLoot) {
+  return [
+    r.books && `스킬 책 ${r.books}권`, r.coffins && `석관 ${r.coffins}개`, r.gold && `골드 ${fmt(r.gold)}`,
+    r.exp && `경험치 ${fmt(r.exp)}`, r.stones && `강화석 ${r.stones}`, r.blessings && `축복 ${r.blessings}`,
+    r.refineStones && `제련석 ${r.refineStones}`, r.cores && `군단장의 핵 ${r.cores}`,
+    r.shards && `파편 ${r.shards}`, r.runes && `고대 룬석 ${r.runes}`,
+  ].filter(Boolean).join(' · ');
+}
+
 function viewDungeonHub(s: G.GameState) {
   const cards = DAILIES.map((d) => {
     const available = dailyAvailable(d, S2_OPEN.dungeon);
@@ -2402,12 +2471,15 @@ function viewDungeonHub(s: G.GameState) {
   }).join('');
   const modes: [string, string][] = [
     ['gate', '지역 탐험'], ['tower', '무한 탑'], ['carddun', '카드 던전'], ['raid', '레이드'],
-    ...(CLOUD ? [['raid4', '4인 레이드'], ['world', '월드보스'], ['multi', '멀티 던전']] as [string, string][] : []),
+    ...(CLOUD ? [['raid4', '4인 레이드'], ...(!Cloud.S2TEST ? [['world', '월드보스']] : []), ['multi', '멀티 던전']] as [string, string][] : []),
   ];
   return `<div class="wrap dungeon-hub">
     <div class="dungeon-hub-head"><h2>던전</h2><button class="btn ghost sm" data-a="go" data-to="town" aria-label="던전 닫기">✕</button></div>
     <p class="dungeon-reset">일일 입장 횟수 · 매일 오전 4시 초기화 (한국 시간)</p>
-    <div class="dungeon-cards">${cards}</div>
+    <div class="dungeon-cards">${CLOUD && Cloud.S2TEST ? `<article class="dungeon-card dungeon-weekly">
+      <span class="dungeon-art" aria-hidden="true">${spriteImg('mon/skeletonKnight', 58) ?? monsterSprite('skeletonKnight', { size: 48 })}</span>
+      <div class="dungeon-card-info"><h3>주간 보스</h3><span class="dungeon-reward">${uiIco('coffin')} 공동 처치 · 석관 보상</span></div>
+      <button class="btn sm" data-a="go" data-to="weekly">입장</button></article>` : ''}${cards}</div>
     <h3>그 외 던전</h3>
     <div class="dungeon-modes">${modes.map(([to, name]) => S2_OPEN.dungeon
       ? `<button class="btn ghost sm" data-a="go" data-to="${to}">${name}</button>`
@@ -2429,14 +2501,18 @@ function viewDaily() {
     const st = Math.min(dailyStage[d.id] ?? Math.min(maxOpen, cleared + 1), maxOpen);
     const f = d.stageFloor(st), need = floorPower(f);
     const r = dailyReward(d, st, rewardScale(f));
-    const rw = [r.books && `스킬 책 ${r.books}권`, r.coffins && `석관 ${r.coffins}개`, r.gold && `골드 ${fmt(r.gold)}`, r.exp && `경험치 ${fmt(r.exp)} (파티 나눔)`, r.stones && `강화석 ${r.stones}`, r.blessings && `축복 ${r.blessings}`, r.refineStones && `제련석 ${r.refineStones}`, r.cores && `군단장의 핵 ${r.cores}`, r.runes && `고대 룬석 ${r.runes}`].filter(Boolean).join(' · ');
+    const rw = dailyLootText(r);
+    const nextStage = maxOpen + 1;
+    const nextReward = nextStage <= DAILY_STAGES
+      ? dailyLootText(dailyReward(d, nextStage, rewardScale(d.stageFloor(nextStage)))) : '';
     const left = G.dailyLeft(s, d.id);
     const lv = powerLevel(power, f, hasHealer(G.partyChars(s)));
     return `<div class="panel daily">
       <div class="row" style="gap:10px;align-items:flex-start">${REWARD_ICON[d.reward]()}<div style="flex:1"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(d.name)}</h3><span class="tag ${left ? '' : 'mute'}">오늘 ${left}/${DAILY_LIMIT}</span></div>
         <p class="small mute" style="margin:2px 0">${esc(d.desc)}</p><p class="small" style="margin:0"><b class="r5">공략</b> ${esc(d.tip)}</p></div></div>
       <div class="floors stages" role="group" aria-label="단계">${Array.from({ length: DAILY_STAGES }, (_, i) => i + 1).map((k) => `<button class="fl ${k === st ? 'on' : ''} ${k <= cleared ? 'cleared' : ''}" data-a="dailyStage" data-id="${d.id}" data-v="${k}" ${G.stageOpen(s, d, k) ? '' : 'disabled'} aria-pressed="${k === st}"><b>${k}단계</b><span class="${G.stageOpen(s, d, k) ? (k <= cleared ? 'sw' : '') : 'lk'}">${!G.stageOpen(s, d, k) ? `🔒 ${k - 1}단계 클리어` : k <= cleared ? '소탕 가능' : fmt(floorPower(d.stageFloor(k)))}</span></button>`).join('')}</div>
-      ${maxOpen < DAILY_STAGES ? `<p class="small mute" style="margin:4px 0 0"><b>${maxOpen}단계</b>를 클리어하면 ${maxOpen + 1}단계가 열려요.</p>` : ''}
+      ${nextReward ? `<div class="daily-next"><b>${nextStage}단계 보상 미리 보기</b><span>${nextReward}</span>
+        <small class="mute">${maxOpen}단계 클리어 시 개방</small></div>` : ''}
       <p class="small ${lv}t" style="margin:6px 0 2px">권장 전투력 ${fmt(need)} · 파티 ${fmt(power)} · ${{ ok: '충분', close: '조금 부족', low: '많이 부족' }[lv]}</p>
       <p class="small" style="margin:0 0 8px"><b>보상</b> ${rw}</p>
       <div class="row" style="gap:8px"><button class="btn" data-a="dailyGo" data-id="${d.id}" data-v="${st}" ${left ? '' : 'disabled'}>도전</button>
@@ -3738,7 +3814,7 @@ const TABS: [Screen, string, string, Screen[]][] = [
   ['hero', 'hero', '영웅', ['hero', 'smith', 'refinery', 'forge']],
   ['training', 'growth', '성장', ['training']],
   ['skills', 'skill', '스킬', ['skills']],
-  ['daily', 'dungeon', '던전', ['daily', 'gate', 'tower', 'carddun', 'raid', 'raid4', 'world', 'duel', 'multi']],
+  ['daily', 'dungeon', '던전', ['daily', 'gate', 'tower', 'carddun', 'raid', 'raid4', 'world', 'weekly', 'duel', 'multi']],
   ['shop', 'shop', '상점', ['shop']],
 ];
 /** 탭 빨간 점: 지금 할 수 있는 게 있으면 */
@@ -3782,7 +3858,7 @@ function renderNow() {
   const body = home ? homeBits()
     : !screenOpen(screen) ? viewClosed(screen)
     : screen === 'more' ? viewTown() : screen === 'hero' && me ? viewCharModal(me.uid, 'hero') : screen === 'skills' && me ? viewCharModal(me.uid, 'skills') : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
-    : screen === 'shop' ? viewShop() : screen === 'storage' ? viewStorage() : screen === 'training' ? viewTraining() : screen === 'gate' ? viewGate() : screen === 'tower' ? viewTower() : screen === 'admin' ? viewAdmin() : screen === 'notice' ? viewNotice() : screen === 'cards' ? viewCards() : screen === 'rank' ? viewRank() : screen === 'world' ? viewWorld() : screen === 'multi' ? viewMulti() : screen === 'carddun' ? viewCardDun() : screen === 'duel' ? viewDuel() : screen === 'profile' ? viewProfile() : screen === 'raid4' ? viewRaid4() : screen === 'feedback' ? viewFeedback() : viewResult();
+    : screen === 'shop' ? viewShop() : screen === 'storage' ? viewStorage() : screen === 'training' ? viewTraining() : screen === 'gate' ? viewGate() : screen === 'tower' ? viewTower() : screen === 'admin' ? viewAdmin() : screen === 'notice' ? viewNotice() : screen === 'cards' ? viewCards() : screen === 'rank' ? viewRank() : screen === 'weekly' ? viewWeekly() : screen === 'world' ? viewWorld() : screen === 'multi' ? viewMulti() : screen === 'carddun' ? viewCardDun() : screen === 'duel' ? viewDuel() : screen === 'profile' ? viewProfile() : screen === 'raid4' ? viewRaid4() : screen === 'feedback' ? viewFeedback() : viewResult();
     const sh = document.getElementById('shell')!;
     sh.classList.toggle('open', !home); sh.classList.toggle('full', FULL.has(screen));
     document.getElementById('fgw')!.innerHTML = topbar() + (home ? body : `<section class="sheet" id="sheet">${body}</section>`) + tabbar();
@@ -3877,6 +3953,7 @@ app.addEventListener('click', (ev) => {
     case 'go': if (Cloud.S2TEST && (d.to === 'avatar' || d.to === 'plaza')) break; selectedDailyId = null; if (d.to === 'forge' && screen === 'raid') forgeSet = RAID_SET;
       screen = d.to as Screen; modal = null; boardConfirm = null;
       if (screen === 'gate') gateRegion = null;
+      if (screen === 'weekly') void loadWeekly();
       if (screen === 'duel') { duelLast = null; loadDuelLog(); }
       if (screen === 'rank' && Cloud.S2TEST) void loadHourlyHall(true);
       render(); window.scrollTo(0, 0); break;
@@ -3981,6 +4058,8 @@ app.addEventListener('click', (ev) => {
     case 'friendAdd': Cloud.requestFriend(d.v!).then(async (e) => { if (e) toast(e, true); else { toast('친구 요청을 보냈어요'); friends = await Cloud.loadFriends(); renderChat(); } }); break;
     case 'friendAccept': Cloud.acceptFriend(Number(d.v)).then(async () => { friends = await Cloud.loadFriends(); renderChat(); toast('친구가 됐어요'); }); break;
     case 'friendRemove': Cloud.removeFriend(Number(d.v)).then(async () => { friends = await Cloud.loadFriends(); renderChat(); }); break;
+    case 'weeklyStrike': if (Cloud.S2TEST && weekly?.hp && !weekly.used) void loadWeekly(true); break;
+    case 'weeklyRefresh': if (Cloud.S2TEST) void loadWeekly(); break;
     case 'wbAttack': wbAttack(); break;
     case 'wbRefresh': loadWB(true); break;
     case 'wbClaim': wbClaim(Number(d.v)); break;

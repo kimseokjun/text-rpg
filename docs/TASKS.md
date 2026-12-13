@@ -46,3 +46,4 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 숫자 인플레이션·성장 카드·스킬 연출·스킬 6칸+프리셋 | Claude Code | `src/core/inflate.ts`, `src/core/*`, `src/state/game.ts`, `src/ui/*` | 완료 (테스트 서버) | `claude/season2` |
 | 시즌 2 공통 UI 개편 | Codex | 사냥 HUD·탭, 성장·영웅·스킬, 석관 비교 | 검토 대기 | `codex/s2-ui-refresh` |
 | 시즌 2 스킬 책·석관 일일 던전 개방 | Codex | 일일 던전 목록과 정산, 던전 탭 | 통합 PR | `codex/s2-reward-dungeons` |
+| 시즌 2 던전 목록 개편 | Codex | 던전 카드와 단계 상세 | 검토 대기 | `codex/s2-dungeon-hub` |

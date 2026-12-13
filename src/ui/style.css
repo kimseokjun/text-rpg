@@ -1812,3 +1812,35 @@ body.shellon:not(.titleon) .bgmbox:focus-within input { pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) {
   .s2-mon-pixel { animation: none; }
 }
+
+/* 시즌 2 던전 목록 */
+.dungeon-hub-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.dungeon-hub-head h2 { margin:0; }
+.dungeon-hub-head .btn { min-height:36px; }
+.dungeon-reset { margin:6px 0 8px; color:var(--ui-muted); font-size:11px; }
+.dungeon-cards { display:grid; gap:5px; }
+.dungeon-card {
+  position:relative; isolation:isolate; overflow:hidden;
+  display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; gap:6px;
+  min-height:64px; padding:4px 8px 4px 66px;
+  background:#28332f; border:1px solid #a7804b; box-shadow:inset 0 0 0 2px #1b151b;
+}
+.dungeon-crypt { background:#262b3c; border-color:#97856e; }
+.dungeon-card.locked { background:#25222c; border-color:#574957; }
+.dungeon-art { position:absolute; z-index:-1; inset-block:0; left:0; width:61px; display:grid; place-items:center; }
+.dungeon-card.locked .dungeon-art { opacity:.58; filter:saturate(.45); }
+.dungeon-card-info h3 { margin:0 0 2px; font-size:14px; line-height:1.2; }
+.dungeon-reward { display:flex; align-items:center; gap:4px; color:var(--ui-gold); font-size:11px; }
+.dungeon-reward > * { width:13px !important; height:13px !important; }
+.dungeon-entry { display:grid; gap:2px; justify-items:stretch; text-align:center; }
+.dungeon-count,.dungeon-locked { color:var(--ui-muted); font-size:10px; white-space:nowrap; }
+.dungeon-entry .btn { min-height:32px; padding:4px 8px; white-space:nowrap; }
+.dungeon-hub > h3 { margin:10px 0 5px; font-size:13px; }
+.dungeon-modes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
+.dungeon-modes > span { padding:4px 6px; border:1px solid #574957; background:#25222c; font-size:11px; }
+.dungeon-modes small { color:var(--ui-muted); margin-left:3px; }
+.dungeon-detail .dungeon-hub-head { margin-bottom:8px; }
+@media (max-width:360px) {
+  .dungeon-card { padding-left:51px; }
+  .dungeon-art { left:-8px; }
+}

@@ -99,6 +99,27 @@ export function spriteImg(key: string, h: number): string | null {
   const atk = sp.ah ? `<img class="s2i s2atk" src="./sprites/${key}_atk.webp" alt="" style="height:${px(sp.ah)};right:${px(sp.ar ?? 0)};bottom:${px(sp.ab ?? 0)}" draggable="false" loading="eager">` : '';
   return idle + atk;
 }
+const CRYPT_PIXELS: Readonly<Record<string, number>> = {
+  rat: 48, skeleton: 48, bat: 48, ghoul: 48, skeletonKnight: 64, morten: 96,
+};
+
+/** 시즌 2 몬스터 시트의 칸 순서: 대기 2, 공격 3, 피격 1. */
+export function monsterPixel(id: string): string | null {
+  const size = CRYPT_PIXELS[id];
+  if (!size) return null;
+  return `<span class="s2-mon-pixel" aria-hidden="true" style="--frame-size:${size}px;background-image:url(./sprites/px/mon/${id}.png)"></span>`;
+}
+const monsterMotion = new WeakMap<HTMLElement, Animation>();
+export function playMonsterPixel(unit: HTMLElement, pose: 'attack' | 'hit', duration: number) {
+  const sprite = unit.querySelector<HTMLElement>('.s2-mon-pixel');
+  if (!sprite || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  monsterMotion.get(sprite)?.cancel();
+  const frames = pose === 'attack' ? [2, 3, 4] : [5];
+  const keyframes = frames.map((frame, i) => ({ backgroundPosition: `${20 * frame}% 0`, offset: i / frames.length, easing: 'steps(1,end)' }));
+  keyframes.push({ ...keyframes.at(-1)!, offset: 1 });
+  monsterMotion.set(sprite, sprite.animate(keyframes, { duration }));
+}
+
 /** 몬스터별 크기 (기본 1). 작은 짐승은 작게 */
 const MON_SIZE: Record<string, number> = {
   treasureGoblin: 0.75, mimic: 0.72, stoneBeetle: 0.64, crystalSpirit: 0.7, trainingDummy: 0.82,
@@ -154,6 +175,7 @@ export function fxLunge(actor: string, fast: boolean) {
   const px = !!spr.querySelector('canvas.pxc');
   const flip = a.classList.contains('p') && !px ? ' scaleX(-1)' : ''; // 캐릭(왼쪽)은 좌우 뒤집힌 채로 움직여야 함 (픽셀 캐릭은 원래 오른쪽을 봄)
   if (px) pxPlay(spr, 'atk');
+  playMonsterPixel(spr, 'attack', ms);
   spr.animate([{ transform: `translateX(0)${flip}` }, { transform: `translateX(${dir * 28}px)${flip}` }, { transform: `translateX(0)${flip}` }], { duration: ms, easing: 'ease-out' });
   // 공격 자세 그림이 있으면 그 순간만 바꿔 보임
   if (spr.querySelector('.s2atk')) { spr.classList.add('atking'); setTimeout(() => spr.classList.remove('atking'), ms + 60); }

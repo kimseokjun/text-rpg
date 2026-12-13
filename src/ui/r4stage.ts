@@ -381,7 +381,7 @@ async function areaFx(s: FxSpec, actor: HTMLElement, tos: HTMLElement[], fast: b
     case 'quake': await crack(s, actor, tos); break;
     case 'bolt': await Promise.all(tos.map((t, i) => sleep(i * 60).then(() => fall(s, t, 'sk-bolt', 140)))); break;
     case 'chain': await chainLine(s, actor, tos); break;
-    case 'meteor': await Promise.all(tos.map((t, i) => sleep(i * 90).then(() => fall(s, t, 'sk-meteor', 380)))); fxH().animate([{ transform: 'translate(0,0)' }, { transform: 'translate(6px,-4px)' }, { transform: 'translate(-6px,4px)' }, { transform: 'translate(0,0)' }], { duration: 300 }); break;
+    case 'meteor': await Promise.all(tos.map((t, i) => sleep(i * 90).then(() => fall(s, t, 'sk-meteor', 380)))); if (!FX) fxH().animate([{ transform: 'translate(0,0)' }, { transform: 'translate(6px,-4px)' }, { transform: 'translate(-6px,4px)' }, { transform: 'translate(0,0)' }], { duration: 300 }); break;
     case 'starfall': { const all: Promise<void>[] = []; for (const t of tos) for (let k = 0; k < 3; k++) all.push(sleep(k * 110 + Math.random() * 80).then(() => fall(s, t, 'sk-star', 260))); await Promise.all(all); break; }
     case 'nova': { const a = center(tos[0] ?? actor); const d = colored(fxEl('sk-nova', a.x, a.y), s); await d.animate([{ transform: 'translate(-50%,-50%) scale(.1)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(3.2)', opacity: 0 }], { duration: 550 }).finished.catch(() => {}); d.remove(); break; }
     case 'breath': { const toLeft = center(tos[0] ?? actor).x < center(actor).x; await cone(s, actor, toLeft); break; }

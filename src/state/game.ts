@@ -111,6 +111,7 @@ export interface GameState {
   cnt?: Record<string, number>;
   questIdx?: number;
   s2GuideIdx?: number;
+  weeklyCoffinsEarned?: number;
   tower?: { best: number; claimed: number };
   /** 카드 던전 (구 균열) 오늘 입장 횟수 */
   cardDun?: { date: string; used: number };
@@ -164,6 +165,16 @@ const GACHA_ODDS: number[][] = [
 export function gachaWeights(lv: number): number[] {
   return GACHA_ODDS[Math.max(0, Math.min(GACHA_ODDS.length - 1, lv - 1))];
 }
+/** 서버 누적 지급량에서 저장된 지급량을 빼서 실패한 저장을 다시 받을 수 있게 한다. */
+export function receiveWeeklyCoffins(s: GameState, cumulative: number): number {
+  const previous = s.weeklyCoffinsEarned ?? 0;
+  if (!Number.isSafeInteger(cumulative) || cumulative <= previous) return 0;
+  const added = cumulative - previous;
+  s.weeklyCoffinsEarned = cumulative;
+  s.lamp = (s.lamp ?? 0) + added;
+  return added;
+}
+
 export const gachaState = (s: GameState) => (s.gacha ??= { lv: 1, exp: 0, total: 0 });
 /** 램프: 한 번 문지르면 장비 1개 (내 직업 · 캐릭 레벨에 맞춘 장비 레벨 · 램프 레벨에 따른 등급) */
 export function lampRoll(s: GameState): Result & { e?: Equip; lvUp?: number } {

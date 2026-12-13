@@ -1461,12 +1461,6 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .gcard.max .gbuy{color:#ffe08a}
 .gtip{text-align:center;margin-top:10px}
 /* 시즌 2 스킬 강화 연출 */
-.skflash{position:absolute;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at 60% 55%,color-mix(in srgb,var(--c1) 55%,transparent),color-mix(in srgb,var(--c2) 25%,transparent) 55%,transparent 80%);mix-blend-mode:screen;animation:skflash .4s ease-out forwards}
-@keyframes skflash{0%{opacity:0}20%{opacity:1}100%{opacity:0}}
-.skring{position:absolute;width:30px;height:30px;border-radius:50%;border:4px solid var(--c1);box-shadow:0 0 12px var(--c2),inset 0 0 10px var(--c2);transform:translate(-50%,-50%) scale(.3);pointer-events:none;z-index:6;animation:skring .55s ease-out forwards}
-.skring.big{width:44px;height:44px;border-width:6px}
-@keyframes skring{0%{opacity:1;transform:translate(-50%,-50%) scale(.3)}100%{opacity:0;transform:translate(-50%,-50%) scale(3.2)}}
-.skbit{position:absolute;width:6px;height:6px;pointer-events:none;z-index:6;box-shadow:0 0 6px currentColor;image-rendering:pixelated}
 /* 스킬 6칸 + 프리셋 */
 .skbar{gap:4px;padding:6px 6px;justify-content:space-between}
 .skl,.shell:not(.open) .skside,.skside{flex:0 0 44px;display:flex;flex-direction:column;gap:4px}
@@ -1864,3 +1858,31 @@ body.shellon:not(.titleon) .bgmbox:focus-within input { pointer-events: auto; }
 .hall-medal-player { display:grid; gap:2px; color:var(--text); overflow-wrap:anywhere; }
 .hall-medal-player span { font-size:12px; color:var(--gold); }
 .hall-medal-player.me { outline:1px solid var(--gold); }
+
+.growth-band { padding:7px 9px; margin:8px 0; }
+.growth-band .row { justify-content:space-between; }
+.growth-band progress,.weekly-info progress { width:100%; accent-color:var(--gold); }
+.daily-next { display:grid; gap:2px; font-size:12px; padding:6px 8px; margin-top:6px; border-left:2px solid var(--gold); background:var(--ui-inset); }
+.daily-next span { color:var(--gold); }
+.dungeon-weekly { background:#323044; }
+.weekly-info { flex:1; min-width:0; }
+.weekly-info .row { gap:6px; flex-wrap:wrap; }
+
+.skill-hit {
+  position:absolute; pointer-events:none; z-index:6; width:23px; height:23px;
+  background:var(--c1); border:4px solid var(--c2);
+  clip-path:polygon(40% 0,60% 0,60% 30%,75% 30%,75% 15%,85% 15%,85% 40%,100% 40%,100% 60%,70% 60%,70% 75%,85% 75%,85% 85%,60% 85%,60% 100%,40% 100%,40% 70%,25% 70%,25% 85%,15% 85%,15% 60%,0 60%,0 40%,30% 40%,30% 25%,15% 25%,15% 15%,40% 15%);
+  animation:skill-hit .3s steps(4,end) both;
+}
+.skill-hit.strong { width:32px; height:32px; }
+.skill-hit.fx-shard,.skill-hit.fx-arrow,.skill-hit.fx-volley {
+  clip-path:polygon(0 50%,38% 38%,50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%);
+}
+.skill-hit.fx-bolt,.skill-hit.fx-chain {
+  clip-path:polygon(45% 0,80% 0,60% 40%,85% 40%,23% 100%,38% 55%,15% 55%);
+}
+@keyframes skill-hit {
+  0% { transform:translate(-50%,-50%) scale(.65); opacity:.95; }
+  45% { transform:translate(-50%,-50%) scale(1.18); opacity:.8; }
+  100% { transform:translate(-50%,-50%) scale(1.38); opacity:0; }
+}

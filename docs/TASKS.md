@@ -49,3 +49,4 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 던전 목록 개편 | Codex | 던전 카드와 단계 상세 | 검토 대기 | `codex/s2-dungeon-hub` |
 | 시즌 2 초반 가이드·꾸미기 메뉴·시간별 전투력 순위 | Codex | 안내 목표 6개, 시즌 2 UI·저장, Supabase 집계 | 검토 대기 | `codex/s2-guide-hall` · `codex/s2-hourly-hall-db` |
 | 시즌 2 일일 던전 순차 개방 | Codex | 단계 조건과 잠금 안내 | 검토 대기 | `codex/s2-dungeon-unlock` |
+| 시즌 2 성장·던전 안내와 주간 보스, 스킬 연출 | Codex | 성장 진행도, 단계 보상, 주간 공동 보스, 전투 연출 | 검토 대기 | `codex/s2-weekly-polish` · `codex/s2-weekly-boss-db` |

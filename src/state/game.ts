@@ -282,7 +282,7 @@ export function dailyState(s: GameState) {
 }
 export const dailyLeft = (s: GameState, id: string) => DAILY_LIMIT - (dailyState(s).used[id] ?? 0);
 export const dailyOpen = (s: GameState, d: DailyDef) => dailyAvailable(d, S2_OPEN.dungeon) && s.maxFloor >= d.unlockFloor;
-export const stageOpen = (s: GameState, d: DailyDef, k: number) => Number.isInteger(k) && k >= 1 && k <= DAILY_STAGES && dailyOpen(s, d) && s.maxFloor >= d.stageUnlock(k);
+export const stageOpen = (s: GameState, d: DailyDef, k: number) => Number.isInteger(k) && k >= 1 && k <= DAILY_STAGES && dailyOpen(s, d) && (k === 1 || (s.daily.cleared[d.id] ?? 0) >= k - 1);
 export const bump = (s: GameState, k: string, n = 1) => {
   s.cnt ??= {};
   // 날짜가 바뀐 뒤 첫 행동이면 일일 미션 기준을 먼저 잡음 (오늘 한 것부터 셈)

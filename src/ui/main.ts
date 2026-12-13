@@ -2435,8 +2435,8 @@ function viewDaily() {
     return `<div class="panel daily">
       <div class="row" style="gap:10px;align-items:flex-start">${REWARD_ICON[d.reward]()}<div style="flex:1"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(d.name)}</h3><span class="tag ${left ? '' : 'mute'}">오늘 ${left}/${DAILY_LIMIT}</span></div>
         <p class="small mute" style="margin:2px 0">${esc(d.desc)}</p><p class="small" style="margin:0"><b class="r5">공략</b> ${esc(d.tip)}</p></div></div>
-      <div class="floors stages" role="group" aria-label="단계">${Array.from({ length: DAILY_STAGES }, (_, i) => i + 1).map((k) => `<button class="fl ${k === st ? 'on' : ''} ${k <= cleared ? 'cleared' : ''}" data-a="dailyStage" data-id="${d.id}" data-v="${k}" ${G.stageOpen(s, d, k) ? '' : 'disabled'} aria-pressed="${k === st}"><b>${k}단계</b><span class="${G.stageOpen(s, d, k) ? (k <= cleared ? 'sw' : '') : 'lk'}">${!G.stageOpen(s, d, k) ? `🔒${unlockShort(d.stageUnlock(k))}` : k <= cleared ? '소탕 가능' : fmt(floorPower(d.stageFloor(k)))}</span></button>`).join('')}</div>
-      ${maxOpen < DAILY_STAGES ? `<p class="small mute" style="margin:4px 0 0">다음 개방: <b>${maxOpen + 1}단계</b> — ${esc(floorName(d.stageUnlock(maxOpen + 1)))} 클리어 시</p>` : ''}
+      <div class="floors stages" role="group" aria-label="단계">${Array.from({ length: DAILY_STAGES }, (_, i) => i + 1).map((k) => `<button class="fl ${k === st ? 'on' : ''} ${k <= cleared ? 'cleared' : ''}" data-a="dailyStage" data-id="${d.id}" data-v="${k}" ${G.stageOpen(s, d, k) ? '' : 'disabled'} aria-pressed="${k === st}"><b>${k}단계</b><span class="${G.stageOpen(s, d, k) ? (k <= cleared ? 'sw' : '') : 'lk'}">${!G.stageOpen(s, d, k) ? `🔒 ${k - 1}단계 클리어` : k <= cleared ? '소탕 가능' : fmt(floorPower(d.stageFloor(k)))}</span></button>`).join('')}</div>
+      ${maxOpen < DAILY_STAGES ? `<p class="small mute" style="margin:4px 0 0"><b>${maxOpen}단계</b>를 클리어하면 ${maxOpen + 1}단계가 열려요.</p>` : ''}
       <p class="small ${lv}t" style="margin:6px 0 2px">권장 전투력 ${fmt(need)} · 파티 ${fmt(power)} · ${{ ok: '충분', close: '조금 부족', low: '많이 부족' }[lv]}</p>
       <p class="small" style="margin:0 0 8px"><b>보상</b> ${rw}</p>
       <div class="row" style="gap:8px"><button class="btn" data-a="dailyGo" data-id="${d.id}" data-v="${st}" ${left ? '' : 'disabled'}>도전</button>
@@ -2450,7 +2450,7 @@ function viewDaily() {
   </div>`;
   return `<div class="wrap">${backBtn()}
     <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><h2>일일 던전</h2>${ticketBtn('daily')}</div>
-    <p class="mute">던전마다 하루 ${DAILY_LIMIT}번 (한국 시간 오전 4시 초기화). 단계마다 개방 조건(🔒)이 표시돼 있고, 한 번 클리어한 단계는 <b>소탕</b>으로 바로 보상을 받을 수 있어요.</p>
+    <p class="mute">던전마다 하루 ${DAILY_LIMIT}번 (한국 시간 오전 4시 초기화). 바로 앞 단계를 클리어하면 다음 단계가 열리고, 한 번 클리어한 단계는 <b>소탕</b>으로 바로 보상을 받을 수 있어요.</p>
     <div class="dailies">${cards}</div>
   </div>`;
 }

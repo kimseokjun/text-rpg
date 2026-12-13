@@ -205,7 +205,10 @@ export interface Character {
   equipment: Partial<Record<EquipSlot, Equip>>;
   skillSlots: SkillSlot[];
   /** 시즌 2 스킬 레벨 (없으면 1) */
-  skillLv?: Record<string, number>; // 우선순위 순
+  skillLv?: Record<string, number>;
+  /** 키가 있으면 습득, 값은 강화에 쓸 중복 카드 수. */
+  skillCopies?: Record<string, number>;
+  skillDrawStreak?: number;
   row?: Row;               // 전열/후열 (없으면 직업 기본)
   target?: TargetPref;     // 공격 대상 우선순위
 }

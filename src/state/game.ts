@@ -1,6 +1,6 @@
 import { inf } from '../core/inflate';
 import { S2_OPEN, questOpen } from '../data/s2open';
-import { advanceJob, canAdvance, createHero, gainExp, levelCap, newUid, syncSkillSlots, unlockedSkills } from '../core/character';
+import { advanceJob, canAdvance, createHero, eligibleSkills, gainExp, levelCap, newUid, syncSkillSlots, unlockedSkills } from '../core/character';
 import { tierOfIlv, STAR_MAX, STAR_STEP } from '../core/stats';
 import { expToNext, finalStats, partyMods } from '../core/stats';
 import { COMMON_TRAITS } from '../data/traits';
@@ -246,9 +246,11 @@ export function lampAutoOne(s: GameState): Result & { stop?: boolean; equipped?:
   return { ok: true, equipped: c.gain > 0 ? e : undefined, gain: c.gain, lvUp: r.lvUp };
 }
 
-export function newGame(heroName: string, job: BaseJob = 'warrior'): GameState {
+export function newGame(heroName: string, job: BaseJob = 'warrior', skillDraw = false): GameState {
   const hero = createHero(heroName || '용사');
-  hero.jobId = job; hero.skillSlots = []; syncSkillSlots(hero);
+  hero.jobId = job; hero.skillSlots = [];
+  if (skillDraw) hero.skillCopies = Object.fromEntries(eligibleSkills(hero).filter((id) => S2_SKILLS[id]).map((id) => [id, 0]));
+  syncSkillSlots(hero);
   const rng = new Rng(Date.now());
   hero.equipment.weapon = { uid: 'start_w', baseId: START_WEAPON[job], rarity: 1, enhance: 0, failStack: 0, options: [] };
   hero.equipment.armor = { uid: 'start_a', baseId: 'a_cloth1', rarity: 1, enhance: 0, failStack: 0, options: [] };
@@ -450,7 +452,7 @@ export function aiCompanion(me: Character, base: BaseJob, i: number): Character 
   c.uid = `ai_${i}_${base}`; c.isHero = false;
   c.jobId = jobAtLevel(base, [1, 20, 50, 70, 90][t - 1]);
   c.name = `용병 ${JOBS[c.jobId].name}`;
-  c.skillSlots = []; c.skillLv = {}; syncSkillSlots(c);
+  c.skillSlots = []; c.skillLv = {}; delete c.skillCopies; delete c.skillDrawStreak; syncSkillSlots(c);
   return c;
 }
 export const statePower = (s: GameState) => partyPower(partyChars(s), petPartyMods(s));
@@ -559,6 +561,7 @@ export function equipSkill(s: GameState, uid: string, skillId: string, idx: numb
   const c = byUid(s, uid);
   if (!c) return fail('캐릭터를 찾을 수 없습니다');
   if (!unlockedSkills(c).includes(skillId)) return fail('아직 배우지 않은 스킬이에요');
+  if (!Number.isInteger(idx)) return fail('장착 칸을 확인해 주세요');
   const at = Math.max(0, Math.min(c.skillSlots.length - 1, idx));
   const cur = c.skillSlots.findIndex((x) => x.skillId === skillId);
   const slot = { skillId, condition: SKILLS[skillId].defaultCondition };
@@ -898,6 +901,43 @@ export function buyGrowth(s: GameState, key: GrowthKey, want: number): Result {
 export const SKILL_LV_MAX = 10;
 /** lv → lv+1에 드는 스킬 책 */
 export const skillLvCost = (lv: number) => lv;
+export const SKILL_DRAW_PITY = 5;
+export const skillDrawPool = (c: Character) => eligibleSkills(c)
+  .filter((id) => S2_SKILLS[id] && (c.skillLv?.[id] ?? 1) < SKILL_LV_MAX);
+
+export interface SkillPull { id: string; copies: number; learned: boolean }
+export function drawSkills(s: GameState, uid: string, count: number): Result & { pulls?: SkillPull[] } {
+  const c = byUid(s, uid);
+  if (!c?.skillCopies) return fail('스킬 소환을 사용할 수 없어요');
+  if (count !== 1 && count !== 10) return fail('소환 횟수를 확인해 주세요');
+  if ((s.skillBooks ?? 0) < count) return fail(`스킬 책이 ${count}권 필요해요`);
+  const pool = skillDrawPool(c);
+  if (!pool.length) return fail('현재 소환 가능한 스킬을 모두 최대 레벨까지 올렸어요');
+  const owned = c.skillCopies, rng = rngOf(s);
+  const pulls = new Map<string, SkillPull>();
+  s.skillBooks = (s.skillBooks ?? 0) - count;
+  for (let i = 0; i < count; i++) {
+    const fresh = pool.filter((id) => owned[id] === undefined);
+    const streak: number = c.skillDrawStreak ?? 0;
+    const id = rng.pick(fresh.length && streak >= SKILL_DRAW_PITY - 1 ? fresh : pool);
+    const learned = owned[id] === undefined;
+    if (learned) owned[id] = 0;
+    else owned[id]++;
+    c.skillDrawStreak = learned ? 0 : Math.min(SKILL_DRAW_PITY - 1, streak + 1);
+    const prev = pulls.get(id);
+    pulls.set(id, { id, learned: learned || !!prev?.learned, copies: (prev?.copies ?? 0) + Number(!learned) });
+  }
+  bump(s, 'skillDraw', count);
+  syncSkillSlots(c);
+  return { ok: true, pulls: [...pulls.values()] };
+}
+
+export function canLevelSkill(s: GameState, c: Character, id: string): boolean {
+  const lv = c.skillLv?.[id] ?? 1;
+  const available = c.skillCopies ? (c.skillCopies[id] ?? 0) : (s.skillBooks ?? 0);
+  return lv < SKILL_LV_MAX && available >= skillLvCost(lv);
+}
+
 function grantBooks(s: GameState, n: number) { if (n > 0) s.skillBooks = (s.skillBooks ?? 0) + n; return n; }
 export function levelSkill(s: GameState, uid: string, skillId: string): Result {
   const c = byUid(s, uid);
@@ -906,10 +946,25 @@ export function levelSkill(s: GameState, uid: string, skillId: string): Result {
   const lv = c.skillLv?.[skillId] ?? 1;
   if (lv >= SKILL_LV_MAX) return fail('이미 최대 레벨이에요');
   const cost = skillLvCost(lv);
-  if ((s.skillBooks ?? 0) < cost) return fail(`스킬 책이 ${cost}권 필요해요 (봉인된 서고와 보스 처치로 획득)`);
-  s.skillBooks = (s.skillBooks ?? 0) - cost;
+  if (!canLevelSkill(s, c, skillId)) return fail(c.skillCopies ? `중복 카드가 ${cost}장 필요해요` : `스킬 책이 ${cost}권 필요해요 (봉인된 서고와 보스 처치로 획득)`);
+  if (c.skillCopies) c.skillCopies[skillId] -= cost;
+  else s.skillBooks = (s.skillBooks ?? 0) - cost;
   c.skillLv = { ...c.skillLv, [skillId]: lv + 1 };
   return { ok: true, msg: `${SKILLS[skillId].name} Lv.${lv + 1}` };
+}
+
+export function levelAllSkills(s: GameState, uid: string): Result {
+  const c = byUid(s, uid);
+  if (!c?.skillCopies) return fail('일괄 강화를 사용할 수 없어요');
+  let upgraded = 0;
+  for (const id of unlockedSkills(c)) {
+    while (canLevelSkill(s, c, id)) {
+      const result = levelSkill(s, uid, id);
+      if (!result.ok) return result;
+      upgraded++;
+    }
+  }
+  return upgraded ? { ok: true, msg: `스킬 레벨 총 +${upgraded}` } : fail('강화할 수 있는 스킬이 없어요');
 }
 
 export function canTrain(s: GameState, c: Character): string | null {
@@ -1235,7 +1290,7 @@ export function finishExpedition(s: GameState, ex: Expedition): ExpeditionSummar
 }
 
 /** 오래된 세이브 보정 */
-export function migrate(raw: any): GameState | null {
+export function migrate(raw: any, skillDraw = false): GameState | null {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.roster)) return null;
   const s = raw as GameState;
   s.settings = { ...DEFAULT_SETTINGS, ...(s.settings ?? {}) };
@@ -1259,7 +1314,16 @@ export function migrate(raw: any): GameState | null {
   s.board = []; s.boardLocks = []; delete s.guest; delete s.fish; delete s.mastery; delete (s as any).presets; delete (s as any).presetActive;
   // 시즌 2: 옛 갈래 직업은 같은 차수의 새 직업으로, 스킬은 새 4칸 기본값으로
   for (const c of s.roster) { const nj = s2JobOf(c.jobId); if (nj !== c.jobId || c.skillSlots.some((x) => !S2_SKILLS[x.skillId])) { c.jobId = nj; c.skillSlots = []; } }
-  for (const c of s.roster) syncSkillSlots(c);
+  for (const c of s.roster) {
+    if (skillDraw && !c.skillCopies) {
+      const learned = new Set([
+        ...eligibleSkills(c), ...Object.keys(c.skillLv ?? {}),
+        ...c.skillSlots.map(({ skillId }) => skillId), ...(c.skillPresets ?? []).flat(),
+      ]);
+      c.skillCopies = Object.fromEntries([...learned].filter((id) => S2_SKILLS[id]).map((id) => [id, 0]));
+    }
+    syncSkillSlots(c);
+  }
   // 시즌 2 칸 강화: 끼고 있는 장비의 강화를 칸으로
   for (const c of s.roster) if (!c.slotEnh) { c.slotEnh = {}; for (const sl of EQUIP_SLOTS) { const e = c.equipment[sl]; if (e) c.slotEnh[sl] = { lv: e.enhance, fail: e.failStack }; } }
   s.gems ??= GEM_START;
@@ -1367,6 +1431,7 @@ export function questView(s: GameState): QuestView {
     archiveCleared: (s.daily?.cleared.archive ?? 0) > 0,
     cryptCleared: (s.daily?.cleared.crypt ?? 0) > 0,
     skillRaised: s.roster.some((c) => Object.values(c.skillLv ?? {}).some((level) => level > 1)),
+    skillSummoned: (s.cnt?.skillDraw ?? 0) > 0,
     coffinsOpened: s.gacha?.total ?? 0,
   };
 }

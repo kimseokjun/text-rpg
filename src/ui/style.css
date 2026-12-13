@@ -937,8 +937,8 @@ kbd{font-family:inherit;font-size:.85em;padding:0 4px;border:1px solid #ffffff40
 .s2cap{position:absolute;left:50%;top:16%;transform:translate(-50%,-6px);z-index:301;opacity:0;pointer-events:none;background:#140e1ce6;border:2px solid #ffd95e;color:#ffe9a8;font-weight:700;font-size:14px;padding:5px 14px;border-radius:10px;white-space:nowrap;transition:opacity .15s,transform .15s}
 .s2cap.on{opacity:1;transform:translate(-50%,0)}.s2cap.e{border-color:#ff6a5a;color:#ffd0c8}
 .s2fx{position:absolute;inset:0;pointer-events:none;z-index:302}
-.s2num{position:absolute;transform:translate(-50%,0);font-weight:900;font-size:18px;color:#fff;text-shadow:0 2px 0 #000,0 0 4px #000;animation:s2num .9s ease-out forwards}
-.s2num.crit{color:#ffd95e;font-size:24px}.s2num.heal{color:#7af08a}.s2num.miss{color:#bfe8ff;font-size:14px}
+.s2num{position:absolute;transform:translate(-50%,0);font-weight:900;font-size:18px;color:#fff;text-shadow:0 2px 0 #000,0 0 4px #000;animation:s2num .72s ease-out forwards}
+.s2num.crit{color:#ffd95e;font-size:19px}.s2num.heal{color:#7af08a}.s2num.miss{color:#bfe8ff;font-size:14px}
 @keyframes s2num{0%{transform:translate(-50%,6px) scale(.6);opacity:0}15%{transform:translate(-50%,0) scale(1.15);opacity:1}100%{transform:translate(-50%,-28px) scale(1);opacity:0}}
 .s2status{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px;margin-top:6px;background:#140e1c;border:2px solid #3a2a40;border-radius:10px;padding:6px 8px}
 .s2row{display:grid;grid-template-columns:22px auto 20px 1fr 34px 20px 1fr 30px;align-items:center;gap:4px;font-size:12px}
@@ -1867,6 +1867,89 @@ body.shellon:not(.titleon) .bgmbox:focus-within input { pointer-events: auto; }
 .dungeon-weekly { background:#323044; }
 .weekly-info { flex:1; min-width:0; }
 .weekly-info .row { gap:6px; flex-wrap:wrap; }
+
+/* 전투 정보는 무대 위, 스킬은 무대 아래의 고정 위치에 둔다. */
+.bstage .dctl.rtc {
+  top:calc(var(--hudh) + 3px); left:8px; right:8px; transform:none;
+  padding:2px 5px 2px 8px; background:#1c131be8; border:1px solid #795a3f;
+}
+.dctl.rtc .stmid { flex:1; min-width:0; display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-start; gap:0 7px; }
+.dctl.rtc .stmid b { overflow:hidden; text-overflow:ellipsis; }
+.dctl.rtc .rtbar { width:100%; height:3px; }
+.dctl.rtc .bossbtn { flex-shrink:0; min-height:28px; }
+.shell.hunt-live .bstage .s2boss { top:calc(var(--hudh) + 43px); }
+.shell.hunt-live .skbar .skauto { color:#c9b7aa; background:#271b26; border:1px solid #6e5362; font-size:9px; white-space:nowrap; }
+.shell.hunt-live .skbar .skauto.on { color:#fff0b9; background:#47341e; border-color:#c9a767; }
+.skbar .skc.use::before { animation:skill-slot-used .3s ease-out; }
+@keyframes skill-slot-used { 0%,30% { filter:brightness(1.7); } 100% { filter:none; } }
+.shell.open:not(.full).hunt-live {
+  --battle-peek: max(var(--hudh), calc((var(--vh) - var(--tabh) - var(--chath)) * 0.62));
+  --peek-skh:38px;
+}
+.shell.open:not(.full).hunt-live .bstage { height:calc(var(--battle-peek) - var(--peek-skh)); }
+.shell.open:not(.full).hunt-live .bstage .dctl.rtc { display:flex; }
+.shell.open:not(.full).hunt-live .skbar {
+  display:flex; top:calc(var(--battle-peek) - var(--peek-skh)); bottom:auto; height:var(--peek-skh);
+  background:#211724; border-top:1px solid #765a40; z-index:311; padding:3px 6px;
+}
+.shell.open:not(.full).hunt-live .skc { flex-basis:27px; max-width:27px; }
+.shell.open:not(.full).hunt-live .skc em { display:none; }
+.shell.open:not(.full).hunt-live .skc .skcd { font-size:9px; }
+.shell.open:not(.full).hunt-live .skl { flex-basis:auto; flex-direction:row; gap:2px; }
+.shell.open:not(.full).hunt-live .skl .skspd { width:27px; }
+.shell.open:not(.full).hunt-live .skside { display:none; }
+.shell.open:not(.full).hunt-live .skrow { gap:2px; }
+
+.signature-fx { position:absolute; pointer-events:none; z-index:7; animation-fill-mode:both; }
+.signature-sweep {
+  width:clamp(66px, 23vw, 116px); aspect-ratio:1; border-radius:50%; border:7px solid var(--c1);
+  border-right-color:transparent; border-bottom-color:transparent; box-shadow:inset 2px 2px var(--c2);
+  animation-name:signature-sweep;
+}
+.signature-lightning {
+  width:30px; height:108px; background:var(--c1); transform:translate(-50%,-95%);
+  clip-path:polygon(42% 0,78% 0,49% 32%,75% 32%,42% 64%,64% 64%,22% 100%,35% 72%,12% 72%,39% 42%,18% 42%);
+  filter:drop-shadow(1px 0 var(--c2)); animation-name:signature-lightning;
+}
+.signature-arrow {
+  width:31px; height:6px; background:linear-gradient(var(--c1) 50%,var(--c2) 50%);
+  clip-path:polygon(0 35%,74% 35%,74% 0,100% 50%,74% 100%,74% 65%,0 65%);
+  animation-name:signature-arrow; animation-timing-function:linear;
+}
+.signature-shield {
+  width:72px; height:80px; background:var(--c1); animation-name:signature-shield;
+  clip-path:polygon(11% 17%,37% 8%,63% 8%,89% 17%,89% 61%,69% 83%,50% 94%,31% 83%,11% 61%,11% 17%,17% 22%,17% 59%,35% 79%,50% 87%,65% 79%,83% 59%,83% 22%,62% 14%,38% 14%,17% 22%);
+}
+@keyframes signature-sweep {
+  0% { transform:translate(-50%,-50%) rotate(-95deg) scale(.76); opacity:0; }
+  20% { opacity:1; }
+  100% { transform:translate(-50%,-50%) rotate(115deg) scale(1.09); opacity:0; }
+}
+@keyframes signature-lightning {
+  0% { clip-path:polygon(42% 0,78% 0,49% 32%,18% 42%); opacity:1; }
+  65% { opacity:1; }
+  100% { opacity:0; }
+}
+@keyframes signature-arrow {
+  from { transform:translate(-50%,-50%) rotate(var(--aim)); opacity:1; }
+  to { transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(var(--aim)); opacity:.85; }
+}
+@keyframes signature-shield {
+  0% { transform:translate(-50%,-64%) scale(.8); opacity:0; }
+  16%,76% { transform:translate(-50%,-64%) scale(1); opacity:.92; }
+  100% { transform:translate(-50%,-64%) scale(1); opacity:0; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .signature-fx { animation:none; transform:translate(-50%,-50%); }
+  .signature-lightning { transform:translate(-50%,-95%); }
+  .signature-arrow { transform:translate(-50%,-50%) rotate(var(--aim)); }
+  .skbar .skc.use::before { animation:none; }
+  .skbar .skc.use .ski { outline:1px solid var(--gold); }
+}
+/* 던전 카드: 보상과 횟수·입장을 읽는 순서는 모든 카드에서 같다. */
+.dungeon-entry .btn { min-width:66px; min-height:34px; }
+.dungeon-card-info { min-width:0; }
+.dungeon-count b { color:var(--ui-text); font-size:12px; font-variant-numeric:tabular-nums; }
 
 .skill-hit {
   position:absolute; pointer-events:none; z-index:6; width:23px; height:23px;

@@ -1,4 +1,5 @@
 import './style.css';
+import { skillDamageLabels } from './skillDamage';
 import { canAdvance, levelCap, syncSkillSlots, unlockedSkills, MAX_TRANSCEND, TRANSCEND_NEED } from '../core/character';
 import { S2_OPEN, screenOpen, contentOf, CONTENT_NAME } from '../data/s2open';
 import { S2_SKILLS, SKILL_KIND_NAME, SKILL_SLOTS, cdSec } from '../data/s2skills';
@@ -31,7 +32,7 @@ import { mountStage, playEvents, setBanner, setPanel, speech, stageMounted, upda
 import * as Bgm from './bgm';
 import { mountPlaza, EMOTES, type PlazaRun } from './plaza';
 import { computeBalance } from './balanceStats';
-import { stageShell, unitBox, fxBasic, type BasicFx, fxSkill, statusMp, spriteImg, monsterPixel, playMonsterPixel, monSpriteH, JOB_SPRITE_H, formation, enemyFormation, RT_POS, dailyEnemyFormation, SUMMON_POS, fxCaption, fxLunge, fxNumber, fxBossBar, statusPanel, statusHp, type StageTheme } from './stage2d';
+import { stageBg, stageShell, unitBox, fxBasic, type BasicFx, fxSkill, statusMp, spriteImg, monsterPixel, playMonsterPixel, monSpriteH, JOB_SPRITE_H, formation, enemyFormation, RT_POS, dailyEnemyFormation, SUMMON_POS, fxCaption, fxLunge, fxNumber, fxBossBar, statusPanel, statusHp, type StageTheme } from './stage2d';
 import { COSMETICS, COS_BY_ID, COS_KIND_KO, FREE_HEADS, MERC_KINDS, OUTFIT_COLORS, TRIM_COLORS, type AvatarState, type CosKind } from '../data/cosmetics';
 import { CHESTS, dRewardText } from '../data/missions';
 import { ACHS, ACH_CAT, ACH_MAX_PTS, ACH_MS, ACH_REWARD, TITLES, TITLE_BY_ID, achPoints, achReady, unlockedTitles, type AchCat } from '../data/achievements';
@@ -2465,7 +2466,7 @@ function viewDungeonHub(s: G.GameState) {
       <div class="dungeon-card-info"><h3>${esc(d.name)}</h3>
         <span class="dungeon-reward">${REWARD_ICON[d.reward]()}${DAILY_REWARD_NAME[d.reward]}</span></div>
       ${open ? `<div class="dungeon-entry"><span class="dungeon-count">남은 횟수 <b>${left}/${DAILY_LIMIT}</b></span>
-        <button class="btn sm" data-a="dailyDetail" data-id="${d.id}" aria-label="${esc(d.name)} 단계 선택">${left ? '단계 선택' : '상세 보기'}</button></div>`
+        <button class="btn sm" data-a="dailyDetail" data-id="${d.id}" aria-label="${esc(d.name)} ${left ? '입장' : '상세 보기'}">${left ? '입장' : '상세 보기'}</button></div>`
         : `<span class="dungeon-locked">${available ? esc(unlockShort(d.unlockFloor)) + ' 클리어 후 개방' : '미개방'}</span>`}
     </article>`;
   }).join('');
@@ -2479,7 +2480,7 @@ function viewDungeonHub(s: G.GameState) {
     <div class="dungeon-cards">${CLOUD && Cloud.S2TEST ? `<article class="dungeon-card dungeon-weekly">
       <span class="dungeon-art" aria-hidden="true">${spriteImg('mon/skeletonKnight', 58) ?? monsterSprite('skeletonKnight', { size: 48 })}</span>
       <div class="dungeon-card-info"><h3>주간 보스</h3><span class="dungeon-reward">${uiIco('coffin')} 공동 처치 · 석관 보상</span></div>
-      <button class="btn sm" data-a="go" data-to="weekly">입장</button></article>` : ''}${cards}</div>
+      <div class="dungeon-entry"><span class="dungeon-count">하루 <b>1회</b></span><button class="btn sm" data-a="go" data-to="weekly" aria-label="주간 보스 입장">입장</button></div></article>` : ''}${cards}</div>
     <h3>그 외 던전</h3>
     <div class="dungeon-modes">${modes.map(([to, name]) => S2_OPEN.dungeon
       ? `<button class="btn ghost sm" data-a="go" data-to="${to}">${name}</button>`
@@ -2845,9 +2846,12 @@ function stageTheme(ex: Expedition): StageTheme {
   if (ex.settings.raid) return 'raid';
   if (ex.settings.tower) return 'tower';
   const d = ex.settings.daily?.id;
+  if (d === 'crypt') return 'crypt';
+  if (d === 'archive') return 'tower';
   if (d) return d === 'vault' ? 'gold' : d === 'vein' ? 'crystal' : d === 'legion' ? 'castle' : 'arena';
   const f = ex.settings.rift ? ex.settings.rift.level : ex.floor;
   const r = regionOf(f).id;
+  if (zoneOf(f).id === 'catacomb') return 'crypt';
   return r === 'chamber' ? 'chamber' : r === 'castle' ? 'castle' : f > 40 ? 'chamber' : f > 20 ? 'crystal' : 'forest';
 }
 let uidSeq = 0;
@@ -2962,7 +2966,9 @@ function logLine(cls: string, text: string) {
   el.scrollTop = el.scrollHeight;
 }
 
-function applyEvent(e: BattleEvent): boolean {
+type PlaybackDamage = Extract<BattleEvent, { t: 'damage' }>;
+
+function applyEvent(e: BattleEvent, label?: PlaybackDamage | null): boolean {
   switch (e.t) {
     case 'wave':
       drawEnemies(e.enemies);
@@ -2973,8 +2979,25 @@ function applyEvent(e: BattleEvent): boolean {
       return true;
     case 'round': return false;
     case 'attack': if (speed !== 0) fxLunge(e.actor, speed === 2); lastAtk = e.actor; return false;
-    case 'skill': lastAtk = ''; skFlash(e.actor, e.skill); if (e.mp !== undefined && e.maxMp) statusMp(esc(e.actor), e.mp, e.maxMp); if (speed !== 0) { fxCaption(`${e.actor} · ${e.skill}`, units[e.actor]?.side === 'e' ? 'e' : 'p'); fxLunge(e.actor, speed === 2); } logLine('sk', `${e.actor}의 [${e.skill}]`); return true;
-    case 'damage': if (speed !== 0 && lastAtk === e.from && !EX?.rt) fxBasic(e.from, e.to, basicKind(e.from), !!e.crit, speed === 2); lastAtk = ''; if (speed !== 0) fxNumber(e.to, e.crit ? `${fmt(e.amount)}!` : fmt(e.amount), e.crit ? 'crit' : 'dmg'); setHp(e.to, e.hpLeft, e.maxHp, true); logLine(e.crit ? 'cr' : 'dm', `  ${e.from} → ${e.to} ${e.amount}${e.crit ? ' 치명타!' : ''}`); return true;
+    case 'skill': {
+      lastAtk = '';
+      const playerSkill = skFlash(e.actor, e.skill);
+      if (e.mp !== undefined && e.maxMp) statusMp(esc(e.actor), e.mp, e.maxMp);
+      if (speed !== 0 && !playerSkill && (!EX?.settings.hunt || units[e.actor]?.boss)) {
+        fxCaption(`${e.actor} · ${e.skill}`, units[e.actor]?.side === 'e' ? 'e' : 'p');
+      }
+      logLine('sk', `${e.actor}의 [${e.skill}]`);
+      return true;
+    }
+    case 'damage': {
+      if (speed !== 0 && lastAtk === e.from && !EX?.rt) fxBasic(e.from, e.to, basicKind(e.from), !!e.crit, speed === 2);
+      lastAtk = '';
+      const num = label === undefined ? e : label;
+      if (speed !== 0 && num) fxNumber(e.to, num.crit ? `${fmt(num.amount)}!` : fmt(num.amount), num.crit ? 'crit' : 'dmg');
+      setHp(e.to, e.hpLeft, e.maxHp, true);
+      logLine(e.crit ? 'cr' : 'dm', `  ${e.from} → ${e.to} ${e.amount}${e.crit ? ' 치명타!' : ''}`);
+      return num !== null;
+    }
     case 'evade': lastAtk = ''; if (speed !== 0) fxNumber(e.to, 'MISS', 'miss'); logLine('st', `  ${e.to}이(가) 공격을 피했다`); return true;
     case 'heal': if (speed !== 0) fxNumber(e.to, `+${fmt(e.amount)}`, 'heal'); setHp(e.to, e.hpLeft, e.maxHp, false); logLine('hl', `  ${e.to} +${e.amount} 회복`); return true;
     case 'status': logLine('st', `  ${e.to}: ${e.label}`); return true;
@@ -2992,6 +3015,18 @@ function applyEvent(e: BattleEvent): boolean {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+function skillEffectEvents(events: BattleEvent[], actor: string) {
+  const damage = events.filter((e): e is PlaybackDamage => e.t === 'damage' && e.from === actor);
+  const healing = events.filter((e): e is Extract<BattleEvent, { t: 'heal' }> => e.t === 'heal' && e.from === actor);
+  const misses = events.filter((e): e is Extract<BattleEvent, { t: 'evade' }> => e.t === 'evade' && e.from === actor);
+  return {
+    targets: (damage.length ? damage : healing.length ? healing : misses).map((e) => e.to),
+    heal: !damage.length && healing.length > 0,
+    crit: damage.some((e) => e.crit),
+    hits: damage.length,
+  };
+}
+
 async function playFloor() {
   const ex = EX!;
   const token = ++playToken;
@@ -3006,6 +3041,7 @@ async function playFloor() {
   const gen = ex.steppable && !ex.settings.multi ? (ex.manual = MANUAL, ex.floorSteps(true)) : null;
   let r: FloorResult | null = gen ? null : ex.runFloor();
   let i = 0;
+  let damageLabels: ReturnType<typeof skillDamageLabels> | undefined;
   for (;;) {
     let log: BattleEvent[];
     if (gen) { const st = gen.next(); log = ex.curLog; if (st.done) r = st.value; }
@@ -3016,21 +3052,22 @@ async function playFloor() {
     for (; i < log.length; i++) {
       const e = log[i];
       if (token !== playToken) return;
-      const shown = applyEvent(e);
+      const shown = applyEvent(e, damageLabels?.get(e));
       if (speed === 0 && shown) gClock += e.t === 'wave' ? 1 : 0.5;
       if (e.t === 'skill' && speed !== 0) {
         // 스킬 이펙트: 다음 공격 전까지 맞히거나 회복한 대상에게 (레이드와 같은 연출). 최대 1.5초만 기다림
-        const next = log.findIndex((x, j) => j > i && (x.t === 'skill' || x.t === 'attack'));
-        const seg = log.slice(i + 1, next < 0 ? undefined : next);
-        const dmg = seg.filter((x): x is Extract<BattleEvent, { t: 'damage' }> => x.t === 'damage');
-        const heal = seg.filter((x): x is Extract<BattleEvent, { t: 'heal' }> => x.t === 'heal');
-        const fx = fxSkill(e.skill, e.actor, (dmg.length ? dmg : heal).map((x) => x.to), { heal: !dmg.length && heal.length > 0, crit: dmg.some((x) => x.crit), fast: speed === 2 }).catch(() => {});
+        let next = i + 1;
+        while (next < log.length && log[next].t !== 'skill' && log[next].t !== 'attack' && log[next].t !== 'wave' && log[next].t !== 'round') next++;
+        const seg = log.slice(i + 1, next);
+        damageLabels = speed === 2 ? skillDamageLabels(seg, e.actor) : undefined;
+        const effect = skillEffectEvents(seg, e.actor);
+        const fx = fxSkill(e.skill, e.actor, effect.targets, { heal: effect.heal, crit: effect.crit, fast: speed === 2 }).catch(() => {});
         await Promise.race([fx, sleep(1500)]);
         if (token !== playToken) return;
         await sleep(speed === 1 ? 160 : 60);
         continue;
       }
-      if (shown && speed !== 0) {
+      if (shown && speed !== 0 && !damageLabels?.has(e)) {
         // 웨이브 시작·전투 결과 줄은 조금 더 오래 보여줌
         const pause = e.t === 'wave' || e.t === 'result' ? 2.2 : 1;
         await sleep((speed === 1 ? 480 : 220) * pause);
@@ -3224,7 +3261,18 @@ function rtStart(ex: Expedition) {
     }
     bankAt += real * gRate();
     if (bankAt > 15) { bankAt = 0; bankHunt(ex, false); g0 = 0; }
-    if (fl !== ex.floor) { fl = ex.floor; const ft = document.getElementById('floorTitle'); if (ft) ft.textContent = floorTitle(ex); }
+    if (fl !== ex.floor) {
+      fl = ex.floor;
+      const ft = document.getElementById('floorTitle');
+      if (ft) ft.textContent = floorTitle(ex);
+      const stage = document.getElementById('s2');
+      const theme = stageTheme(ex);
+      if (stage && stage.dataset.theme !== theme) {
+        stage.querySelector('.s2bg')?.remove();
+        stage.insertAdjacentHTML('afterbegin', stageBg(theme));
+        stage.dataset.theme = theme;
+      }
+    }
     rtDctl(ex);
     requestAnimationFrame(frame);
   };
@@ -3240,23 +3288,23 @@ function playRt(evs: BattleEvent[]) {
   // 평타·스킬 단위로 자르기
   const segs: BattleEvent[][] = [];
   for (const e of evs) { if (e.t === 'attack' || e.t === 'skill' || !segs.length) segs.push([e]); else segs[segs.length - 1].push(e); }
+  const token = playToken;
   for (const seg of segs) {
     rtLag++;
     rtChain = rtChain.then(async () => {
-      try { await playSeg(seg); } finally { rtLag--; }
+      try { if (token === playToken) await playSeg(seg, token); } finally { rtLag--; }
       updSkCd();
     }).catch(() => {});
   }
 }
-async function playSeg(seg: BattleEvent[]) {
+async function playSeg(seg: BattleEvent[], token: number) {
   const [h, ...rest] = seg;
   const fast = speed === 2, k = fast ? 0.6 : 1;
   applyEvent(h);
   if (speed === 0 || (h.t !== 'attack' && h.t !== 'skill')) { for (const e of rest) applyEvent(e); return; }
   const dmg = rest.filter((x): x is Extract<BattleEvent, { t: 'damage' }> => x.t === 'damage');
-  const heal = rest.filter((x): x is Extract<BattleEvent, { t: 'heal' }> => x.t === 'heal');
   const mine = units[h.actor]?.side === 'p';
-  const busy = rtLag > 4; // 많이 밀렸으면 연출만 하고 바로
+  const busy = rtLag > 4; // 많이 밀렸으면 피해 표시를 지연시키지 않는다
   if (h.t === 'attack') {
     const d = dmg[0];
     if (d) {
@@ -3265,10 +3313,13 @@ async function playSeg(seg: BattleEvent[]) {
       if (mine && !busy && BASIC_HIT[kind]) await wait(BASIC_HIT[kind] * k);
     }
   } else {
-    const p = fxSkill(h.skill, h.actor, (dmg.length ? dmg : heal).map((x) => x.to), { heal: !dmg.length && heal.length > 0, crit: dmg.some((x) => x.crit), fast: true }).catch(() => {});
-    if (mine && !busy && dmg.length) await Promise.race([p, wait(550 * k)]);
+    const effect = skillEffectEvents(rest, h.actor);
+    const p = fxSkill(h.skill, h.actor, effect.targets, { heal: effect.heal, crit: effect.crit, fast }).catch(() => {});
+    if (mine && !busy && effect.hits) await Promise.race([p, wait(550 * k)]);
   }
-  for (const e of rest) applyEvent(e);
+  if (token !== playToken) return;
+  const labels = h.t === 'skill' && fast ? skillDamageLabels(rest, h.actor) : undefined;
+  for (const e of rest) applyEvent(e, labels?.get(e));
 }
 /** 사냥 정산: 모인 전리품·경험치를 바로 넣고 이어간다 (층을 깼으면 최고 층도) */
 function bankHunt(ex: Expedition, clear: boolean) {
@@ -3290,14 +3341,19 @@ function rtDctl(ex: Expedition) {
   if (!el || !rt || !S) return;
   const h = G.huntState(S);
   const farm = !!ex.settings.huntFarm;
-  const txt = rt.phase === 'dead' ? '다시 일어나는 중…' : farm ? '이 층에서 사냥 중' : '';
-  const pct = farm || rt.phase === 'dead' ? 0 : rt.phase === 'boss' ? Math.max(0, (rt.until - rt.t) / RT.bossTime) * 100 : (rt.kills / RT.kills) * 100;
-  const key = `${txt}|${Math.round(pct)}|${h.autoBoss}|${farm}`;
+  const floor = floorName(ex.floor);
+  const remaining = Math.max(0, Math.ceil(rt.until - rt.t));
+  const state = rt.phase === 'dead' ? '부활 중' : farm ? '자동 사냥 · 반복'
+    : rt.phase === 'boss' ? `보스 전투 · ${remaining}초` : `자동 사냥 · ${rt.kills}/${RT.kills}`;
+  const pct = farm || rt.phase === 'dead' ? 0 : rt.phase === 'boss'
+    ? Math.max(0, (rt.until - rt.t) / RT.bossTime) * 100 : (rt.kills / RT.kills) * 100;
+  const key = `${floor}|${state}|${Math.round(pct)}|${h.autoBoss}`;
   if (key === rtKey && el.childElementCount) return;
   rtKey = key;
   el.classList.add('hunt', 'rtc');
-  el.innerHTML = `<button class="bossbtn ${h.autoBoss ? 'on' : ''}" data-a="huntAutoBoss" aria-pressed="${h.autoBoss}" title="보스 자동 도전 ${h.autoBoss ? '켜짐' : '꺼짐'}"><i>BOSS</i><small>${h.autoBoss ? '자동' : '끔'}</small></button>
-    <div class="stmid"><b>${esc(floorName(ex.floor))}</b>${farm || rt.phase === 'dead' ? `<small>${txt}</small>` : `<span class="rtbar ${rt.phase === 'boss' ? 'boss' : ''}"><i style="width:${pct}%"></i></span><small>${rt.phase === 'boss' ? `보스 ${Math.max(0, Math.ceil(rt.until - rt.t))}초` : `${rt.kills} / ${RT.kills}`}</small>`}</div>`;
+  el.innerHTML = `<div class="stmid"><b>${esc(floor)}</b><small>${state}</small>
+    ${farm || rt.phase === 'dead' ? '' : `<span class="rtbar ${rt.phase === 'boss' ? 'boss' : ''}"><i style="width:${Math.min(100, pct)}%"></i></span>`}</div>
+    <button class="bossbtn ${h.autoBoss ? 'on' : ''}" data-a="huntAutoBoss" aria-pressed="${h.autoBoss}" title="보스 자동 도전 ${h.autoBoss ? '켜짐' : '꺼짐'}"><i>보스</i><small>${h.autoBoss ? '자동' : '끔'}</small></button>`;
 }
 
 function endRun() {
@@ -3636,6 +3692,7 @@ let bgEx: Expedition | null | undefined;
 function renderBattle() {
   const bg = document.getElementById('bstage');
   if (!bg) return;
+  bg.closest('.shell')?.classList.toggle('hunt-live', !!EX?.settings.hunt);
   // 사냥 한 판이 끝나고 다음 판이 시작될 때까지는 화면을 그대로 둔다
   const keep = !EX && !!S && G.huntState(S).on && !!bgEx;
   if (bgEx !== EX && !keep) { bgEx = EX; bg.innerHTML = EX ? viewDungeon() : viewIdle(); }
@@ -3643,7 +3700,7 @@ function renderBattle() {
 }
 function viewIdle() {
   const s = S!;
-  return `<div class="wrap">${stageShell('forest')}<div class="idlebox"><button class="btn huntbtn" data-a="huntStart"><b>사냥 시작</b><span>${s.maxFloor ? `${esc(floorName(Math.min(MAX_FLOOR, s.maxFloor + 1)))}부터` : '1층부터'}</span></button></div></div>`;
+  return `<div class="wrap">${stageShell(s.maxFloor < 5 ? 'crypt' : 'forest')}<div class="idlebox"><button class="btn huntbtn" data-a="huntStart"><b>사냥 시작</b><span>${s.maxFloor ? `${esc(floorName(Math.min(MAX_FLOOR, s.maxFloor + 1)))}부터` : '1층부터'}</span></button></div></div>`;
 }
 /** 사냥이 켜져 있고 다른 전투가 없으면 다시 사냥을 이어간다 */
 let resumeT = 0;
@@ -3693,7 +3750,7 @@ function renderSkbar() {
   const key = `${auto}|${speed}|${me.preset ?? 0}|${me.skillSlots.map((x) => `${x.skillId}:${me.skillLv?.[x.skillId] ?? 1}`).join(',')}`;
   if (key !== skKey) {
     skKey = key;
-    el.innerHTML = `<div class="skl"><button class="skauto ${auto ? 'on' : ''}" data-a="skAuto" aria-pressed="${auto}" title="${auto ? '스킬 자동 사용 중 (누르면 직접만)' : '스킬은 누를 때만 (누르면 자동)'}">AUTO</button><button class="skspd" data-a="speed" data-v="${speed === 2 ? 1 : 2}" aria-label="전투 속도 ${speed}배 (누르면 바꿈)">x${speed}</button></div>
+    el.innerHTML = `<div class="skl"><button class="skauto ${auto ? 'on' : ''}" data-a="skAuto" aria-pressed="${auto}" title="${auto ? '스킬 자동 사용 중 (누르면 직접만)' : '스킬은 누를 때만 (누르면 자동)'}">AUTO ${auto ? 'ON' : 'OFF'}</button><button class="skspd" data-a="speed" data-v="${speed === 2 ? 1 : 2}" aria-label="전투 속도 ${speed}배 (누르면 바꿈)">x${speed}</button></div>
       <div class="skrow">${me.skillSlots.map((sl) => { const k = SKILLS[sl.skillId]; return `<button class="skc" data-a="skCast" data-v="${esc(sl.skillId)}" data-sk="${esc(k.name)}" aria-label="${esc(k.name)}" title="${esc(`${k.name} · 쿨타임 ${cdSec(k.cd)}초 · ${describeSkill(k)}`)}">${skillIcon(sl.skillId)}<span class="skcd"></span><em>Lv.${me.skillLv?.[sl.skillId] ?? 1}</em></button>`; }).join('')}</div>
       <div class="skside"><button class="skset" data-a="go" data-to="skills" aria-label="스킬 바꾸기">⚙</button></div>`;
   }
@@ -3710,9 +3767,17 @@ function updSkCd() {
     b.classList.toggle('queued', manualQ === id);
   });
 }
-function skFlash(actor: string, skill: string) {
-  if (!S || G.hero(S)?.name !== actor) return;
-  document.querySelectorAll<HTMLElement>('#skbar .skb').forEach((b) => { if (b.dataset.sk === skill) { b.classList.remove('use'); void b.offsetWidth; b.classList.add('use'); } });
+let skFlashTimer = 0;
+function skFlash(actor: string, skill: string): boolean {
+  if (!S || G.hero(S)?.name !== actor) return false;
+  const button = document.querySelector<HTMLElement>(`#skbar .skc[data-sk="${CSS.escape(skill)}"]`);
+  if (!button) return false;
+  clearTimeout(skFlashTimer);
+  document.querySelector('#skbar .skc.use')?.classList.remove('use');
+  void button.offsetWidth;
+  button.classList.add('use');
+  skFlashTimer = window.setTimeout(() => button.classList.remove('use'), 320);
+  return true;
 }
 /** 사냥 중에 다른 전투(일일·탑·레이드·결투…)를 시작하면 사냥 판은 정산하고 넘긴다 */
 function setEX(ex: Expedition) {

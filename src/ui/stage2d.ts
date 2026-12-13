@@ -6,13 +6,31 @@ import { fxFor, AREA } from './skillfx';
  * 모든 전투 공용 2D 무대 (횡스크롤): 왼쪽 적 · 오른쪽 파티, 위 보스 HP, 아래 파티 상태창, 기술 이름 배너, 피해 숫자·돌진·피격 연출.
  * 유닛 DOM 구조(.bar i · small · id)는 기존 setHp/setDead가 그대로 쓰도록 맞춤.
  */
-export type StageTheme = 'forest' | 'castle' | 'chamber' | 'gold' | 'crystal' | 'tower' | 'raid' | 'arena';
+export type StageTheme = 'crypt' | 'forest' | 'castle' | 'chamber' | 'gold' | 'crystal' | 'tower' | 'raid' | 'arena';
 
 const BGS: Partial<Record<StageTheme, string>> = {};
 const rnd = (s: number) => { const x = Math.sin(s * 9301 + 49297) * 233280; return x - Math.floor(x); };
 export function stageBg(theme: StageTheme): string {
   if (BGS[theme]) return BGS[theme]!;
-  const P: Record<StageTheme, { sky: [string, string, string]; far: string; mid: string; ground: string; line: string; deco: 'tree' | 'pillar' | 'crystal' | 'torch' | 'none' }> = {
+  if (theme === 'crypt') {
+    const arches = [22, 102, 182, 262].map((x) => `<g transform="translate(${x})">
+      <path d="M-6 120V53H0V40H8V33H16V27H40V33H48V40H56V53H62V120Z" fill="#312737"/>
+      <path d="M0 120V56H6V44H14V37H21V34H35V37H42V44H50V56H56V120Z" fill="#19151f"/>
+      <path d="M12 116V74H16V67H39V74H43V116Z" fill="#24202b"/>
+      <path d="M18 87H37M18 102H37" stroke="#342c3a" stroke-width="2"/>
+    </g>`).join('');
+    const bricks = Array.from({ length: 12 }, (_, row) => {
+      const y = row * 10;
+      return `<path d="M0 ${y}H320 M${row % 2 ? 10 : 30} ${y}v10 M${row % 2 ? 170 : 190} ${y}v10" stroke="#2e2634"/>`;
+    }).join('');
+    BGS.crypt = `<svg class="s2bg" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" aria-hidden="true">
+      <rect width="320" height="180" fill="#211b28"/>${bricks}${arches}
+      <path d="M0 119H320V180H0Z" fill="#312831"/><path d="M0 120H320M0 139H320M0 162H320" stroke="#443543" stroke-width="2"/>
+      <path d="M40 120l-30 60M100 120l-20 60M160 120v60M220 120l20 60M280 120l30 60" stroke="#3e303d"/>
+    </svg>`;
+    return BGS.crypt;
+  }
+  const P: Record<Exclude<StageTheme, 'crypt'>, { sky: [string, string, string]; far: string; mid: string; ground: string; line: string; deco: 'tree' | 'pillar' | 'crystal' | 'torch' | 'none' }> = {
     forest: { sky: ['#5a8ac8', '#9ac8e8', '#d8ecf0'], far: '#6a9a7a', mid: '#3a6a4a', ground: '#5a7a3a', line: '#7a9a4a', deco: 'tree' },
     castle: { sky: ['#2a1a2a', '#5a2a3a', '#8a4a4a'], far: '#3a2a3a', mid: '#2a1e2a', ground: '#4a3a3a', line: '#6a5050', deco: 'torch' },
     chamber: { sky: ['#0e0618', '#2a0e3a', '#4a1a5a'], far: '#1e0e2a', mid: '#160a20', ground: '#2a1a3a', line: '#5a3a7a', deco: 'pillar' },
@@ -139,7 +157,7 @@ export function monSpriteH(id: string, boss?: boolean, elite?: boolean) {
 }
 
 export function stageShell(theme: StageTheme) {
-  return `<div class="s2" id="s2">${stageBg(theme)}
+  return `<div class="s2" id="s2" data-theme="${theme}">${stageBg(theme)}
     <div class="s2boss" id="s2boss" hidden><b id="s2bossName"></b><div class="s2bossbar"><i></i></div><small></small></div>
     <div class="s2cap" id="s2cap"></div>
     <div class="s2units" id="eside"></div><div class="s2units" id="pside"></div>
@@ -212,9 +230,17 @@ export function fxNumber(target: string, text: string, kind: 'dmg' | 'crit' | 'h
   const p = at(t);
   const n = document.createElement('div');
   n.className = `s2num ${kind}`; n.textContent = text;
-  n.style.left = `${p.x + (Math.random() * 4 - 2)}%`; n.style.top = `${p.y - (t.classList.contains('boss') ? 34 : 20)}%`;
-  L.appendChild(n); setTimeout(() => n.remove(), 900);
-  if (kind === 'dmg' || kind === 'crit') {
+  const damage = kind === 'dmg' || kind === 'crit';
+  if (damage) {
+    for (const old of L.querySelectorAll<HTMLElement>('.s2num[data-target]')) {
+      if (old.dataset.target === target) old.remove();
+    }
+    n.dataset.target = target;
+  }
+  n.style.left = `${Math.max(8, Math.min(92, p.x))}%`;
+  n.style.top = `${p.y - (t.classList.contains('boss') ? 37 : 25)}%`;
+  L.appendChild(n); setTimeout(() => n.remove(), 720);
+  if (damage) {
     const s = t.querySelector('.s2spr'), px = !!s?.querySelector('canvas.pxc'), f = t.classList.contains('p') && !px ? ' scaleX(-1)' : '';
     if (px) pxPlay(s, 'hit');
     s?.animate([{ transform: `translateX(0)${f}`, filter: 'brightness(3)' }, { transform: `translateX(-4px)${f}` }, { transform: `translateX(4px)${f}` }, { transform: `translateX(0)${f}`, filter: 'none' }], { duration: 260 });
@@ -257,11 +283,82 @@ export async function fxSkill(skill: string, actor: string, targets: string[], o
   const side = (e: HTMLElement) => [...host.querySelectorAll<HTMLElement>(`.s2u.${e.classList.contains('e') ? 'e' : 'p'}:not(.dead)`)];
   const mine = a.classList.contains('p');
   const spec = fxFor(skill, a.classList.contains('boss'));
+  if (mine) pxPlay(a.querySelector('.s2spr'), 'atk');
+  const signature = mine && signatureSkill(skill, layer, a, ts, side(a), spec, !!o.fast);
+  if (signature) {
+    await signature;
+    return;
+  }
   // 표식과 시간 정지는 피해 로그 없이도 대상 쪽에 표시한다.
   const visualTargets = ts.length || (spec.style !== 'seal' && spec.style !== 'blizzard') ? ts
     : [...host.querySelectorAll<HTMLElement>(`.s2u.${mine ? 'e' : 'p'}:not(.dead)`)].slice(0, 1);
   await stageSkillFx({ host, layer, spr: '.s2spr', side }, skill, a, visualTargets, { ...o, boss: a.classList.contains('boss') });
   if (mine && !o.heal && layer.isConnected) fxImpact(layer, spec, ts, !!o.crit);
+}
+
+/** 대표 스킬은 공통 원형 충격파 대신 각자의 움직임을 사용한다. */
+function signatureSkill(skill: string, layer: HTMLElement, actor: HTMLElement, targets: HTMLElement[],
+  allies: HTMLElement[], spec: ReturnType<typeof fxFor>, fast: boolean): Promise<void> | null {
+  const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const duration = (ms: number) => reduced ? 110 : Math.round(ms * (fast ? .72 : 1));
+  const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+  const point = (unit: HTMLElement) => {
+    // 스프라이트 전체 박스의 중심은 투명 여백을 포함한다. 발 기준으로 타격 높이를 잡는다.
+    const p = at(unit);
+    return { x: p.x, y: p.y - (unit.classList.contains('boss') ? 18 : 12) };
+  };
+  const put = (kind: string, x: number, y: number, ms: number, delay = 0) => {
+    const node = document.createElement('i');
+    node.className = `signature-fx signature-${kind}`;
+    node.style.left = `${x}%`;
+    node.style.top = `${y}%`;
+    node.style.setProperty('--c1', spec.c1);
+    node.style.setProperty('--c2', spec.c2);
+    node.style.animationDuration = `${ms}ms`;
+    node.style.animationDelay = `${delay}ms`;
+    layer.appendChild(node);
+    setTimeout(() => node.remove(), ms + delay);
+    return node;
+  };
+
+  switch (skill) {
+    case '회전 베기': {
+      const p = point(actor), ms = duration(260);
+      put('sweep', p.x, p.y, ms);
+      return sleep(ms);
+    }
+    case '번개': {
+      const ms = duration(215);
+      for (const target of targets) {
+        const p = point(target);
+        put('lightning', p.x, p.y, ms);
+      }
+      return sleep(targets.length ? ms * .55 : 0);
+    }
+    case '연사': {
+      const target = targets[0];
+      if (!target) return Promise.resolve();
+      const from = point(actor), to = point(target), ms = duration(140);
+      const { width, height } = layer.getBoundingClientRect();
+      const dx = (to.x - from.x) * width / 100, dy = (to.y - from.y) * height / 100;
+      const spacing = reduced ? 0 : duration(54);
+      for (let i = 0; i < (reduced ? 1 : 3); i++) {
+        const arrow = put('arrow', reduced ? to.x : from.x, (reduced ? to.y : from.y) + i * .8, ms, i * spacing);
+        arrow.style.setProperty('--dx', `${dx}px`);
+        arrow.style.setProperty('--dy', `${dy}px`);
+        arrow.style.setProperty('--aim', `${Math.atan2(dy, dx)}rad`);
+      }
+      return sleep(ms + 2 * spacing);
+    }
+    case '신성 보호막': {
+      for (const ally of allies) {
+        const p = point(ally);
+        put('shield', p.x, p.y + 4, duration(820));
+      }
+      return Promise.resolve();
+    }
+    default: return null;
+  }
 }
 
 /** 화면 전체 번쩍임 대신 맞은 위치에 짧은 픽셀 타격점을 표시한다. */

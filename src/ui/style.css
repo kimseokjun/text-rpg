@@ -1791,3 +1791,24 @@ body.shellon:not(.titleon) .bgmbox:focus-within input { pointer-events: auto; }
 .coffin-side .lico { width: 44px; height: 44px; }
 .coffin-side .lbtns { gap: 6px; }
 .coffin-side .lb { min-height: 40px; font-size: 14px; }
+
+.s2-mon-pixel {
+  display: block;
+  width: calc(var(--frame-size) * 2);
+  aspect-ratio: 1;
+  background-size: 600% 100%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  transform: scaleX(-1);
+  animation: s2-mon-idle 0.85s step-end infinite;
+}
+@keyframes s2-mon-idle {
+  0% { background-position: 0 0; }
+  50% { background-position: 20% 0; }
+}
+@media (max-width: 600px) {
+  .s2-mon-pixel { width: var(--frame-size); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .s2-mon-pixel { animation: none; }
+}

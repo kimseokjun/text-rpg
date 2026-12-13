@@ -1,5 +1,5 @@
 /** 일일 던전: 하루 3회(한국 시간 오전 4시 초기화), 단계 1~10, 클리어한 단계는 소탕 가능 */
-export type DailyReward = 'gold' | 'refine' | 'stone' | 'exp' | 'legion';
+export type DailyReward = 'gold' | 'refine' | 'stone' | 'exp' | 'legion' | 'books' | 'coffins';
 export interface DailyDef {
   id: string; name: string; desc: string; tip: string; reward: DailyReward;
   pool: string[]; elite: string; unlockFloor: number;
@@ -13,6 +13,10 @@ const forestUnlock = (k: number) => 5 * (k - 1);
 const LEGION_F = [51, 52, 53, 54, 56, 57, 58, 61, 63, 66];
 export const DAILY_LIMIT = 3;
 export const DAILIES: DailyDef[] = [
+  { id: 'archive', name: '봉인된 서고', desc: '서고의 수호자를 물리치면 스킬 책을 얻어요.', tip: '수련 허수아비와 교관이 길을 지켜요.', reward: 'books',
+    pool: ['trainingDummy', 'bat'], elite: 'swordInstructor', unlockFloor: 0, stageFloor: (k) => k === 1 ? 1 : forest(k), stageUnlock: forestUnlock },
+  { id: 'crypt', name: '잊힌 납골당', desc: '묘지의 수호자를 물리치면 석관을 얻어요.', tip: '해골 병사와 묘지 박쥐가 나타나요.', reward: 'coffins',
+    pool: ['skeleton', 'bat'], elite: 'skeletonKnight', unlockFloor: 0, stageFloor: (k) => k === 1 ? 1 : forest(k), stageUnlock: forestUnlock },
   { id: 'vault', name: '황금 금고', desc: '잊힌 왕국의 금고. 황금으로 된 수호자들이 지키고 있다.', tip: '방어가 높은 골렘이 많아요. 마법사가 유리해요.', reward: 'gold',
     pool: ['goldGolem', 'mimic'], elite: 'vaultKeeper', unlockFloor: 0, stageFloor: forest, stageUnlock: forestUnlock },
   { id: 'vein', name: '제련의 광맥', desc: '마력이 굳어 생긴 수정 광맥. 제련석이 자라난다.', tip: '마법 저항이 매우 높아요. 전사·궁수 같은 물리 딜러로 가세요.', reward: 'refine',
@@ -28,6 +32,7 @@ export const DAILIES: DailyDef[] = [
 export const DAILY_TUNE: Record<string, number[]> = {"vault": [1.05, 1.08, 1.55, 1.49, 1.36, 1.92, 1.98, 1.98, 4.72, 4.97], "vein": [1.08, 1.11, 1.64, 1.44, 1.34, 2.06, 1.98, 1.78, 3.87, 3.91], "quarry": [1.2, 1.4, 2.08, 1.85, 1.8, 3.11, 3.09, 3.13, 5.47, 5.89], "tower": [1.32, 1.07, 1.51, 1.36, 1.37, 1.56, 1.66, 1.64, 3.41, 3.4], "legion": [8.54, 10.22, 9.49, 9.96, 8.98, 8.23, 7.25, 10.43, 10.53, 9.52]};
 export const DAILY_BY_ID = Object.fromEntries(DAILIES.map((d) => [d.id, d]));
 export const DAILY_STAGES = 10;
+export const dailyAvailable = (d: DailyDef, all: boolean) => all || d.reward === 'books' || d.reward === 'coffins';
 /** 한국 시간 날짜 (YYYY-MM-DD) */
 /** 게임 하루의 시작: 한국 시간 오전 4시 (UTC+9에서 4시간 늦춤) */
 export const RESET_HOUR = 4;
@@ -35,11 +40,13 @@ export const DAY_SHIFT_MS = (9 - RESET_HOUR) * 3600 * 1000;
 /** 게임 날짜 (한국 시간 오전 4시에 바뀜) */
 export const kstDate = (now = Date.now()) => new Date(now + DAY_SHIFT_MS).toISOString().slice(0, 10);
 
-export interface DailyLoot { gold: number; exp: number; stones: number; blessings: number; refineStones: number; shards: number; cores: number; runes: number }
+export interface DailyLoot { gold: number; exp: number; stones: number; blessings: number; refineStones: number; shards: number; cores: number; runes: number; books: number; coffins: number }
 export function dailyReward(d: DailyDef, stage: number, scale: number): DailyLoot {
   // 고대 룬석: 모든 일일 던전 공통 (단계가 높을수록 많이)
-  const z: DailyLoot = { gold: 0, exp: 0, stones: 0, blessings: 0, refineStones: 0, shards: 0, cores: 0, runes: 1 + Math.floor(stage / 2) };
+  const z: DailyLoot = { gold: 0, exp: 0, stones: 0, blessings: 0, refineStones: 0, shards: 0, cores: 0, runes: 1 + Math.floor(stage / 2), books: 0, coffins: 0 };
   switch (d.reward) {
+    case 'books': z.books = 1 + Math.floor((stage - 1) / 3); z.runes = 0; break;
+    case 'coffins': z.coffins = stage + 2; z.runes = 0; break;
     case 'gold': z.gold = Math.round(1800 * scale); break;
     case 'refine': z.refineStones = 3 + 2 * stage; z.gold = Math.round(150 * scale); break;
     case 'stone': z.stones = 4 + 3 * stage; z.blessings = 1 + Math.floor(stage / 2); break;

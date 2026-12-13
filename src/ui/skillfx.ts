@@ -54,6 +54,12 @@ const BY_NAME: Record<string, FxSpec> = {
   '마력 바늘': F('shard', ARC[0], ARC[1]), '서리 고리': F('nova', ICE[0], ICE[1]),
   '쌍깃 화살': F('volley', NATURE[0], '#67b58d'), '순풍의 사격': F('volley', '#fff1b4', '#52bea0', { big: true }),
   '새벽빛 일격': F('slash', HOLY[0], HOLY[1]), '잔불의 성표': F('nova', '#fff6c3', '#e1875e'),
+  '무쇠 결계': F('barrier', STEEL[0], STEEL[1]), '강철 맹세': F('barrier', STEEL[0], '#687c9f'),
+  '거울 결계': F('barrier', ARC[0], ICE[1]), '달빛 구체': F('barrier', ICE[0], ARC[1]),
+  '바람의 울타리': F('barrier', NATURE[0], '#59bb93'), '안개의 장막': F('barrier', ICE[0], '#58958f'),
+  '작은 안식처': F('barrier', HOLY[0], HOLY[1]), '등불의 가호': F('heal', HOLY[0], NATURE[1]),
+  '흑철 일몰': F('spin', FIRE[0], BLOOD[1], { big: true }), '성운 파열': F('nova', ARC[0], ARC[1], { big: true }),
+  '한낮을 꿰는 화살': F('skyArrow', HOLY[0], '#e6b362', { big: true }), '여명의 합창': F('starfall', HOLY[0], HOLY[1], { big: true }),
   // 레이드 보스
   '심연 강타': F('slash', DARK[0], DARK[1], { big: true }), '공허의 숨결': F('breath', DARK[0], DARK[1], { big: true }), '심연의 표식': F('seal', '#ff9ab0', '#c01040'),
   '사도 소환': F('summon', DARK[0], DARK[1], { icon: '👁' }), '부식의 저주': F('poison', '#c0ff90', '#3a6a1a', { big: true }),

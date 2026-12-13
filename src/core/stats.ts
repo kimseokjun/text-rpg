@@ -1,3 +1,4 @@
+import { SKILL_CARDS, passiveCardValue, skillCardOpen } from '../data/skillCards';
 import { setBonusMods } from '../data/sets';
 import { BASE_LV1, GROWTH, JOBS } from '../data/jobs';
 import { EQUIP_BY_ID, ENHANCE_STEP, RARITY_MULT, enhanceFlat } from '../data/items';
@@ -73,6 +74,11 @@ export function collectMods(c: Character): CharMods {
     if (p.level > c.level) continue;
     p.mods?.forEach((m) => push(m));
     if (p.passive) res.passives.push(p.passive);
+  }
+  const cards = c.skillCopies;
+  if (cards) for (const card of SKILL_CARDS[job.base]) {
+    if (card.kind !== 'passive' || cards[card.id] === undefined || !skillCardOpen(card, job.tier, c.level)) continue;
+    push({ key: card.stat, kind: 'pct', value: passiveCardValue(card.value, c.skillLv?.[card.id] ?? 1) });
   }
   const traitMult = c.awakening >= 5 ? 1.5 : 1;
   for (const id of c.traitIds) TRAITS[id]?.mods?.forEach((m) => push(m, traitMult));

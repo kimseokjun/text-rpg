@@ -11,6 +11,7 @@ import { GRADE_NAME, RARITY_NAME, TARGET_NAME, type Grade, type Character, type 
 import { EQUIP_BASES, EQUIP_BY_ID, OPTION_POOL, OPTION_SLOTS, POTIONS, MAX_POTIONS, RARITY_MULT, TIER_INFO, refineGoldCost, refineStoneCost, rollOption, rollLine, rollLines, convertCritLines, POT_NAME, POT_UP, POT_PITY, addRuneCost } from '../data/items';
 import { MAX_FLOOR, MONSTERS, floorName, regionOf, zoneOf } from '../data/monsters';
 import { R4, abyssLevel, r4Reward, r4Slot, r4Today, type R4BossId, type R4Diff } from '../data/raid4';
+import { GEM_EXCHANGES, SUPPLY_QUEST_GROUPS, REPEAT_QUESTS, supplyRewardText, type QuestSupplies, type SupplyQuest, type SupplyQuestKind } from '../data/questRewards';
 import { CHESTS, MISSIONS, dRewardText, type DReward } from '../data/missions';
 import { CRAFT_COST, MYTH_CRAFT_COST, MYTH_SET, RAID_CRAFT_COST, RAID_SET } from '../data/sets';
 import { DAILY_BY_ID, DAILY_LIMIT, DAILY_STAGES, dailyAvailable, dailyReward, kstDate, type DailyDef } from '../data/daily';
@@ -21,6 +22,7 @@ import { ACHS, ACH_BY_ID, ACH_MS, ACH_REWARD, achPoints, achReady, titleMods, un
 import { EGG_PRICE, PET_BY_ID, PET_EVO_GOLD, PET_GRADE_NAME, PET_MAX_STARS, hatch, petMods, petName, petSellPrice, petValue, type Pet } from '../data/pets';
 import { charPower, partyPower } from '../core/power';
 import { JOBS, jobAtLevel, s2JobOf } from '../data/jobs';
+import { LEGEND_DRAW_LIMIT, SKILL_CARD_BY_ID, SKILL_CARD_ODDS, SKILL_CARDS, SKILL_GRADES, skillCardOpen } from '../data/skillCards';
 import { S2_SKILLS, SKILL_PRESETS } from '../data/s2skills';
 import { GROWTH_BY_KEY, GROWTH_SCALE, growthBandLimit, growthBuy, growthMods, type GrowthKey } from '../data/growth';
 import { SKILLS } from '../data/skills';
@@ -32,6 +34,12 @@ import { rowOf } from '../core/combat';
 import { diagnose, type Report } from '../core/report';
 
 export const SAVE_VERSION = 1;
+
+interface SupplyQuestPeriod {
+  key: string;
+  baseline: Record<string, number>;
+  claimed: string[];
+}
 
 export interface GameState {
   v: number;
@@ -111,6 +119,13 @@ export interface GameState {
   cnt?: Record<string, number>;
   questIdx?: number;
   s2GuideIdx?: number;
+  petTickets?: number;
+  petLegendMisses?: number;
+  supplyProgress?: {
+    repeat: { index: number; used: Partial<Record<SupplyQuest['key'], number>> };
+    daily: SupplyQuestPeriod;
+    weekly: SupplyQuestPeriod;
+  };
   weeklyCoffinsEarned?: number;
   tower?: { best: number; claimed: number };
   /** 카드 던전 (구 균열) 오늘 입장 횟수 */
@@ -148,7 +163,6 @@ const START_WEAPON: Record<BaseJob, string> = { warrior: 'w_sword1', mage: 'w_st
 export const GEM_START = 300;
 /** 보석 얻는 곳: 처음 깬 층 보스 · 지역 보스, 목표(퀘스트) · 업적 단계, 일일 던전 */
 export const GEM_GAIN = { floorBoss: 5, zoneBoss: 30, quest: 30, ach: 20, daily: 10 };
-export const GACHA_COST: Record<1 | 10 | 30, number> = { 1: 10, 10: 95, 30: 270 };
 export const GACHA_MAX = 20;
 /** 램프 진급까지 필요한 사용 횟수 (Lv1 100회 → Lv19 1만 회, 버섯커 키우기식 급증) */
 const GACHA_NEED = [100, 150, 250, 400, 600, 800, 1000, 1300, 1600, 2000, 2500, 3000, 3600, 4200, 5000, 6000, 7000, 8500, 10000];
@@ -298,6 +312,7 @@ export const dailyOpen = (s: GameState, d: DailyDef) => dailyAvailable(d, S2_OPE
 export const stageOpen = (s: GameState, d: DailyDef, k: number) => Number.isInteger(k) && k >= 1 && k <= DAILY_STAGES && dailyOpen(s, d) && (k === 1 || (s.daily.cleared[d.id] ?? 0) >= k - 1);
 export const bump = (s: GameState, k: string, n = 1) => {
   s.cnt ??= {};
+  if ((k === 'huntKill' || k === 'growth' || k === 'dailyClear' || k === 'skillDraw' || k === 'petDraw') && supplyQuestsUnlocked(s)) syncSupplyProgress(s);
   // 날짜가 바뀐 뒤 첫 행동이면 일일 미션 기준을 먼저 잡음 (오늘 한 것부터 셈)
   if (s.dm?.date !== kstDate()) s.dm = { date: kstDate(), base: { ...s.cnt }, chests: [] };
   s.cnt[k] = (s.cnt[k] ?? 0) + n;
@@ -333,6 +348,7 @@ export function sweepDaily(s: GameState, id: string, stage: number): Result {
     for (const c of party) { const lv = c.level; gainExp(c, each); syncSkillSlots(c); if (c.level > lv) ups.push(`${c.name} Lv.${c.level}`); }
   }
   const parts = [r.books && `스킬 책 ${r.books}권`, r.coffins && `석관 ${r.coffins}개`, r.gold && `골드 ${r.gold.toLocaleString('ko-KR')}`, r.exp && `경험치 ${r.exp.toLocaleString('ko-KR')}`, r.stones && `강화석 ${r.stones}`, r.blessings && `축복 ${r.blessings}`, r.refineStones && `제련석 ${r.refineStones}`, r.cores && `핵 ${r.cores}`, r.runes && `고대 룬석 ${r.runes}`].filter(Boolean);
+  bump(s, 'dailyClear');
   news(s, `${d.name} ${stage}단계 소탕: ${parts.join(', ')}`);
   bump(s, 'daily');
   return { ok: true, msg: `소탕 완료! ${parts.join(' · ')}${ups.length ? ` · ${ups.join(', ')}` : ''}` };
@@ -452,7 +468,7 @@ export function aiCompanion(me: Character, base: BaseJob, i: number): Character 
   c.uid = `ai_${i}_${base}`; c.isHero = false;
   c.jobId = jobAtLevel(base, [1, 20, 50, 70, 90][t - 1]);
   c.name = `용병 ${JOBS[c.jobId].name}`;
-  c.skillSlots = []; c.skillLv = {}; delete c.skillCopies; delete c.skillDrawStreak; syncSkillSlots(c);
+  c.skillSlots = []; c.skillLv = {}; delete c.skillCopies; delete c.skillDrawStreak; delete c.skillLegendMisses; syncSkillSlots(c);
   return c;
 }
 export const statePower = (s: GameState) => partyPower(partyChars(s), petPartyMods(s));
@@ -495,13 +511,24 @@ export function sellPetsUpTo(s: GameState, grade: Grade): Result {
   return { ok: true, msg: `${list.length}마리를 보냈어요 · +${fmtG(gold)}G` };
 }
 export let lastHatch: { kind: string; grade: Grade }[] = [];
-export function buyEggs(s: GameState, n: number): Result {
+export function buyEggs(s: GameState, n: number, useTickets = false): Result {
+  if (n !== 1 && n !== 10) return fail('소환 횟수를 확인해 주세요');
   const cost = EGG_PRICE * n;
-  if (s.gold < cost) return fail('골드가 부족합니다');
-  s.gold -= cost;
+  if (useTickets) {
+    if (!supplyQuestsUnlocked(s) || (s.petTickets ?? 0) < n) return fail('펫 소환권이 부족해요');
+    s.petTickets = (s.petTickets ?? 0) - n;
+  } else {
+    if (s.gold < cost) return fail('골드가 부족합니다');
+    s.gold -= cost;
+  }
   const r = rngOf(s);
   const before = s.pets.length;
-  const got = Array.from({ length: n }, () => addPet(s, hatch(r)));
+  const got = Array.from({ length: n }, () => {
+    const pet = hatch(r, useTickets && (s.petLegendMisses ?? 0) >= LEGEND_DRAW_LIMIT - 1 ? 5 : 1);
+    if (useTickets) s.petLegendMisses = pet.grade === 5 ? 0 : (s.petLegendMisses ?? 0) + 1;
+    return addPet(s, pet);
+  });
+  if (useTickets) bump(s, 'petDraw', n);
   const merged = before + n - s.pets.length;
   const best = got.reduce((a, b) => (b.grade > a.grade ? b : a));
   lastHatch = got.map((p) => ({ kind: p.kind, grade: p.grade }));
@@ -902,34 +929,50 @@ export const SKILL_LV_MAX = 10;
 /** lv → lv+1에 드는 스킬 책 */
 export const skillLvCost = (lv: number) => lv;
 export const SKILL_DRAW_PITY = 5;
-export const skillDrawPool = (c: Character) => eligibleSkills(c)
-  .filter((id) => S2_SKILLS[id] && (c.skillLv?.[id] ?? 1) < SKILL_LV_MAX);
+export const skillDrawPool = (c: Character) => SKILL_CARDS[JOBS[c.jobId].base];
 
-export interface SkillPull { id: string; copies: number; learned: boolean }
+export interface SkillPull { id: string; copies: number; learned: boolean; stones: number }
 export function drawSkills(s: GameState, uid: string, count: number): Result & { pulls?: SkillPull[] } {
   const c = byUid(s, uid);
   if (!c?.skillCopies) return fail('스킬 소환을 사용할 수 없어요');
   if (count !== 1 && count !== 10) return fail('소환 횟수를 확인해 주세요');
   if ((s.skillBooks ?? 0) < count) return fail(`스킬 책이 ${count}권 필요해요`);
-  const pool = skillDrawPool(c);
-  if (!pool.length) return fail('현재 소환 가능한 스킬을 모두 최대 레벨까지 올렸어요');
-  const owned = c.skillCopies, rng = rngOf(s);
+  const pool = skillDrawPool(c), owned = c.skillCopies, rng = rngOf(s);
   const pulls = new Map<string, SkillPull>();
   s.skillBooks = (s.skillBooks ?? 0) - count;
   for (let i = 0; i < count; i++) {
-    const fresh = pool.filter((id) => owned[id] === undefined);
-    const streak: number = c.skillDrawStreak ?? 0;
-    const id = rng.pick(fresh.length && streak >= SKILL_DRAW_PITY - 1 ? fresh : pool);
+    const misses: number = c.skillLegendMisses ?? 0;
+    const legendaryDue = misses >= LEGEND_DRAW_LIMIT - 1;
+    const fresh = pool.filter(({ id }) => owned[id] === undefined);
+    const noveltyDue = fresh.length > 0 && (c.skillDrawStreak ?? 0) >= SKILL_DRAW_PITY - 1;
+    const candidates = legendaryDue ? pool.filter((card) => card.grade === 5) : noveltyDue ? fresh : pool;
+    const grades = SKILL_GRADES.filter((grade) => candidates.some((card) => card.grade === grade));
+    const grade = rng.weighted(grades, (g) => SKILL_CARD_ODDS[g]);
+    const sameGrade = candidates.filter((card) => card.grade === grade);
+    const useful = sameGrade.filter(({ id }) => (c.skillLv?.[id] ?? 1) < SKILL_LV_MAX);
+    const { id } = rng.pick(useful.length ? useful : sameGrade);
     const learned = owned[id] === undefined;
+    const maxed = !learned && (c.skillLv?.[id] ?? 1) >= SKILL_LV_MAX;
     if (learned) owned[id] = 0;
+    else if (maxed) s.stones++;
     else owned[id]++;
-    c.skillDrawStreak = learned ? 0 : Math.min(SKILL_DRAW_PITY - 1, streak + 1);
+    c.skillLegendMisses = grade === 5 ? 0 : misses + 1;
+    c.skillDrawStreak = learned ? 0 : Math.min(SKILL_DRAW_PITY - 1, (c.skillDrawStreak ?? 0) + 1);
     const prev = pulls.get(id);
-    pulls.set(id, { id, learned: learned || !!prev?.learned, copies: (prev?.copies ?? 0) + Number(!learned) });
+    pulls.set(id, {
+      id, learned: learned || !!prev?.learned,
+      copies: (prev?.copies ?? 0) + Number(!learned && !maxed),
+      stones: (prev?.stones ?? 0) + Number(maxed),
+    });
   }
   bump(s, 'skillDraw', count);
   syncSkillSlots(c);
   return { ok: true, pulls: [...pulls.values()] };
+}
+
+export function skillCardReady(c: Character, id: string): boolean {
+  const card = SKILL_CARD_BY_ID[id], job = JOBS[c.jobId];
+  return !!card && skillDrawPool(c).includes(card) && c.skillCopies?.[id] !== undefined && skillCardOpen(card, job.tier, c.level);
 }
 
 export function canLevelSkill(s: GameState, c: Character, id: string): boolean {
@@ -942,7 +985,7 @@ function grantBooks(s: GameState, n: number) { if (n > 0) s.skillBooks = (s.skil
 export function levelSkill(s: GameState, uid: string, skillId: string): Result {
   const c = byUid(s, uid);
   if (!c) return fail('캐릭터를 찾을 수 없습니다');
-  if (!unlockedSkills(c).includes(skillId)) return fail('아직 배우지 않은 스킬이에요');
+  if (c.skillCopies ? !skillCardReady(c, skillId) : !unlockedSkills(c).includes(skillId)) return fail('아직 사용할 수 없는 스킬이에요');
   const lv = c.skillLv?.[skillId] ?? 1;
   if (lv >= SKILL_LV_MAX) return fail('이미 최대 레벨이에요');
   const cost = skillLvCost(lv);
@@ -950,14 +993,15 @@ export function levelSkill(s: GameState, uid: string, skillId: string): Result {
   if (c.skillCopies) c.skillCopies[skillId] -= cost;
   else s.skillBooks = (s.skillBooks ?? 0) - cost;
   c.skillLv = { ...c.skillLv, [skillId]: lv + 1 };
-  return { ok: true, msg: `${SKILLS[skillId].name} Lv.${lv + 1}` };
+  return { ok: true, msg: `${SKILL_CARD_BY_ID[skillId]?.name ?? SKILLS[skillId].name} Lv.${lv + 1}` };
 }
 
 export function levelAllSkills(s: GameState, uid: string): Result {
   const c = byUid(s, uid);
   if (!c?.skillCopies) return fail('일괄 강화를 사용할 수 없어요');
   let upgraded = 0;
-  for (const id of unlockedSkills(c)) {
+  for (const { id } of skillDrawPool(c)) {
+    if (!skillCardReady(c, id)) continue;
     while (canLevelSkill(s, c, id)) {
       const result = levelSkill(s, uid, id);
       if (!result.ok) return result;
@@ -1219,7 +1263,10 @@ export function finishExpedition(s: GameState, ex: Expedition): ExpeditionSummar
   s.mythEss = (s.mythEss ?? 0) + (ex.loot.ess ?? 0);
   if (!ex.settings.multi) s.cardPacks = (s.cardPacks ?? 0) + (ex.loot.cardPacks ?? 0);
   if (ex.goblins) bump(s, 'goblin', ex.goblins);
-  if (ex.kills) bump(s, 'kill', ex.kills);
+  if (ex.kills) {
+    bump(s, 'kill', ex.kills);
+    if (ex.settings.hunt) bump(s, 'huntKill', ex.kills);
+  }
   if (ex.bossesKilled.length) bump(s, 'boss', ex.bossesKilled.length);
   if (ex.loot.gold > 0) bump(s, 'goldEarn', ex.loot.gold);
   s.shards += ex.loot.shards;
@@ -1238,6 +1285,7 @@ export function finishExpedition(s: GameState, ex: Expedition): ExpeditionSummar
   const coffins = dailyBonus?.coffins ?? 0;
   if (coffins) s.lamp = (s.lamp ?? 0) + coffins;
   if (dly && won) {
+    bump(s, 'dailyClear');
     const st = dailyState(s);
     st.used[dly.id] = (st.used[dly.id] ?? 0) + 1;
     st.cleared[dly.id] = Math.max(st.cleared[dly.id] ?? 0, dly.stage);
@@ -1461,10 +1509,77 @@ export function claimQuest(s: GameState, season2 = false): Result {
   s.gold += r.gold ?? 0; s.stones += r.stones ?? 0; s.blessings += r.blessings ?? 0; s.refineStones += r.refineStones ?? 0; s.cores += r.cores ?? 0;
   let extra = '';
   if (r.egg) { const p = addPet(s, hatch(rngOf(s), r.egg as Grade)); extra = ` · ${PET_GRADE_NAME[p.grade]} ${PET_BY_ID[p.kind].name} 부화!`; }
-  if (season2) s.s2GuideIdx = (s.s2GuideIdx ?? 0) + 1;
-  else s.questIdx = (s.questIdx ?? 0) + 1;
+  if (season2) {
+    s.s2GuideIdx = (s.s2GuideIdx ?? 0) + 1;
+    if (supplyQuestsUnlocked(s)) syncSupplyProgress(s);
+  } else s.questIdx = (s.questIdx ?? 0) + 1;
   s.gems = (s.gems ?? 0) + GEM_GAIN.quest;
   return { ok: true, msg: `목표 달성 보상: ${rewardText(r)} · 보석 ${GEM_GAIN.quest}${extra}` };
+}
+
+export const supplyQuestsUnlocked = (s: GameState) => (s.s2GuideIdx ?? 0) >= S2_GUIDE.length;
+
+function syncSupplyProgress(s: GameState, now = Date.now()) {
+  const day = kstDate(now), week = String(raidWeek(now));
+  const period = (key: string): SupplyQuestPeriod => ({ key, baseline: { ...s.cnt }, claimed: [] });
+  const progress = s.supplyProgress ??= {
+    repeat: {
+      index: 0,
+      used: Object.fromEntries(REPEAT_QUESTS.map(({ key }) => [key, s.cnt?.[key] ?? 0])),
+    },
+    daily: period(day), weekly: period(week),
+  };
+  if (progress.daily.key !== day) progress.daily = period(day);
+  if (progress.weekly.key !== week) progress.weekly = period(week);
+  return progress;
+}
+
+export function supplyQuestList(s: GameState, kind: SupplyQuestKind, now = Date.now()) {
+  if (!supplyQuestsUnlocked(s)) return [];
+  const state = syncSupplyProgress(s, now);
+  const repeat = kind === 'repeat';
+  const quests = repeat ? [REPEAT_QUESTS[state.repeat.index % REPEAT_QUESTS.length]] : SUPPLY_QUEST_GROUPS[kind];
+  return quests.map((quest) => {
+    const baseline = (repeat ? state.repeat.used[quest.key] : state[kind].baseline[quest.key]) ?? 0;
+    const done = Math.min(quest.need, Math.max(0, (s.cnt?.[quest.key] ?? 0) - baseline));
+    const claimed = !repeat && state[kind].claimed.includes(quest.id);
+    const reward = { ...quest.reward };
+    if (reward.gold) reward.gold = Math.round(reward.gold * priceMult(s));
+    return { ...quest, reward, done, claimed, ready: done >= quest.need && !claimed };
+  });
+}
+
+function grantSupplies(s: GameState, r: QuestSupplies) {
+  s.gold += r.gold ?? 0;
+  s.gems = (s.gems ?? 0) + (r.gems ?? 0);
+  s.lamp = (s.lamp ?? 0) + (r.coffins ?? 0);
+  s.stones += r.stones ?? 0;
+  s.blessings += r.blessings ?? 0;
+  s.petTickets = (s.petTickets ?? 0) + (r.petTickets ?? 0);
+  grantBooks(s, r.skillBooks ?? 0);
+}
+
+export function claimSupplyQuest(s: GameState, kind: SupplyQuestKind, id: string, now = Date.now()): Result {
+  if (!supplyQuestsUnlocked(s)) return fail('초반 가이드를 먼저 완료해 주세요');
+  const quest = supplyQuestList(s, kind, now).find((entry) => entry.id === id);
+  if (!quest?.ready) return fail(quest?.claimed ? '이미 받은 보상이에요' : '퀘스트를 완료한 뒤 받아 주세요');
+  const state = syncSupplyProgress(s, now);
+  if (kind === 'repeat') {
+    state.repeat.index++;
+    state.repeat.used[quest.key] = (state.repeat.used[quest.key] ?? 0) + quest.need;
+  } else state[kind].claimed.push(id);
+  grantSupplies(s, quest.reward);
+  return { ok: true, msg: `퀘스트 보상 · ${supplyRewardText(quest.reward)}` };
+}
+
+export function exchangeGems(s: GameState, id: string): Result {
+  if (!supplyQuestsUnlocked(s)) return fail('초반 가이드를 먼저 완료해 주세요');
+  const trade = GEM_EXCHANGES.find((choice) => choice.id === id);
+  if (!trade) return fail('교환할 보상을 확인해 주세요');
+  if ((s.gems ?? 0) < trade.price) return fail('다이아가 부족해요');
+  s.gems = (s.gems ?? 0) - trade.price;
+  grantSupplies(s, trade.reward);
+  return { ok: true, msg: `다이아 교환 · ${supplyRewardText(trade.reward)}` };
 }
 
 /** 전직할 수 있는 단원 */

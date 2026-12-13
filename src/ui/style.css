@@ -2001,3 +2001,35 @@ body.shellon:not(.titleon) .bgmbox:focus-within input { pointer-events: auto; }
   image-rendering:pixelated; border:1px solid #8a6a2a;
 }
 .skill-altar-display .ski:nth-child(2) { width:36px; height:36px; border-color:#c8a040; }
+
+.supply-head,.supply-links { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.supply-head { justify-content:space-between; }
+.supply-head b { color:var(--gold); }
+.supply-tabs button { position:relative; }
+.supply-dot {
+  display:inline-block; vertical-align:middle; width:6px; height:6px;
+  margin-left:3px; background:#ffd072; border-radius:50%;
+}
+.supply-list { display:grid; gap:4px; }
+.supply-list .supply-quest {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px;
+  margin:0; padding:7px 8px;
+}
+.supply-quest p { margin:2px 0 0; }
+.supply-progress { display:flex; align-items:center; gap:7px; margin:2px 0; font-size:11px; }
+.supply-progress progress { flex:1; width:0; height:8px; accent-color:var(--gold); }
+.supply-progress span { font-variant-numeric:tabular-nums; }
+.supply-board .supply-links { margin-top:8px; }
+
+.legend-meter {
+  display:flex; align-items:center; gap:8px;
+  margin:6px 0; color:var(--gold); font-size:11px;
+}
+.legend-meter progress { min-width:24px; flex:1; height:8px; accent-color:var(--gold); }
+.skill-kind-tabs { margin:4px 0 6px; }
+.skill-card.r1b { border-color:#817287; }
+.skill-card.r2b { border-color:#5aa85a; }
+.skill-card.r3b { border-color:#4a8ad8; }
+.skill-card.r4b { border-color:#a85ad8; }
+.skill-card.r5b { border-color:#cb9846; }
+.skill-card.equipped { outline:1px solid var(--gold); outline-offset:-2px; }

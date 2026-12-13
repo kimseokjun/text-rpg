@@ -26,7 +26,7 @@ import { GROWTH_BY_KEY, GROWTH_SCALE, growthBandLimit, growthBuy, growthMods, ty
 import { SKILLS } from '../data/skills';
 import { AWAKEN_COST, CARD_BY_ID, CARD_SETS, DECK_SIZE, cardValue, MAX_AWAKEN, cardMods, openPack, type OwnedCard } from '../data/cards';
 import { MERC_BY_ID } from '../data/mercenaries';
-import { QUESTS, rewardText, type QuestView, type QuestReward } from '../data/quests';
+import { QUESTS, S2_GUIDE, rewardText, type QuestView, type QuestReward } from '../data/quests';
 import { TOWER_UNLOCK, towerGimmick, towerReward } from '../data/tower';
 import { rowOf } from '../core/combat';
 import { diagnose, type Report } from '../core/report';
@@ -110,6 +110,7 @@ export interface GameState {
   cardPacks?: number;
   cnt?: Record<string, number>;
   questIdx?: number;
+  s2GuideIdx?: number;
   tower?: { best: number; claimed: number };
   /** 카드 던전 (구 균열) 오늘 입장 횟수 */
   cardDun?: { date: string; used: number };
@@ -1351,10 +1352,16 @@ export function questView(s: GameState): QuestView {
     maxFloor: s.maxFloor, partySize: s.party.length, maxEnh: eq.reduce((a, e) => Math.max(a, e.enhance), 0),
     maxTier: s.roster.reduce((a, c) => Math.max(a, JOBS[c.jobId].tier), 1), potions: Object.values(s.potions).reduce((a, b) => a + b, 0) + (s.cnt?.potionBuy ?? 0),
     pets: s.pets.length, cnt: s.cnt ?? {}, towerBest: s.tower?.best ?? 0,
+    growthLevels: Object.values(s.growth ?? {}).reduce((sum, level) => sum + level, 0),
+    archiveCleared: (s.daily?.cleared.archive ?? 0) > 0,
+    cryptCleared: (s.daily?.cleared.crypt ?? 0) > 0,
+    skillRaised: s.roster.some((c) => Object.values(c.skillLv ?? {}).some((level) => level > 1)),
+    coffinsOpened: s.gacha?.total ?? 0,
   };
 }
 const allEquipsOf = (s: GameState) => [...s.inventory, ...s.roster.flatMap((c) => Object.values(c.equipment).filter(Boolean) as Equip[])];
-export const currentQuest = (s: GameState) => {
+export const currentQuest = (s: GameState, season2 = false) => {
+  if (season2) return S2_GUIDE[s.s2GuideIdx ?? 0];
   // 시즌 2: 아직 닫힌 콘텐츠가 필요한 목표는 건너뜀
   let i = s.questIdx ?? 0;
   while (QUESTS[i] && !questOpen(QUESTS[i].id)) i++;
@@ -1362,18 +1369,24 @@ export const currentQuest = (s: GameState) => {
   return QUESTS[i];
 };
 /** 지금 목표 순번 / 열린 목표 수 */
-export const questProgress = (s: GameState) => { const open = QUESTS.filter((q) => questOpen(q.id)); const q = currentQuest(s); return { n: q ? open.indexOf(q) + 1 : open.length, total: open.length }; };
+export const questProgress = (s: GameState, season2 = false) => {
+  if (season2) return { n: Math.min((s.s2GuideIdx ?? 0) + 1, S2_GUIDE.length), total: S2_GUIDE.length };
+  const open = QUESTS.filter((q) => questOpen(q.id));
+  const q = currentQuest(s);
+  return { n: q ? open.indexOf(q) + 1 : open.length, total: open.length };
+};
 /** 목표 골드 보상은 숫자 배율만큼 (받을 때 기준) */
 export const questReward = (s: GameState, r: QuestReward): QuestReward => (r.gold ? { ...r, gold: Math.round(r.gold * priceMult(s)) } : r);
-export function claimQuest(s: GameState): Result {
-  const q = currentQuest(s);
+export function claimQuest(s: GameState, season2 = false): Result {
+  const q = currentQuest(s, season2);
   if (!q) return fail('모든 목표를 달성했어요');
   if (!q.done(questView(s))) return fail('아직 달성하지 않았어요');
   const r = questReward(s, q.reward);
   s.gold += r.gold ?? 0; s.stones += r.stones ?? 0; s.blessings += r.blessings ?? 0; s.refineStones += r.refineStones ?? 0; s.cores += r.cores ?? 0;
   let extra = '';
   if (r.egg) { const p = addPet(s, hatch(rngOf(s), r.egg as Grade)); extra = ` · ${PET_GRADE_NAME[p.grade]} ${PET_BY_ID[p.kind].name} 부화!`; }
-  s.questIdx = (s.questIdx ?? 0) + 1;
+  if (season2) s.s2GuideIdx = (s.s2GuideIdx ?? 0) + 1;
+  else s.questIdx = (s.questIdx ?? 0) + 1;
   s.gems = (s.gems ?? 0) + GEM_GAIN.quest;
   return { ok: true, msg: `목표 달성 보상: ${rewardText(r)} · 보석 ${GEM_GAIN.quest}${extra}` };
 }

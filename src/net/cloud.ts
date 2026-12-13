@@ -106,6 +106,15 @@ export async function pushRank(r: { power: number; tower_best: number; raid_best
   if (!sb || !session) return;
   await sb.from(S2TEST ? 's2_ranks' : 'ranks').upsert({ user_id: session.user.id, ...r });
 }
+export async function fetchHourlyHall(): Promise<{
+  top: Array<Pick<RankRow, 'username' | 'power'> & { place: number; is_me: boolean }>;
+  mine: number | null;
+  updated_at: string | null;
+} | null> {
+  if (!sb || !session) return null;
+  const { data, error } = await sb.rpc('s2_hall_hourly_ranks');
+  return error ? null : data;
+}
 export async function fetchRanks(kind: RankKind, raidWeek: number): Promise<{ top: RankRow[]; mine: number | null } | null> {
   if (!sb) return null;
   let q = sb.from(S2TEST ? 's2_ranks' : 'ranks').select('username, power, tower_best, raid_best, max_floor').gt(kind, 0).order(kind, { ascending: false }).limit(50);

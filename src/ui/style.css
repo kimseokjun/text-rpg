@@ -1844,3 +1844,23 @@ body.shellon:not(.titleon) .bgmbox:focus-within input { pointer-events: auto; }
   .dungeon-card { padding-left:51px; }
   .dungeon-art { left:-8px; }
 }
+
+.homeq .quest.slim .guide-action { flex:0 0 auto; }
+@media (max-width:420px) {
+  .homeq .quest.slim.s2-guide .qrw { display:none; }
+}
+
+.hall-podium {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px;
+  list-style:none; margin:10px 0 12px; padding:0;
+}
+.hall-medal {
+  display:grid; align-content:start; gap:5px; text-align:center;
+  padding:8px 4px; border:1px solid currentColor; background:#211925;
+}
+.hall-medal-1 { color:#f5c542; background:#30231e; }
+.hall-medal-2 { color:#c9d1d9; }
+.hall-medal-3 { color:#d99b67; }
+.hall-medal-player { display:grid; gap:2px; color:var(--text); overflow-wrap:anywhere; }
+.hall-medal-player span { font-size:12px; color:var(--gold); }
+.hall-medal-player.me { outline:1px solid var(--gold); }

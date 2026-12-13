@@ -276,6 +276,7 @@ async function logout() {
       return;
     }
     stopSocial();
+    hourlyHall = null; hourlyHallAt = 0;
     S = null; lastSave = null; modal = null; screen = 'title';
     entryFailed = false; authMode = 'login'; authErr = '';
     lampAuto = false; lampResume = false; clearTimeout(lampT);
@@ -509,12 +510,13 @@ const SIGN_ICON: Record<string, () => string> = {
 };
 function questPanel() {
   const s = S!;
-  const q = G.currentQuest(s);
-  const qp = G.questProgress(s);
+  const q = G.currentQuest(s, Cloud.S2TEST);
+  const qp = G.questProgress(s, Cloud.S2TEST);
+  if (!q && Cloud.S2TEST) return '';
   if (!q) return `<div class="quest done"><b>🏆 모든 목표 달성!</b> <span class="small mute">이제 무한 탑 기록과 레이드에 도전하세요.</span></div>`;
   const ok = q.done(G.questView(s));
-  return `<div class="quest slim ${ok ? 'ready' : ''}" title="${esc(q.hint ?? '')}"><span class="small mute">목표 ${qp.n}/${qp.total}</span><b>${ok ? '✔ ' : ''}${esc(q.title)}</b><span class="small mute qrw">${esc(rewardText(G.questReward(s, q.reward)))}</span>
-    ${ok ? `<button class="btn sm" data-a="claimQuest">보상 받기</button>` : ''}</div>`;
+  return `<div class="quest slim ${Cloud.S2TEST ? 's2-guide' : ''} ${ok ? 'ready' : ''}" title="${esc(q.hint ?? '')}"><span class="small mute">목표 ${qp.n}/${qp.total}</span><b>${ok ? '✔ ' : ''}${esc(q.title)}</b><span class="small mute qrw">${esc(rewardText(G.questReward(s, q.reward)))}</span>
+    ${ok ? `<button class="btn sm guide-action" data-a="claimQuest">보상 받기</button>` : q.route ? `<button class="btn sm ghost guide-action" data-a="guideRoute" data-v="${q.route}">이동</button>` : ''}</div>`;
 }
 /** 오늘의 할 일: 파견 보상 + 일일 미션 */
 let todoOpen = false;
@@ -552,11 +554,11 @@ function viewTown() {
     ['cards', '카드 보관함', `신비 카드 ${Object.keys(s.cards ?? {}).length}/${CARDS.length}${s.cardPacks ? ` · 팩 ${s.cardPacks}개` : ''}`],
     ['pets', '펫 우리', G.activePet(s) ? `${PET_BY_ID[G.activePet(s)!.kind].name} 동행 · ${s.pets.length}마리` : `펫 알 ${fmt(EGG_PRICE)}G`],
     // 시즌 2: 마을 광장 없음
-    ['avatar', '꾸미기', '내 모습 꾸미기 · 망토·오라·날개'],
+    ...(!Cloud.S2TEST ? [['avatar', '꾸미기', '내 모습 꾸미기 · 망토·오라·날개'] as [string, string, string]] : []),
     ['ach', '업적', (() => { const n = G.achReadyCount(s); return `점수 ${achPoints(s)}${n ? ` · 🎁 받을 보상 ${n}` : ''}${s.title ? ` · 「${esc(TITLE_BY_ID[s.title]?.name ?? '')}」` : ''}`; })()],
     ['shop', '잡화점', `물약 ${Object.values(s.potions).reduce((a, b) => a + b, 0)}개 보유`],
     ['storage', '창고', `${mailbox.length ? `📮 우편 ${mailbox.length}개 · ` : ''}장비 ${allEquips().length}개 · 재료 보기`],
-    ...(CLOUD ? [['rank', '명예의 전당', '무한 탑 · 전투력 · 레이드 순위'] as [string, string, string]] : []),
+    ...(CLOUD ? [['rank', '명예의 전당', Cloud.S2TEST ? '전투력 순위 · 매시 정각 갱신' : '무한 탑 · 전투력 · 레이드 순위'] as [string, string, string]] : []),
     ...(CLOUD ? [['feedback', '개선 요청', '버그 · 밸런스 · 불편한 점 보내기'] as [string, string, string]] : []),
     ...(CLOUD && Cloud.isAdmin ? [['admin', '관리자', '회원 · 활동 로그 · 채팅 · 지급'] as [string, string, string]] : []),
   ];
@@ -1278,6 +1280,48 @@ function startRaidRun() {
 
 const unlockShort = (f: number) => `${regionOf(f).name.includes('성') ? '성' : '숲'} ${localFloor(f)}층`;
 
+let hourlyHall: Awaited<ReturnType<typeof Cloud.fetchHourlyHall>> = null;
+let hourlyHallAt = 0;
+async function loadHourlyHall(force = false) {
+  if (rankLoading || (!force && Date.now() - hourlyHallAt < 30000)) return;
+  hourlyHallAt = Date.now();
+  rankLoading = true;
+  render();
+  const owner = Cloud.session?.user.id;
+  const result = await Cloud.fetchHourlyHall();
+  rankLoading = false;
+  if (Cloud.session?.user.id !== owner) return;
+  if (result) hourlyHall = result;
+  else if (force) toast('랭킹을 불러오지 못했어요', true);
+  if (screen === 'rank') render();
+}
+if (CLOUD && Cloud.S2TEST) {
+  window.setInterval(() => {
+    if (screen === 'rank' && !document.hidden) void loadHourlyHall();
+  }, 30000);
+}
+
+function viewHourlyHall() {
+  const updated = hourlyHall?.updated_at;
+  const time = updated ? new Date(updated).toLocaleTimeString('ko-KR', {
+    timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit',
+  }) : '';
+  const topTen = (hourlyHall?.top ?? []).filter((row) => row.place <= 10);
+  const podium = [1, 2, 3].map((place) => {
+    const players = topTen.filter((row) => row.place === place);
+    return `<li class="hall-medal hall-medal-${place}"><b>${place}위</b>
+      ${players.length ? players.map((row) => `<div class="hall-medal-player ${row.is_me ? 'me' : ''}"><b>${esc(row.username)}</b><span>${fmt(row.power)}</span></div>`).join('') : '<span class="mute">기록 없음</span>'}</li>`;
+  }).join('');
+  const rows = topTen.filter((row) => row.place > 3).map((row) =>
+    `<li class="${row.is_me ? 'me' : ''}"><span class="rk">${row.place}</span><b>${esc(row.username)}</b><span class="rv">${fmt(row.power)}</span></li>`
+  ).join('');
+  return `<div class="wrap">${backBtn()}<h2>명예의 전당</h2>
+    <p class="small mute">전투력 순위 · 매시 정각 갱신${time ? ` · 마지막 갱신 ${time}` : ''}
+      · 내 순위 <b>${hourlyHall?.mine ? `${hourlyHall.mine}위` : '기록 없음'}</b>
+      <button class="btn ghost sm" data-a="rankRefresh" ${rankLoading ? 'disabled' : ''}>${rankLoading ? '불러오는 중…' : '새로고침'}</button></p>
+    ${topTen.length ? `<ol class="hall-podium" aria-label="1위부터 3위">${podium}</ol>${rows ? `<ol class="ranklist" aria-label="4위부터 10위">${rows}</ol>` : ''}` : `<p class="mute">${rankLoading ? '불러오는 중…' : hourlyHall ? '아직 기록이 없어요.' : '전투력 순위를 불러오지 못했어요.'}</p>`}
+  </div>`;
+}
 let rankKind: Cloud.RankKind = 'tower_best';
 let rankData: { kind: string; top: Cloud.RankRow[]; mine: number | null; at: number } | null = null;
 let rankLoading = false;
@@ -1292,6 +1336,7 @@ async function loadRanks(force = false) {
   if (screen === 'rank') render();
 }
 function viewRank() {
+  if (Cloud.S2TEST) return viewHourlyHall();
   const kinds: [Cloud.RankKind, string][] = [['tower_best', '무한 탑'], ['power', '전투력'], ['raid_best', '이번 주 레이드']];
   if (!rankData || rankData.kind !== rankKind) setTimeout(() => loadRanks(), 0);
   const val = (r: Cloud.RankRow) => rankKind === 'tower_best' ? `${r.tower_best}층` : rankKind === 'power' ? fmt(r.power) : fmt(r.raid_best);
@@ -3345,6 +3390,7 @@ function viewCharModal(uid: string, as: 'modal' | 'hero' | 'skills' = 'modal') {
     : `<details class="sec"><summary>Lv.${advLv} ${JOBS[c.jobId].tier + 1}차 전직 미리보기</summary><div class="advs">${advOpts.map((j) => advCard(j, false)).join('')}</div></details>`;
   const ex = [['회피', extra.evade, '%'], ['스킬 데미지', extra.skillDmg, '%'], ['회복량', extra.healPower, '%'], ['받는 피해', extra.dmgTaken, '%']].filter(([, v]) => v).map(([n, v, u]) => `${n} ${Number(v) > 0 ? '+' : ''}${v}${u}`).join(' · ');
   const tabs = (as === 'hero' ? [['equip', '장비'], ['trait', '특성·전직'], ['cos', '꾸미기']] : [['equip', '장비'], ['skill', '스킬'], ['trait', '특성·전직'], ['cos', '꾸미기']]) as [typeof CHAR_TAB, string][];
+  if (Cloud.S2TEST) tabs.splice(tabs.findIndex(([key]) => key === 'cos'), 1);
   const inner = `
     <div class="mhead"><div class="ico">${avatar(c)}</div><div style="flex:1"><h2>${esc(c.name)} ${stars(c.grade)}</h2>
       <div class="mute small"><b class="cp">전투력 ${fmt(charPower(c))}</b> · ${GRADE_NAME[c.grade]} · ${esc(JOBS[c.jobId].name)} · Lv.${c.level}${c.transcend ? ` · 초월 ${c.transcend}/5` : c.awakening ? ` · 각성 ${c.awakening}/5` : ''}${c.transShard ? ` (초월 재료 ${c.transShard}/${TRANSCEND_NEED[c.transcend ?? 0]})` : ''}${merc ? ` · ${esc(merc.desc)}` : ''}</div></div>
@@ -3596,7 +3642,10 @@ function lampPanel() {
       <button class="lxp" data-a="lampOdds" title="석관 레벨별 등급 확률 보기">${g.lv < G.GACHA_MAX ? `<span>석관 Lv.${g.lv}</span><i><i style="width:${pctW(g.exp, need)}"></i></i><small>${g.exp}/${need} · 확률 ▸</small>` : '<span>최대 · 확률 ▸</span>'}</button>
     </div></section>`;
 }
-function homeBits() { return `<div class="homeq">${questPanel()}</div>${lampPanel()}`; }
+function homeBits() {
+  const quest = questPanel();
+  return `${quest ? `<div class="homeq">${quest}</div>` : ''}${lampPanel()}`;
+}
 /** 램프 문지르기: 장비 1개 → 비교 창 (자동이면 알아서 장착·분해) */
 let lampAuto = false, lampT = 0, lampResume = false; // lampResume: 좋은 장비로 잠깐 멈춘 자동 → 고르면 다시
 let coffinOpening = false;
@@ -3825,10 +3874,14 @@ app.addEventListener('click', (ev) => {
     }
     case 'pickJob': { const v = (document.getElementById('heroName') as HTMLInputElement | null)?.value; newJob = d.v as BaseJob; render(); const el = document.getElementById('heroName') as HTMLInputElement | null; if (el && v !== undefined) el.value = v; break; }
     case 'continue': S = lastSave; screen = 'town'; commit(); break;
-    case 'go': selectedDailyId = null; if (d.to === 'forge' && screen === 'raid') forgeSet = RAID_SET;
-      screen = d.to as Screen; modal = null; boardConfirm = null; if (screen === 'gate') gateRegion = null; if (screen === 'duel') { duelLast = null; loadDuelLog(); } render(); window.scrollTo(0, 0); break;
+    case 'go': if (Cloud.S2TEST && (d.to === 'avatar' || d.to === 'plaza')) break; selectedDailyId = null; if (d.to === 'forge' && screen === 'raid') forgeSet = RAID_SET;
+      screen = d.to as Screen; modal = null; boardConfirm = null;
+      if (screen === 'gate') gateRegion = null;
+      if (screen === 'duel') { duelLast = null; loadDuelLog(); }
+      if (screen === 'rank' && Cloud.S2TEST) void loadHourlyHall(true);
+      render(); window.scrollTo(0, 0); break;
     case 'openChar': confirmDismiss = null; charSlot = null; CHAR_TAB = 'equip'; modal = { kind: 'char', uid: d.uid! }; renderModal(); break;
-    case 'charTab': CHAR_TAB = d.v as typeof CHAR_TAB; rr(); break;
+    case 'charTab': if (Cloud.S2TEST && d.v === 'cos') break; CHAR_TAB = d.v as typeof CHAR_TAB; rr(); break;
     case 'charSlot': charSlot = charSlot === d.v ? null : d.v as EquipSlot; rr(); break;
     case 'openSave': modal = { kind: 'save' }; renderModal(); break;
     case 'closeModal': modal = null; render(); break;
@@ -3922,7 +3975,7 @@ app.addEventListener('click', (ev) => {
     case 'authMode': authMode = d.v as 'login' | 'signup'; authErr = ''; render(); break;
     case 'logout': void logout(); break;
     case 'rankKind': rankKind = d.v as Cloud.RankKind; render(); break;
-    case 'rankRefresh': loadRanks(true); break;
+    case 'rankRefresh': if (Cloud.S2TEST) void loadHourlyHall(true); else void loadRanks(true); break;
     case 'chatToggle': chatOpen = !chatOpen; if (chatOpen && chatTab === 'chat') chatUnread = 0; renderChat(); break;
     case 'chatTab': chatTab = d.v as 'chat' | 'friends' | 'online'; if (chatTab === 'chat') chatUnread = 0; renderChat(); break;
     case 'friendAdd': Cloud.requestFriend(d.v!).then(async (e) => { if (e) toast(e, true); else { toast('친구 요청을 보냈어요'); friends = await Cloud.loadFriends(); renderChat(); } }); break;
@@ -4022,7 +4075,16 @@ app.addEventListener('click', (ev) => {
     case 'cardDeck': curAction = 'cardDeck'; commit(G.toggleDeck(s!, d.v!)); break;
     case 'cardAwaken': curAction = 'cardAwaken'; commit(G.awakenCard(s!, d.v!)); break;
     case 'cardOpen': curAction = 'cardOpen'; commit(G.openCardPacks(s!, Number(d.v))); break;
-    case 'claimQuest': commit(G.claimQuest(s!)); break;
+    case 'claimQuest': commit(G.claimQuest(s!, Cloud.S2TEST)); break;
+    case 'guideRoute': {
+      const route = G.currentQuest(s!, Cloud.S2TEST)?.route;
+      if (!route || route !== d.v) break;
+      selectedDailyId = route === 'archive' || route === 'crypt' ? route : null;
+      screen = selectedDailyId ? 'daily' : route === 'training' ? 'training' : route === 'skills' ? 'skills' : 'town';
+      render();
+      if (route === 'coffin') document.querySelector<HTMLButtonElement>('.lamp')?.focus();
+      break;
+    }
     case 'whFilter': whFilter = d.v as WhFilter; render(); break;
     case 'whOpen': whOpen = whOpen === d.e ? null : d.e!; render(); break;
     case 'smithView': smithView = d.v as GroupView; render(); break;

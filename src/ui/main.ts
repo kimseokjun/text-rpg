@@ -1306,14 +1306,20 @@ function viewHourlyHall() {
   const time = updated ? new Date(updated).toLocaleTimeString('ko-KR', {
     timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit',
   }) : '';
-  const rows = hourlyHall?.top.map((row) =>
-    `<li class="${row.is_me ? 'me' : ''}"><span class="rk ${row.place && row.place <= 3 ? `top${row.place}` : ''}">${row.place}</span><b>${esc(row.username)}</b><span class="rv">${fmt(row.power)}</span></li>`
+  const topTen = (hourlyHall?.top ?? []).filter((row) => row.place <= 10);
+  const podium = [1, 2, 3].map((place) => {
+    const players = topTen.filter((row) => row.place === place);
+    return `<li class="hall-medal hall-medal-${place}"><b>${place}위</b>
+      ${players.length ? players.map((row) => `<div class="hall-medal-player ${row.is_me ? 'me' : ''}"><b>${esc(row.username)}</b><span>${fmt(row.power)}</span></div>`).join('') : '<span class="mute">기록 없음</span>'}</li>`;
+  }).join('');
+  const rows = topTen.filter((row) => row.place > 3).map((row) =>
+    `<li class="${row.is_me ? 'me' : ''}"><span class="rk">${row.place}</span><b>${esc(row.username)}</b><span class="rv">${fmt(row.power)}</span></li>`
   ).join('');
   return `<div class="wrap">${backBtn()}<h2>명예의 전당</h2>
     <p class="small mute">전투력 순위 · 매시 정각 갱신${time ? ` · 마지막 갱신 ${time}` : ''}
       · 내 순위 <b>${hourlyHall?.mine ? `${hourlyHall.mine}위` : '기록 없음'}</b>
       <button class="btn ghost sm" data-a="rankRefresh" ${rankLoading ? 'disabled' : ''}>${rankLoading ? '불러오는 중…' : '새로고침'}</button></p>
-    ${rows ? `<ol class="ranklist">${rows}</ol>` : `<p class="mute">${rankLoading ? '불러오는 중…' : hourlyHall ? '아직 기록이 없어요.' : '전투력 순위를 불러오지 못했어요.'}</p>`}
+    ${topTen.length ? `<ol class="hall-podium" aria-label="1위부터 3위">${podium}</ol>${rows ? `<ol class="ranklist" aria-label="4위부터 10위">${rows}</ol>` : ''}` : `<p class="mute">${rankLoading ? '불러오는 중…' : hourlyHall ? '아직 기록이 없어요.' : '전투력 순위를 불러오지 못했어요.'}</p>`}
   </div>`;
 }
 let rankKind: Cloud.RankKind = 'tower_best';

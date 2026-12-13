@@ -52,3 +52,4 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 일일 던전 순차 개방 | Codex | 단계 조건과 잠금 안내 | 검토 대기 | `codex/s2-dungeon-unlock` |
 | 시즌 2 성장·던전 안내와 주간 보스, 스킬 연출 | Codex | 성장 진행도, 단계 보상, 주간 공동 보스, 전투 연출 | 검토 대기 | `codex/s2-weekly-polish` · `codex/s2-weekly-boss-db` |
 | 시즌 2 스킬 소환과 중복 카드 강화 | Codex | 스킬 획득·강화·보관함, 기존 저장 전환 | 검토 대기 | `codex/s2-skill-draw` |
+| 시즌 2 퀘스트 재화 수급 | Codex | 반복·일일·주간 퀘스트, 다이아 교환, 펫 소환 | 검토 대기 | `codex/s2-quest-rewards` |

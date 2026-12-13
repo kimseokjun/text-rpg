@@ -34,6 +34,7 @@ import { mountPlaza, EMOTES, type PlazaRun } from './plaza';
 import { computeBalance } from './balanceStats';
 import { stageBg, stageShell, unitBox, fxBasic, type BasicFx, fxSkill, statusMp, spriteImg, monsterPixel, playMonsterPixel, monSpriteH, JOB_SPRITE_H, formation, enemyFormation, RT_POS, dailyEnemyFormation, SUMMON_POS, fxCaption, fxLunge, fxNumber, fxBossBar, statusPanel, statusHp, type StageTheme } from './stage2d';
 import { COSMETICS, COS_BY_ID, COS_KIND_KO, FREE_HEADS, MERC_KINDS, OUTFIT_COLORS, TRIM_COLORS, type AvatarState, type CosKind } from '../data/cosmetics';
+import { GEM_EXCHANGES, supplyRewardText, type SupplyQuestKind } from '../data/questRewards';
 import { CHESTS, dRewardText } from '../data/missions';
 import { ACHS, ACH_CAT, ACH_MAX_PTS, ACH_MS, ACH_REWARD, TITLES, TITLE_BY_ID, achPoints, achReady, unlockedTitles, type AchCat } from '../data/achievements';
 import { R4, R4_BOSSES, R4_DIFFS, ABYSS_DIFFS, R4_MAX, R4_ROUNDS, R4_TURN_SEC, r4BossOfWeek, r4NextBoss, r4Reward, type R4BossId, type R4Diff } from '../data/raid4';
@@ -52,7 +53,7 @@ import { PX_OPTIONS, type Layer } from './pxAvatar';
 import { charSprite, avatarSprite, AVATAR_HAIRS, AVATAR_PARTS, AVATAR_SKINS, PART_KO } from './pixel';
 import { equipKind, equipSprite, itemSprite, monsterSprite, petSprite } from './sprites';
 
-type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'weekly' | 'multi' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun' | 'feedback' | 'more' | 'hero' | 'skills' | 'summon';
+type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'weekly' | 'quests' | 'multi' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun' | 'feedback' | 'more' | 'hero' | 'skills' | 'summon';
 
 let S: G.GameState | null = null;
 let screen: Screen = 'title';
@@ -499,6 +500,7 @@ const SIGN_ICON: Record<string, () => string> = {
   admin: () => itemSprite('refine', { size: 34 }),
   smith: () => equipSprite('sword', 3, { size: 34 }),
   refinery: () => itemSprite('refine', { size: 34 }),
+  quests: () => uiIco('book'),
   pets: () => itemSprite('egg', { size: 34 }),
   forge: () => equipSprite('sword', 8, { size: 34, set: 'demon' }),
   daily: () => itemSprite('gold', { size: 34 }),
@@ -513,12 +515,48 @@ function questPanel() {
   const s = S!;
   const q = G.currentQuest(s, Cloud.S2TEST);
   const qp = G.questProgress(s, Cloud.S2TEST);
-  if (!q && Cloud.S2TEST) return '';
+  if (!q && Cloud.S2TEST) {
+    const repeat = G.supplyQuestList(s, 'repeat')[0];
+    if (!repeat) return '';
+    const ready = repeat.ready || G.supplyQuestList(s, 'daily').some((item) => item.ready) || G.supplyQuestList(s, 'weekly').some((item) => item.ready);
+    return `<div class="quest slim s2-guide ${ready ? 'ready' : ''}">
+      <span class="small mute">반복</span><b>사냥 ${repeat.done}/${repeat.need}</b><span class="small mute qrw">${esc(supplyRewardText(repeat.reward))}</span>
+      <button class="btn sm guide-action" data-a="go" data-to="quests">${ready ? '퀘스트 보상' : '퀘스트'}</button></div>`;
+  }
   if (!q) return `<div class="quest done"><b>🏆 모든 목표 달성!</b> <span class="small mute">이제 무한 탑 기록과 레이드에 도전하세요.</span></div>`;
   const ok = q.done(G.questView(s));
   return `<div class="quest slim ${Cloud.S2TEST ? 's2-guide' : ''} ${ok ? 'ready' : ''}" title="${esc(q.hint ?? '')}"><span class="small mute">목표 ${qp.n}/${qp.total}</span><b>${ok ? '✔ ' : ''}${esc(q.title)}</b><span class="small mute qrw">${esc(rewardText(G.questReward(s, q.reward)))}</span>
     ${ok ? `<button class="btn sm guide-action" data-a="claimQuest">보상 받기</button>` : q.route ? `<button class="btn sm ghost guide-action" data-a="guideRoute" data-v="${q.route}">이동</button>` : ''}</div>`;
 }
+let supplyTab: SupplyQuestKind | 'exchange' = 'repeat';
+
+function viewSupplyQuests() {
+  const s = S!;
+  const gem = s.gems ?? 0;
+  if (!G.supplyQuestsUnlocked(s)) return `<div class="wrap">${backBtn()}<h2>퀘스트</h2><p class="mute">초반 가이드를 끝내면 반복·일일·주간 퀘스트가 열려요.</p></div>`;
+  const daily = G.supplyQuestList(s, 'daily');
+  const weekly = G.supplyQuestList(s, 'weekly');
+  const repeat = G.supplyQuestList(s, 'repeat');
+  const tabs = [['repeat', '반복', repeat], ['daily', '일일', daily], ['weekly', '주간', weekly], ['exchange', '다이아 교환', []]] as const;
+  const entries = tabs.find(([key]) => key === supplyTab)?.[2] ?? [];
+  const body = supplyTab === 'exchange' ? GEM_EXCHANGES.map((trade) => `<article class="panel supply-quest">
+      <div><b>${trade.name}</b><p class="small mute">${esc(supplyRewardText(trade.reward))}</p></div>
+      <button class="btn sm" data-a="supplyExchange" data-id="${trade.id}" ${gem < trade.price ? 'disabled' : ''}>다이아 ${trade.price}</button></article>`).join('')
+    : entries.map((q) => `<article class="panel supply-quest">
+      <div><b>${esc(q.title)}</b>
+        <div class="supply-progress"><progress max="${q.need}" value="${q.done}" aria-label="${esc(q.title)} 진행도"></progress><span>${q.done}/${q.need}</span></div>
+        <div class="small mute">${esc(supplyRewardText(q.reward))}</div></div>
+      <button class="btn sm ${q.ready ? '' : 'ghost'}" data-a="supplyClaim" data-v="${supplyTab}" data-id="${q.id}" ${q.ready ? '' : 'disabled'}>${q.claimed ? '받음' : '받기'}</button></article>`).join('');
+  return `<div class="wrap supply-board">${backBtn()}<div class="supply-head"><h2>퀘스트</h2><b>다이아 ${fmt(gem)}</b></div>
+    <div class="tabs supply-tabs" role="group" aria-label="퀘스트 종류">${tabs.map(([key, name, list]) => `<button class="${supplyTab === key ? 'on' : ''}" data-a="supplyTab" data-v="${key}" aria-pressed="${supplyTab === key}">${name}${list.some((item) => item.ready) ? '<span class="supply-dot" aria-label="받을 보상 있음"></span>' : ''}</button>`).join('')}</div>
+    <p class="small mute">${supplyTab === 'repeat' ? '보상을 받으면 다음 목표가 바로 열려요. 초과한 처치는 이어서 계산해요.'
+      : supplyTab === 'daily' ? '매일 오전 4시 초기화 (한국 시간)' : supplyTab === 'weekly' ? '매주 월요일 오전 4시 초기화 (한국 시간)'
+      : '스킬 소환권은 스킬 책과 같은 재화예요.'}</p>
+    <div class="supply-list">${body}</div>
+    ${supplyTab === 'exchange' ? '<div class="row supply-links"><button class="btn ghost sm" data-a="go" data-to="skills">스킬 소환</button><button class="btn ghost sm" data-a="go" data-to="pets">펫 우리</button></div>' : ''}
+  </div>`;
+}
+
 /** 오늘의 할 일: 파견 보상 + 일일 미션 */
 let todoOpen = false;
 let autoOpen = false;
@@ -553,7 +591,8 @@ function viewTown() {
     ['training', '성장', `골드로 스탯 올리기 · 공격 Lv.${fmt(s.growth?.atk ?? 0)}`],
     ['smith', '대장간', `강화·제련·제작 · 강화석 ${s.stones} · 제련석 ${s.refineStones} · 룬석 ${s.runes ?? 0}`],
     ['cards', '카드 보관함', `신비 카드 ${Object.keys(s.cards ?? {}).length}/${CARDS.length}${s.cardPacks ? ` · 팩 ${s.cardPacks}개` : ''}`],
-    ['pets', '펫 우리', G.activePet(s) ? `${PET_BY_ID[G.activePet(s)!.kind].name} 동행 · ${s.pets.length}마리` : `펫 알 ${fmt(EGG_PRICE)}G`],
+    ...(Cloud.S2TEST && G.supplyQuestsUnlocked(s) ? [['quests', '퀘스트', '반복 · 일일 · 주간 · 다이아 교환'] as [string,string,string]] : []),
+    ['pets', '펫 우리', G.activePet(s) ? `${PET_BY_ID[G.activePet(s)!.kind].name} 동행 · ${s.pets.length}마리` : Cloud.S2TEST ? `펫 소환권 ${fmt(s.petTickets ?? 0)}장` : `펫 알 ${fmt(EGG_PRICE)}G`],
     // 시즌 2: 마을 광장 없음
     ...(!Cloud.S2TEST ? [['avatar', '꾸미기', '내 모습 꾸미기 · 망토·오라·날개'] as [string, string, string]] : []),
     ['ach', '업적', (() => { const n = G.achReadyCount(s); return `점수 ${achPoints(s)}${n ? ` · 🎁 받을 보상 ${n}` : ''}${s.title ? ` · 「${esc(TITLE_BY_ID[s.title]?.name ?? '')}」` : ''}`; })()],
@@ -571,7 +610,7 @@ function viewTown() {
     storage: mailbox.length ? '<em class="sdot"></em>' : '',
     cards: s.cardPacks ? '<em class="sdot"></em>' : '',
   };
-  for (let k = signs.length - 1; k >= 0; k--) if (!screenOpen(signs[k][0])) signs.splice(k, 1);
+  for (let k = signs.length - 1; k >= 0; k--) if (!screenOpen(signs[k][0]) && !(signs[k][0] === 'pets' && Cloud.S2TEST && G.supplyQuestsUnlocked(s))) signs.splice(k, 1);
   const mains = signs.filter(([to]) => MAIN.includes(to)).sort((a, b) => MAIN.indexOf(a[0]) - MAIN.indexOf(b[0]));
   const minis = signs.filter(([to]) => !MAIN.includes(to));
   return `<div class="wrap">
@@ -995,9 +1034,13 @@ function viewPets() {
     <h2>펫 우리</h2>
     ${hero}
     <div class="panel petshop">
-      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${itemSprite('egg', { size: 40 })}<b style="flex:1">펫 알 ${fmt(EGG_PRICE)}G</b>
+      ${Cloud.S2TEST ? `<div class="row supply-links">${itemSprite('egg', { size: 32 })}<b>펫 소환권 ${fmt(s.petTickets ?? 0)}장</b>
+        <button class="btn sm" data-a="buyEgg" data-n="1" ${(s.petTickets ?? 0) < 1 ? 'disabled' : ''}>1회 소환</button>
+        <button class="btn ghost sm" data-a="buyEgg" data-n="10" ${(s.petTickets ?? 0) < 10 ? 'disabled' : ''}>10회 소환</button>
+        <button class="btn ghost sm" data-a="supplyExchangeOpen">다이아 교환</button></div>`
+      : `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${itemSprite('egg', { size: 40 })}<b style="flex:1">펫 알 ${fmt(EGG_PRICE)}G</b>
         <button class="btn" data-a="buyEgg" data-n="1" ${s.gold < EGG_PRICE ? 'disabled' : ''}>1개</button>
-        <button class="btn ghost" data-a="buyEgg" data-n="10" ${s.gold < EGG_PRICE * 10 ? 'disabled' : ''}>10개 · ${fmt(EGG_PRICE * 10)}G</button></div>
+        <button class="btn ghost" data-a="buyEgg" data-n="10" ${s.gold < EGG_PRICE * 10 ? 'disabled' : ''}>10개 · ${fmt(EGG_PRICE * 10)}G</button></div>`}
       ${recent}
       <button class="linkbtn small" data-a="petOdds">${petOdds ? '▴ 접기' : '▾ 확률·규칙 보기'}</button>
       ${petOdds ? `<p class="small mute" style="margin:4px 0 0">부화 확률: 일반 ${EGG_ODDS[1]}% · 고급 ${EGG_ODDS[2]}% · 희귀 ${EGG_ODDS[3]}% · 영웅 ${EGG_ODDS[4]}% · 전설 ${EGG_ODDS[5]}%<br>등급별 효과 ${Object.values(PET_GRADE_PCT).join('/')}% + ★ 하나당 1%p (최대 ★${PET_MAX_STARS}). 같은 종류·등급이 나오면 자동 합성돼요. 보스 첫 처치·무한 탑·월드보스에서도 알이 나와요.</p>` : ''}
@@ -3495,6 +3538,7 @@ function viewSkillCollection(s: G.GameState, c: Character) {
     <div class="skill-altar-head"><h3>스킬 소환</h3><span class="tag">${uiIco('book', 's')} ${fmt(books)}권</span></div>
     <div class="skill-altar-display" aria-hidden="true">${collection.slice(0, 3).map(({ skillId }) => skillIcon(skillId)).join('')}</div>
     <div class="skill-draw-actions">${[1, 10].map((n) => `<button class="btn sm" data-a="skillDraw" data-uid="${uid}" data-v="${n}" ${books >= n && pool.length ? '' : 'disabled'}>${n}회 소환 <small>${n}권</small></button>`).join('')}</div>
+    ${G.supplyQuestsUnlocked(s) ? '<button class="linkb small" data-a="supplyExchangeOpen">다이아 교환</button>' : ''}
     <p class="small mute">첫 획득은 스킬 습득, 중복 카드는 강화에 사용해요.${fresh.length ? ` 새 스킬까지 최대 <b>${untilNew}회</b>.` : ''}</p>
     <details><summary class="small mute">소환 대상과 확률</summary><p class="small mute">${pool.length ? `현재 직업·레벨에서 소환 가능한 스킬 ${pool.length}종이 같은 확률로 나와요. 새 스킬 확정 회차에는 미보유 스킬만 같은 확률로 나와요.` : '현재 소환할 스킬이 없어요.'} 스킬 책은 봉인된 서고와 보스 처치에서 얻어요.</p></details>
     ${skillPulls.length ? `<div class="skill-pulls" role="status" aria-label="소환 결과">${skillPulls.map((pull) => `<span>${skillIcon(pull.id)}<b>${esc(SKILLS[pull.id].name)}</b><small>${pull.learned ? '신규' : ''}${pull.copies ? ` ${pull.copies}장` : ''}</small></span>`).join('')}</div>` : ''}
@@ -3963,9 +4007,10 @@ function renderNow() {
     }
     const home = HOME.has(screen);
   const me = G.hero(S);
+  const petQuestsOpen = screen === 'pets' && Cloud.S2TEST && G.supplyQuestsUnlocked(S);
   const body = home ? homeBits()
-    : !screenOpen(screen) ? viewClosed(screen)
-    : screen === 'more' ? viewTown() : screen === 'hero' && me ? viewCharModal(me.uid, 'hero') : screen === 'skills' && me ? viewCharModal(me.uid, 'skills') : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
+    : !screenOpen(screen) && !petQuestsOpen ? viewClosed(screen)
+    : screen === 'quests' ? viewSupplyQuests() : screen === 'more' ? viewTown() : screen === 'hero' && me ? viewCharModal(me.uid, 'hero') : screen === 'skills' && me ? viewCharModal(me.uid, 'skills') : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
     : screen === 'shop' ? viewShop() : screen === 'storage' ? viewStorage() : screen === 'training' ? viewTraining() : screen === 'gate' ? viewGate() : screen === 'tower' ? viewTower() : screen === 'admin' ? viewAdmin() : screen === 'notice' ? viewNotice() : screen === 'cards' ? viewCards() : screen === 'rank' ? viewRank() : screen === 'weekly' ? viewWeekly() : screen === 'world' ? viewWorld() : screen === 'multi' ? viewMulti() : screen === 'carddun' ? viewCardDun() : screen === 'duel' ? viewDuel() : screen === 'profile' ? viewProfile() : screen === 'raid4' ? viewRaid4() : screen === 'feedback' ? viewFeedback() : viewResult();
     const sh = document.getElementById('shell')!;
     sh.classList.toggle('open', !home); sh.classList.toggle('full', FULL.has(screen));
@@ -4116,7 +4161,7 @@ app.addEventListener('click', (ev) => {
     case 'craft': commit(G.craftSet(s!, d.id!)); break;
     case 'forgeSet': forgeSet = d.v!; render(); break;
     case 'forgeJob': forgeJob = d.v as BaseJob; render(); break;
-    case 'buyEgg': commit(G.buyEggs(s!, Number(d.n ?? 1))); break;
+    case 'buyEgg': commit(G.buyEggs(s!, Number(d.n ?? 1), Cloud.S2TEST)); break;
     case 'fbCat': fbCat = d.v as Cloud.FeedbackCat; render(); break;
     case 'balCopy': { const t = adBal?.text ?? ''; void navigator.clipboard?.writeText(t).then(() => toast('밸런스 통계를 복사했어요'), () => { window.prompt('복사해서 붙여넣으세요', t); }); break; }
     case 'fbCopy': { const t = fbCopyText(adFb.filter((f) => f.status === 'new')); void navigator.clipboard?.writeText(t).then(() => toast('새 요청을 복사했어요'), () => { window.prompt('복사해서 붙여넣으세요', t); }); break; }
@@ -4270,6 +4315,14 @@ app.addEventListener('click', (ev) => {
     case 'cardAwaken': curAction = 'cardAwaken'; commit(G.awakenCard(s!, d.v!)); break;
     case 'cardOpen': curAction = 'cardOpen'; commit(G.openCardPacks(s!, Number(d.v))); break;
     case 'claimQuest': commit(G.claimQuest(s!, Cloud.S2TEST)); break;
+    case 'supplyTab':
+      if (d.v === 'repeat' || d.v === 'daily' || d.v === 'weekly' || d.v === 'exchange') { supplyTab = d.v; render(); }
+      break;
+    case 'supplyClaim':
+      if (d.v === 'repeat' || d.v === 'daily' || d.v === 'weekly') commit(G.claimSupplyQuest(s!, d.v, d.id ?? ''));
+      break;
+    case 'supplyExchangeOpen': supplyTab = 'exchange'; screen = 'quests'; render(); break;
+    case 'supplyExchange': commit(G.exchangeGems(s!, d.id ?? '')); break;
     case 'guideRoute': {
       const route = G.currentQuest(s!, Cloud.S2TEST)?.route;
       if (!route || route !== d.v) break;

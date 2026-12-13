@@ -15,7 +15,7 @@ import { DAILIES, DAILY_BY_ID, DAILY_LIMIT, DAILY_STAGES, type DailyLoot, dailyA
 import { CRAFT_COST, MYTH_CRAFT_COST, MYTH_SET, RAID_CRAFT_COST, RAID_SET, SETS, SET_BASES, SET_BY_ID, SET_DROP_CHANCE, SET_RARITY } from '../data/sets';
 import { PET_KINDS, EGG_ODDS, EGG_PRICE, PET_BY_ID, PET_GRADE_NAME, PET_GRADE_PCT, PET_MAX_STARS, PET_EVO_GOLD, petName, petEffectText, petSellPrice, type Pet } from '../data/pets';
 import { EQUIP_BASES, EQUIP_BY_ID, MAX_POTIONS, OPTION_SLOTS, POTIONS, REFINE_CHANCE, tierOfFloor, POT_NAME, POT_UP, POT_PITY, POT_POOLS, potSlot, potValue, type PotSlot } from '../data/items';
-import { ADVANCE_AT, JOBS, advanceOptions } from '../data/jobs';
+import { ADVANCE_AT, JOBS, advanceOptions, jobAtLevel } from '../data/jobs';
 import { MERCENARIES, MERC_BY_ID } from '../data/mercenaries';
 import { floorLevel, rewardScale } from '../data/monsters';
 import { MAX_FLOOR, MONSTERS, PART1_FLOOR, REGIONS, ZONES, floorName, floorTip, localFloor, regionOf, zoneOf } from '../data/monsters';
@@ -276,7 +276,7 @@ async function logout() {
       return;
     }
     stopSocial();
-    hourlyHall = null; hourlyHallAt = 0; weekly = undefined; weeklyError = '';
+    hourlyHall = null; hourlyHallAt = 0; skillPulls = []; weekly = undefined; weeklyError = '';
     S = null; lastSave = null; modal = null; screen = 'title';
     entryFailed = false; authMode = 'login'; authErr = '';
     lampAuto = false; lampResume = false; clearTimeout(lampT);
@@ -3405,6 +3405,48 @@ let confirmJobReset: string | null = null;
 let CHAR_TAB: 'equip' | 'skill' | 'trait' | 'cos' = 'equip';
 let skillSel: number | null = null;
 let charSlot: EquipSlot | null = null;
+let skillPulls: G.SkillPull[] = [];
+
+function viewSkillCollection(s: G.GameState, c: Character) {
+  const owned = c.skillCopies ?? {};
+  const uid = esc(c.uid);
+  const pool = G.skillDrawPool(c);
+  const fresh = pool.filter((id) => owned[id] === undefined);
+  const untilNew = G.SKILL_DRAW_PITY - (c.skillDrawStreak ?? 0);
+  const books = s.skillBooks ?? 0;
+  const chosen = Math.min(skillSel ?? 0, Math.max(0, c.skillSlots.length - 1));
+  const equipped = new Set(c.skillSlots.map((slot) => slot.skillId));
+  const canUpgrade = unlockedSkills(c).some((id) => G.canLevelSkill(s, c, id));
+  const slots = c.skillSlots.map(({ skillId }, index) => `<button class="skill-portrait ${chosen === index ? 'on' : ''}" data-a="skillSel" data-i="${index}" aria-pressed="${chosen === index}" aria-label="${index + 1}번 칸 ${esc(SKILLS[skillId].name)}">${skillIcon(skillId)}<small>Lv.${c.skillLv?.[skillId] ?? 1}</small></button>`).join('');
+  const job = JOBS[c.jobId];
+  const jobSkills = new Set(job.skills.map(({ skillId }) => skillId));
+  const collection = JOBS[jobAtLevel(job.base, 100)].skills;
+  const cards = collection.filter(({ skillId }) => S2_SKILLS[skillId]).map(({ skillId: id, level }) => {
+    const copies = owned[id];
+    const lv = c.skillLv?.[id] ?? 1;
+    const cost = G.skillLvCost(lv);
+    const active = equipped.has(id);
+    const ready = copies !== undefined && level <= c.level && jobSkills.has(id);
+    return `<article class="skill-card ${ready ? '' : 'locked'} ${active ? 'equipped' : ''}" title="${esc(describeSkill(SKILLS[id]))}">
+      <div class="skill-card-art">${skillIcon(id)}<span class="small">${ready ? `Lv.${lv}` : ''}</span></div>
+      <b>${esc(SKILLS[id].name)}</b>
+      <small class="mute">${!jobSkills.has(id) ? '전직 후 소환' : level > c.level ? `Lv.${level}부터 소환` : copies === undefined ? '미보유 · 소환 가능' : lv >= G.SKILL_LV_MAX ? '최대 레벨' : `중복 ${fmt(copies)}/${cost}장`}</small>
+      ${ready ? `<div class="skill-card-buttons"><button class="btn sm" data-a="skillLv" data-uid="${uid}" data-v="${esc(id)}" ${G.canLevelSkill(s, c, id) ? '' : 'disabled'}>강화</button>
+        ${active ? '<span class="small mute">장착 중</span>' : `<button class="btn ghost sm" data-a="skillEquip" data-uid="${uid}" data-v="${esc(id)}" data-i="${chosen}">장착</button>`}</div>` : ''}
+    </article>`;
+  }).join('');
+  return `<section class="panel skill-altar" aria-label="스킬 소환">
+    <div class="skill-altar-head"><h3>스킬 소환</h3><span class="tag">${uiIco('book', 's')} ${fmt(books)}권</span></div>
+    <div class="skill-altar-display" aria-hidden="true">${collection.slice(0, 3).map(({ skillId }) => skillIcon(skillId)).join('')}</div>
+    <div class="skill-draw-actions">${[1, 10].map((n) => `<button class="btn sm" data-a="skillDraw" data-uid="${uid}" data-v="${n}" ${books >= n && pool.length ? '' : 'disabled'}>${n}회 소환 <small>${n}권</small></button>`).join('')}</div>
+    <p class="small mute">첫 획득은 스킬 습득, 중복 카드는 강화에 사용해요.${fresh.length ? ` 새 스킬까지 최대 <b>${untilNew}회</b>.` : ''}</p>
+    <details><summary class="small mute">소환 대상과 확률</summary><p class="small mute">${pool.length ? `현재 직업·레벨에서 소환 가능한 스킬 ${pool.length}종이 같은 확률로 나와요. 새 스킬 확정 회차에는 미보유 스킬만 같은 확률로 나와요.` : '현재 소환할 스킬이 없어요.'} 스킬 책은 봉인된 서고와 보스 처치에서 얻어요.</p></details>
+    ${skillPulls.length ? `<div class="skill-pulls" role="status" aria-label="소환 결과">${skillPulls.map((pull) => `<span>${skillIcon(pull.id)}<b>${esc(SKILLS[pull.id].name)}</b><small>${pull.learned ? '신규' : ''}${pull.copies ? ` ${pull.copies}장` : ''}</small></span>`).join('')}</div>` : ''}
+  </section>
+  <section class="skill-equipped"><h3>장착 스킬 ${c.skillSlots.length}/${SKILL_SLOTS}</h3><div class="skill-portraits">${slots}</div></section>
+  <section><div class="skill-altar-head"><h3>스킬 보관함</h3><button class="btn sm ghost" data-a="skillLevelAll" data-uid="${uid}" ${canUpgrade ? '' : 'disabled'}>일괄 강화</button></div><div class="skill-collection">${cards}</div></section>`;
+}
+
 const JOB_EMBLEM = (c: Character) => ({ warrior: '⚔️', mage: '🔮', archer: '🏹', priest: '✨' } as Record<string, string>)[JOBS[c.jobId].base] ?? '';
 function viewCharModal(uid: string, as: 'modal' | 'hero' | 'skills' = 'modal') {
   const s = S!;
@@ -3490,11 +3532,11 @@ function viewCharModal(uid: string, as: 'modal' | 'hero' | 'skills' = 'modal') {
     </div>
     ${slotDetail}
     <div class="row" style="justify-content:space-between;margin-top:10px;flex-wrap:wrap;gap:6px"><details class="help"><summary title="도움말">?</summary><p class="small mute">장비 칸을 누르면 자세히 보고 바꿀 수 있어요. 자동 장착은 가방 장비 중 전투력이 가장 높아지는 걸로 7칸을 채워요.</p></details><span class="row" style="gap:6px"><button class="btn ghost sm" data-a="unequipAll" data-uid="${esc(uid)}">전체 해제</button><button class="btn sm" data-a="autoEquip" data-uid="${esc(uid)}">자동 장착</button></span></div>
-    ${setStatus(c)}` : charTab === 'cos' ? (c.look ? pxCosPanel(c) : mercCosPanel(c)) : charTab === 'skill' ? `
+    ${setStatus(c)}` : charTab === 'cos' ? (c.look ? pxCosPanel(c) : mercCosPanel(c)) : charTab === 'skill' ? (c.skillCopies ? `${viewSkillCollection(s, c)}<div class="sec"><h3>패시브</h3><div class="slist">${passives}</div></div>` : `
     <div class="sec" style="margin-top:0"><h3>장착 스킬 ${c.skillSlots.length}/${SKILL_SLOTS} <span class="small mute">📘 스킬 책 ${s.skillBooks ?? 0}권</span></h3><p class="small mute">위에서부터 조건이 맞고 재사용 대기가 끝난 스킬을 씁니다. 번호를 눌러 칸을 고르고, 아래에서 바꿀 스킬을 누르세요.</p><div class="slist">${skills}</div></div>
     ${learned ? `<div class="sec"><h3>배운 스킬</h3><div class="slist">${learned}</div></div>` : ''}
     ${locked ? `<div class="sec"><h3>앞으로 배울 스킬</h3><div class="slist">${locked}</div></div>` : ''}
-    <div class="sec"><h3>패시브</h3><div class="slist">${passives}</div></div>` : `
+    <div class="sec"><h3>패시브</h3><div class="slist">${passives}</div></div>`) : `
     <p class="small" style="margin:0 0 10px">${esc(JOBS[c.jobId].desc)}</p>
     ${adv}
     ${JOBS[c.jobId].tier > 1 ? `<div class="sec"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="small mute">🔄 전직 초기화권(보유 ${G.ticketCount(S!, 'jobReset')}): 1차 직업으로 돌아가 다른 갈래로 다시 전직 · 레벨·장비 유지</span>${G.ticketCount(S!, 'jobReset') ? (confirmJobReset === c.uid ? `<span class="row" style="gap:6px"><button class="btn danger sm" data-a="jobReset" data-uid="${esc(c.uid)}">정말 초기화</button><button class="btn ghost sm" data-a="jobResetNo">취소</button></span>` : `<button class="btn ghost sm" data-a="jobResetAsk" data-uid="${esc(c.uid)}">전직 초기화</button>`) : '<button class="btn ghost sm" data-a="go" data-to="shop">상점에서 구매</button>'}</div></div>` : ''}
@@ -3822,7 +3864,8 @@ function tabDot(to: Screen, s: G.GameState, me: Character | null) {
   if (!me) return false;
   if (to === 'hero') return canAdvance(me);
   if (to === 'training') return GROWTH.some((g) => growthBuy(g, s.growth?.[g.key] ?? 0, 1, s.gold, G.priceMult(s), growthBandLimit(s.growth)).n > 0);
-  if (to === 'skills') return unlockedSkills(me).some((id) => S2_SKILLS[id] && (me.skillLv?.[id] ?? 1) < G.SKILL_LV_MAX && (s.skillBooks ?? 0) >= G.skillLvCost(me.skillLv?.[id] ?? 1));
+  if (to === 'skills') return unlockedSkills(me).some((id) => S2_SKILLS[id] && G.canLevelSkill(s, me, id))
+    || (!!me.skillCopies && (s.skillBooks ?? 0) > 0 && G.skillDrawPool(me).length > 0);
   if (to === 'gate' || to === 'daily') return DAILIES.some((d) => G.dailyOpen(s, d) && G.dailyLeft(s, d.id) > 0);
   return false;
 }
@@ -3939,7 +3982,7 @@ app.addEventListener('click', (ev) => {
     case 'newGame': {
       if (S2_ENTRY && (!Cloud.session || entryLoading || entryFailed || lastSave || S)) break;
       const name = (document.getElementById('heroName') as HTMLInputElement).value.trim().slice(0, 8) || '용사';
-      S = G.newGame(name, newJob); G.huntState(S).on = true; ensureLook(S); screen = 'town'; commit(); break;
+      S = G.newGame(name, newJob, Cloud.S2TEST); G.huntState(S).on = true; ensureLook(S); screen = 'town'; commit(); break;
     }
     case 'pxSet': case 'pxDye': {
       const c = s!.roster.find((x) => x.uid === d.uid);
@@ -3965,6 +4008,13 @@ app.addEventListener('click', (ev) => {
     case 'setRow': commit(G.setRow(s!, d.uid!, d.v as Row)); break;
     case 'setTarget': commit(G.setTarget(s!, d.uid!, d.v as TargetPref)); break;
     case 'advance': commit(G.advance(s!, d.uid!, d.job as any)); break;
+    case 'skillDraw': {
+      const result = G.drawSkills(s!, d.uid!, Number(d.v));
+      if (result.pulls) skillPulls = result.pulls;
+      commit(result);
+      break;
+    }
+    case 'skillLevelAll': commit(G.levelAllSkills(s!, d.uid!)); break;
     case 'skillLv': commit(G.levelSkill(s!, d.uid!, d.v!)); break;
     case 'skillSel': skillSel = skillSel === Number(d.i) ? null : Number(d.i); rr(); break;
     case 'skillEquip': { const r = G.equipSkill(s!, d.uid!, d.v!, Number(d.i)); skillSel = null; commit(r); break; }

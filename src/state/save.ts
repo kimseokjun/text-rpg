@@ -38,13 +38,13 @@ export async function loadGame(): Promise<GameState | null> {
       let local: GameState | null = null;
       try {
         const raw = localStorage.getItem(key);
-        if (raw) local = migrate(JSON.parse(raw));
+        if (raw) local = migrate(JSON.parse(raw), S2TEST);
       } catch { /* 로컬 세이브를 읽지 못함 */ }
       try {
         const cloud = await loadCloud();
         if (session?.user.id !== owner) return null;
         if (cloud) {
-          const saved = migrate(JSON.parse(cloud.json));
+          const saved = migrate(JSON.parse(cloud.json), S2TEST);
           if (!saved) throw new Error('Invalid season 2 save');
           try { localStorage.setItem(key, JSON.stringify(saved)); } catch { /* 저장소 없음 */ }
           return saved;
@@ -55,7 +55,7 @@ export async function loadGame(): Promise<GameState | null> {
           if (!imported) {
             const concurrent = await loadCloud();
             if (!concurrent || session?.user.id !== owner) throw new Error('Season 2 save import failed');
-            const saved = migrate(JSON.parse(concurrent.json));
+            const saved = migrate(JSON.parse(concurrent.json), S2TEST);
             if (!saved) throw new Error('Invalid season 2 save');
             return saved;
           }
@@ -66,7 +66,7 @@ export async function loadGame(): Promise<GameState | null> {
     let cloud: GameState | null = null;
     try { const c = await loadCloud(); if (c) cloud = migrate(JSON.parse(c.json)); } catch { /* 무시 */ }
     let local: GameState | null = null;
-    try { const raw = localStorage.getItem(`${LS_KEY}-${session.user.id}`) ?? (cloud ? null : localStorage.getItem(LS_KEY)); if (raw) local = migrate(JSON.parse(raw)); } catch { /* 무시 */ }
+    try { const raw = localStorage.getItem(`${LS_KEY}-${session.user.id}`) ?? (cloud ? null : localStorage.getItem(LS_KEY)); if (raw) local = migrate(JSON.parse(raw), S2TEST); } catch { /* 무시 */ }
     const pick = cloud && local ? (local.day > cloud.day ? local : cloud) : cloud ?? local;
     if (pick && pick !== cloud) saveGame(pick); // 첫 로그인: 기존 기기 세이브를 서버로 옮김
     return pick;
@@ -82,7 +82,7 @@ export async function loadGame(): Promise<GameState | null> {
   let local: GameState | null = null;
   try {
     const raw = localStorage.getItem(LS_KEY);
-    if (raw) local = migrate(JSON.parse(raw));
+    if (raw) local = migrate(JSON.parse(raw), S2TEST);
   } catch { /* 저장소 없음 */ }
   if (remote && local) return (local.day > remote.day ? local : remote);
   return remote ?? local;
@@ -138,7 +138,7 @@ export function exportSave(s: GameState) {
   return btoa(unescape(encodeURIComponent(JSON.stringify(s))));
 }
 export function importSave(code: string): GameState | null {
-  try { return migrate(JSON.parse(decodeURIComponent(escape(atob(code.trim()))))); } catch { return null; }
+  try { return migrate(JSON.parse(decodeURIComponent(escape(atob(code.trim())))), S2TEST); } catch { return null; }
 }
 
 export async function wipeSave() {

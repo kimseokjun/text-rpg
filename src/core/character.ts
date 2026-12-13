@@ -10,8 +10,13 @@ import { S2_PRIORITY, S2_SKILLS, SKILL_SLOTS } from '../data/s2skills';
 let uidSeq = 0;
 export const newUid = (p: string) => `${p}_${Date.now().toString(36)}_${(uidSeq++).toString(36)}`;
 
-export function unlockedSkills(c: Character): string[] {
+export function eligibleSkills(c: Character): string[] {
   return JOBS[c.jobId].skills.filter((s) => s.level <= c.level).map((s) => s.skillId);
+}
+
+export function unlockedSkills(c: Character): string[] {
+  const copies = c.skillCopies;
+  return eligibleSkills(c).filter((id) => !copies || Object.prototype.hasOwnProperty.call(copies, id));
 }
 
 

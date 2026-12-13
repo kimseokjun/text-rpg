@@ -1,7 +1,7 @@
 /** 가이드 퀘스트: 순서대로 하나씩. 할 일을 알려주며 재화 쓰는 법을 자연스럽게 배우게 한다 */
-export interface QuestView { maxFloor: number; partySize: number; maxEnh: number; maxTier: number; potions: number; pets: number; cnt: Record<string, number>; towerBest: number }
+export interface QuestView { maxFloor: number; partySize: number; maxEnh: number; maxTier: number; potions: number; pets: number; cnt: Record<string, number>; towerBest: number; growthLevels: number; archiveCleared: boolean; cryptCleared: boolean; skillRaised: boolean; coffinsOpened: number }
 export interface QuestReward { gold?: number; stones?: number; blessings?: number; refineStones?: number; cores?: number; egg?: number }
-export interface Quest { id: string; title: string; hint: string; done: (v: QuestView) => boolean; reward: QuestReward }
+export interface Quest { route?: 'training' | 'archive' | 'skills' | 'crypt' | 'coffin'; id: string; title: string; hint: string; done: (v: QuestView) => boolean; reward: QuestReward }
 const f = (n: number) => (v: QuestView) => v.maxFloor >= n;
 export const QUESTS: Quest[] = [
   { id: 'equip1', title: '장비 하나를 +1까지 강화', hint: '영웅 → 장비 칸을 눌러 강화. 시작 무기부터 키워보세요.', done: (v) => v.maxEnh >= 1, reward: { gold: 500 } },
@@ -31,3 +31,12 @@ export const QUESTS: Quest[] = [
 /** 1만 이상은 만·억·조 단위 */
 const fmtG = (n: number) => { const U: [number, string][] = [[1e16, '경'], [1e12, '조'], [1e8, '억'], [1e4, '만']]; const u = U.find(([v]) => n >= v); if (!u) return n.toLocaleString('ko-KR'); const x = n / u[0]; return `${x >= 100 ? Math.round(x).toLocaleString('ko-KR') : x.toFixed(x >= 10 ? 1 : 2).replace(/\.?0+$/, '')}${u[1]}`; };
 export const rewardText = (r: QuestReward) => [r.gold && `${fmtG(r.gold)}G`, r.stones && `강화석 ${r.stones}`, r.blessings && `축복 ${r.blessings}`, r.refineStones && `제련석 ${r.refineStones}`, r.cores && `군단장의 핵 ${r.cores}`, r.egg && `${['', '', '', '희귀', '영웅', '전설'][r.egg]} 이상 펫 알`].filter(Boolean).join(' · ');
+
+export const S2_GUIDE: Quest[] = [
+  { id: 'hunt', title: '사냥 1층 클리어', hint: '사냥 화면에서 자동 전투로 1층을 돌파하세요.', done: f(1), reward: { gold: 500 } },
+  { id: 'growth', title: '성장 스탯 1레벨 올리기', hint: '성장 탭에서 원하는 스탯을 골드로 올리세요.', route: 'training', done: (v) => v.growthLevels > 0, reward: { gold: 500 } },
+  { id: 'archive', title: '봉인된 서고에서 스킬 책 얻기', hint: '봉인된 서고 1단계에 도전해 스킬 책을 받으세요.', route: 'archive', done: (v) => v.archiveCleared, reward: { gold: 500 } },
+  { id: 'skill', title: '스킬 책으로 스킬 강화', hint: '스킬 탭에서 배운 스킬 옆 책 버튼을 누르세요.', route: 'skills', done: (v) => v.skillRaised, reward: { gold: 500 } },
+  { id: 'crypt', title: '잊힌 납골당에서 석관 얻기', hint: '잊힌 납골당 1단계에 도전해 석관을 받으세요.', route: 'crypt', done: (v) => v.cryptCleared, reward: { gold: 500 } },
+  { id: 'coffin', title: '석관에서 장비 뽑기', hint: '사냥 화면의 석관을 열어 장비를 얻으세요.', route: 'coffin', done: (v) => v.coffinsOpened > 0, reward: { stones: 3 } },
+];

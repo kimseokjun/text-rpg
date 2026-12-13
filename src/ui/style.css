@@ -1844,3 +1844,8 @@ body.shellon:not(.titleon) .bgmbox:focus-within input { pointer-events: auto; }
   .dungeon-card { padding-left:51px; }
   .dungeon-art { left:-8px; }
 }
+
+.homeq .quest.slim .guide-action { flex:0 0 auto; }
+@media (max-width:420px) {
+  .homeq .quest.slim.s2-guide .qrw { display:none; }
+}

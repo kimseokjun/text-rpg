@@ -100,11 +100,20 @@ export async function saveCloud(state: unknown, day: number, power: number): Pro
 }
 
 /** 랭킹 */
-export interface RankRow { username: string; power: number; tower_best: number; raid_best: number; max_floor: number }
+export interface RankRow { username: string; power: number; tower_best: number; raid_best: number; max_floor: number; place?: number; is_me?: boolean }
 export type RankKind = 'tower_best' | 'power' | 'raid_best';
 export async function pushRank(r: { power: number; tower_best: number; raid_best: number; raid_week: number; max_floor: number }) {
   if (!sb || !session) return;
   await sb.from(S2TEST ? 's2_ranks' : 'ranks').upsert({ user_id: session.user.id, ...r });
+}
+export async function fetchHourlyHall(): Promise<{
+  top: Pick<RankRow, 'username' | 'power' | 'place' | 'is_me'>[];
+  mine: number | null;
+  updated_at: string | null;
+} | null> {
+  if (!sb || !session) return null;
+  const { data, error } = await sb.rpc('s2_hall_hourly_ranks');
+  return error ? null : data;
 }
 export async function fetchRanks(kind: RankKind, raidWeek: number): Promise<{ top: RankRow[]; mine: number | null } | null> {
   if (!sb) return null;

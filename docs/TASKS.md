@@ -47,3 +47,4 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 공통 UI 개편 | Codex | 사냥 HUD·탭, 성장·영웅·스킬, 석관 비교 | 검토 대기 | `codex/s2-ui-refresh` |
 | 시즌 2 스킬 책·석관 일일 던전 개방 | Codex | 일일 던전 목록과 정산, 던전 탭 | 통합 PR | `codex/s2-reward-dungeons` |
 | 시즌 2 던전 목록 개편 | Codex | 던전 카드와 단계 상세 | 검토 대기 | `codex/s2-dungeon-hub` |
+| 시즌 2 초반 가이드·꾸미기 메뉴·시간별 전투력 순위 | Codex | 안내 목표 6개, 시즌 2 UI·저장, Supabase 집계 | 검토 대기 | `codex/s2-guide-hall` · `codex/s2-hourly-hall-db` |

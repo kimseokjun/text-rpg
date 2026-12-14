@@ -1,5 +1,5 @@
 import { JOBS } from '../data/jobs';
-import { finalStats, partyMods } from './stats';
+import { finalStats, MAX_LEVEL, partyMods } from './stats';
 import { mitigation } from './combat';
 import { refStats } from '../data/monsters';
 import type { Character, Modifier } from './types';
@@ -11,12 +11,14 @@ import type { Character, Modifier } from './types';
  */
 export function charPower(c: Character, shared: Modifier[] = []): number {
   const { stats: s, extra: e } = finalStats(c, shared);
-  const monAgi = refStats(c.level).agi;
+  // 기준 몬스터는 100레벨에서 멈춘다 (100 넘게 키워도 전투력이 내려가지 않게)
+  const refLv = Math.min(c.level, MAX_LEVEL);
+  const monAgi = refStats(refLv).agi;
   const crit = Math.min(100, s.crit) / 100;
   const hit = 1 - Math.min(50, Math.max(0, (monAgi - s.agi) * 0.3)) / 100;
   const heal = JOBS[c.jobId].base === 'priest' ? 1 + e.healPower / 100 : 1;
   const off = Math.max(s.atk, s.mag) * (1 + crit * (0.5 + e.critDmg)) * (1 + e.skillDmg / 100) * (s.atk >= s.mag ? 1 + e.physDmg / 100 : 1) * hit * heal;
-  const taken = 0.5 * mitigation(s.def, c.level) + 0.5 * mitigation(s.res, c.level);
+  const taken = 0.5 * mitigation(s.def, refLv) + 0.5 * mitigation(s.res, refLv);
   const evade = Math.min(50, e.evade + Math.max(0, (s.agi - monAgi) * 0.3)) / 100;
   const dur = s.hp / taken / (1 - evade) / Math.max(0.2, 1 + e.dmgTaken / 100);
   return Math.round(Math.sqrt(off * dur) * 3);

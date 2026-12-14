@@ -4,7 +4,7 @@ import { SKILLS } from '../data/skills';
 import { COMMON_TRAITS } from '../data/traits';
 import type { MercDef } from '../data/mercenaries';
 import { Rng } from './rng';
-import { expToNext, MAX_LEVEL } from './stats';
+import { expToNext } from './stats';
 import type { Character, JobId, SkillSlot } from './types';
 import { S2_PRIORITY, S2_SKILLS, SKILL_SLOTS, SKILL_SLOT_LEVELS } from '../data/s2skills';
 
@@ -113,8 +113,11 @@ export function awaken(c: Character, rng: Rng): string | null {
   return `${c.name} 각성 ${c.awakening}단계!`;
 }
 
-/** 지금 직업 단계의 레벨 상한 (1차 20 / 2차 50 / 3차 70 / 4차 90 / 5차 100) */
-export const levelCap = (c: Character) => Math.min(MAX_LEVEL, TIER_CAP[JOBS[c.jobId].tier]);
+/** 지금 직업 단계의 레벨 상한 (1차 20 / 2차 50 / 3차 70 / 4차 90 / 5차는 제한 없음) */
+export const levelCap = (c: Character) => {
+  const tier = JOBS[c.jobId].tier;
+  return tier >= 5 ? Infinity : TIER_CAP[tier];
+};
 
 export function gainExp(c: Character, amount: number): number {
   const cap = levelCap(c);

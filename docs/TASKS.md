@@ -71,3 +71,4 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 업적 정리·봉인된 서고 단계 보상 | Claude Code | `src/data/achievements.ts`, `src/data/daily.ts` | 완료 | #98 (배포 #99) |
 | 시즌 2 채팅 말풍선 세로 깨짐 | Claude Code | `src/ui/style.css` | 완료 | `claude/s2-chat-bubble-179722159331155` |
 | 시즌 2 던전 몬스터 날아가기·바로가기 숨김·결과 창 | Claude Code | `src/ui/main.ts`, `src/ui/style.css` | 완료 | `claude/s2-dungeon-result-179722221816690` |
+| 시즌 2 새 장비 알림 없이 바로 비교 창 | Claude Code | `src/ui/main.ts` | 검토 대기 | `claude/s2-equip-direct-179722264510270` |

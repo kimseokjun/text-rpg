@@ -2,6 +2,7 @@ import { pxPlay } from './pxHero';
 /** 4인 레이드 전투 무대: 눈 내리는 밤 숲 배경, 좌측 파티 · 우측 보스, 스킬 이펙트 */
 import type { BattleEvent } from '../core/types';
 import type { R4State, R4Unit } from '../core/raid4battle';
+import { JOBS } from '../data/jobs';
 import { COS_BY_ID } from '../data/cosmetics';
 import { AREA, SELF, fxFor, type FxSpec } from './skillfx';
 
@@ -82,7 +83,7 @@ export function mountStage(el: HTMLElement, st: R4State, h: StageHelpers) {
 }
 function unitHtml(u: R4Unit, p: { x: number; y: number }, boss: boolean, add = false) {
   const h = H!;
-  return `<div class="r4unit ${boss ? 'boss' : ''} ${add ? 'add' : ''} ${u.owner === h.me ? 'me' : ''}" data-uid="${h.esc(u.id)}" data-owner="${h.esc(u.owner ?? '')}" style="left:${p.x}%;top:${p.y}%">
+  return `<div class="r4unit ${boss ? 'boss' : ''} ${add ? 'add' : ''} ${u.owner === h.me ? 'me' : ''}" data-uid="${h.esc(u.id)}" data-job="${h.esc(u.jobId ?? '')}" data-owner="${h.esc(u.owner ?? '')}" style="left:${p.x}%;top:${p.y}%">
     <div class="r4arrow">▼</div>
     <div class="r4hp"><i></i></div>${boss ? '' : '<div class="r4mp"><i></i></div>'}
     ${u.cos?.aura ? `<div class="cosaura" style="--ac:${COS_BY_ID[u.cos.aura]?.value ?? '#fff'}"></div>` : ''}
@@ -204,6 +205,11 @@ function kindOf(skill: string, actor: HTMLElement): Kind {
   if (/도발|방벽|성벽|아이기스|철벽|분노|함성|오라|실드/.test(skill)) return 'buff';
   return 'slash';
 }
+function basicKind(actor: HTMLElement | null): Kind {
+  if (actor?.matches('.boss,.add')) return 'dark';
+  const job = JOBS[actor?.dataset.job as keyof typeof JOBS]?.base;
+  return job === 'archer' ? 'arrow' : job === 'mage' ? 'arcane' : job === 'priest' ? 'holy' : 'slash';
+}
 const COLORS: Record<Kind, [string, string]> = {
   slash: ['#ffffff', '#b8d8ff'], arrow: ['#fff2b0', '#ffd95e'], fire: ['#ffb040', '#ff4020'], ice: ['#c8f4ff', '#4ab0ff'],
   bolt: ['#fffbb0', '#ffe040'], arcane: ['#e8c0ff', '#a050ff'], holy: ['#fff8d0', '#ffe28a'], dark: ['#c080ff', '#5a1aa0'], buff: ['#d0f0ff', '#7fb3ff'],
@@ -248,27 +254,47 @@ function bossFlash() {
   const f = fxEl('screenflash', 0, 0);
   f.animate([{ opacity: 0 }, { opacity: 0.55 }, { opacity: 0 }], { duration: 500 }).onfinish = () => f.remove();
 }
-function cast(actor: HTMLElement, kind: Kind) {
-  const c = center(actor);
-  const [c1, c2] = COLORS[kind];
-  const d = fxEl('castring', c.x, c.y + 26);
-  d.style.setProperty('--c1', c1); d.style.setProperty('--c2', c2);
-  d.animate([{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0.9 }, { transform: 'translate(-50%,-50%) scale(1.1)', opacity: 0 }], { duration: 500 }).onfinish = () => d.remove();
-}
-
 // ── 스킬별 이펙트 재료 ──
 function colored(d: HTMLElement, s: FxSpec) { d.style.setProperty('--c1', s.c1); d.style.setProperty('--c2', s.c2); return d; }
 const anim = (d: HTMLElement, kf: Keyframe[], ms: number, easing = 'ease-out') => d.animate(kf, { duration: ms, easing }).finished.then(() => d.remove()).catch(() => d.remove());
 const reduced = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 type Pt = { x: number; y: number };
-/** 잠시 뒤에 그리기. 그때의 무대(FX)를 기억해 두었다가 되돌려 쓴다 */
-function later(ms: number, fn: () => void) {
-  const st = FX;
-  setTimeout(() => {
-    if (!(st ? st.layer : host)?.isConnected) return;
-    const prev = FX; FX = st;
-    try { fn(); } finally { FX = prev; }
-  }, ms);
+/** 콜백이 새 연출을 시작하는 동안에만 해당 무대를 사용한다. */
+function inStage<T>(stage: FxStage | null, draw: () => T): T {
+  const previous = FX;
+  FX = stage;
+  try { return draw(); } finally { FX = previous; }
+}
+function delayed(ms: number, draw: () => void | Promise<void>) {
+  const stage = FX;
+  const layer = stage?.layer ?? host?.querySelector('#r4fx');
+  return sleep(ms).then(() => {
+    if (layer?.isConnected) return inStage(stage, draw);
+  });
+}
+function later(ms: number, draw: () => void) { void delayed(ms, draw); }
+
+function crest(s: FxSpec, at: Pt, kind: 'cast' | 'impact' | 'guard', strong: boolean) {
+  if (reduced()) return;
+  const d = colored(fxEl(`sk-crest crest-${kind}${strong ? ' big' : ''}`, at.x, at.y), s);
+  const tilt = kind === 'cast' ? ' rotateX(57deg)' : '';
+  void anim(d, [
+    { transform: `translate(-50%,-50%)${tilt} scale(.35) rotate(-20deg)`, opacity: .25 },
+    { transform: `translate(-50%,-50%)${tilt} scale(1) rotate(0deg)`, opacity: .92, offset: .28 },
+    { transform: `translate(-50%,-50%)${tilt} scale(1.45) rotate(24deg)`, opacity: 0 },
+  ], strong ? 620 : 390);
+}
+function skillCast(s: FxSpec, actor: HTMLElement) {
+  const c = center(actor);
+  crest(s, { x: c.x, y: c.y + 24 }, 'cast', !!s.big);
+  if (s.big && !reduced()) {
+    const d = colored(fxEl('sk-charge', c.x, c.y), s);
+    void anim(d, [
+      { transform: 'translate(-50%,-50%) scale(1.35)', opacity: 0 },
+      { transform: 'translate(-50%,-50%) scale(.55)', opacity: .8, offset: .64 },
+      { transform: 'translate(-50%,-50%) scale(.18)', opacity: 0 },
+    ], 310, 'ease-in');
+  }
 }
 /** 날아가는 길에 남는 불티. 휴대폰에서도 가볍게 몇 개만 그린다. lift는 포물선 높이 */
 function trail(s: FxSpec, a: Pt, b: Pt, ms: number, n = 5, lift = 0) {
@@ -288,9 +314,10 @@ function hitBurst(s: FxSpec, to: HTMLElement, strong: boolean, many = false) {
   const c = center(to);
   const f = colored(fxEl(`sk-flash ${strong ? 'big' : ''}`, c.x, c.y), s);
   void anim(f, [{ transform: 'scale(.3)', opacity: 1 }, { transform: 'scale(1)', opacity: 0 }], 200);
-  const n = many ? 4 : strong ? 8 : 5;
+  if (strong && !many) crest(s, c, 'impact', true);
+  const n = many ? 3 : strong ? 9 : 5;
   for (let i = 0; i < n; i++) {
-    const deg = (360 / n) * i + Math.random() * 30, r = (strong ? 44 : 30) + Math.random() * 16;
+    const deg = (360 / n) * i + Math.random() * 30, r = (strong ? 58 : 34) + Math.random() * 18;
     const d = colored(fxEl('sk-ember', c.x, c.y), s);
     d.style.rotate = `${deg}deg`;
     void anim(d, [{ transform: 'translateX(4px) scaleX(1)', opacity: 1 }, { transform: `translateX(${r}px) scaleX(.3)`, opacity: 0 }], 300 + Math.random() * 140);
@@ -301,9 +328,9 @@ let joltAt = 0;
 function jolt(strong: boolean) {
   if (reduced()) return;
   const now = performance.now();
-  if (now - joltAt < 500) return;
+  if (now - joltAt < 550) return;
   joltAt = now;
-  const k = strong ? 4 : 2;
+  const k = strong ? 6 : 3;
   const els = [...fxH().querySelectorAll<HTMLElement>('.s2units')];
   for (const e of els.length ? els : [fxH()]) e.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${k}px,${-k / 2}px)` }, { transform: `translate(${-k}px,${k / 2}px)` }, { transform: `translate(${k / 2}px,0)` }, { transform: 'translate(0,0)' }], { duration: 220 });
 }
@@ -435,8 +462,8 @@ const sideOf = (el: HTMLElement) => FX?.side(el) ?? [...fxH().querySelectorAll<H
 async function selfFx(s: FxSpec, actor: HTMLElement, fast: boolean) {
   const allies = sideOf(actor);
   switch (s.style) {
-    case 'aura': for (const a of (s.big ? allies : allies)) auraCol(s, a); if (s.icon) iconPop(actor, s.icon); break;
-    case 'barrier': for (const a of allies) dome(s, a); if (s.icon) iconPop(actor, s.icon); break;
+    case 'aura': for (const a of allies) { auraCol(s, a); crest(s, center(a), 'guard', !!s.big); } if (s.icon) iconPop(actor, s.icon); break;
+    case 'barrier': for (const a of allies) { dome(s, a); crest(s, center(a), 'guard', !!s.big); } if (s.icon) iconPop(actor, s.icon); break;
     case 'summon': ring(s, actor, 1.4); sparkles(s, actor, 10); if (s.icon) { iconPop(actor, s.icon); later(180, () => iconPop(actor, s.icon!)); } break;
     case 'taunt': ring(s, actor, 1.6); iconPop(actor, s.icon ?? '❗'); actor.querySelector(SPR())?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], { duration: 300 }); break;
   }
@@ -447,10 +474,10 @@ async function areaFx(s: FxSpec, actor: HTMLElement, tos: HTMLElement[], fast: b
   switch (s.style) {
     case 'spin': await spinArc(s, actor); break;
     case 'quake': await crack(s, actor, tos); break;
-    case 'bolt': await Promise.all(tos.map((t, i) => sleep(i * 60).then(() => fall(s, t, 'sk-bolt', 140)))); break;
+    case 'bolt': await Promise.all(tos.map((t, i) => delayed(i * 60, () => fall(s, t, 'sk-bolt', 140)))); break;
     case 'chain': await chainLine(s, actor, tos); break;
-    case 'meteor': await Promise.all(tos.map((t, i) => sleep(i * 90).then(() => fall(s, t, 'sk-meteor', 380)))); if (!FX) fxH().animate([{ transform: 'translate(0,0)' }, { transform: 'translate(6px,-4px)' }, { transform: 'translate(-6px,4px)' }, { transform: 'translate(0,0)' }], { duration: 300 }); break;
-    case 'starfall': { const all: Promise<void>[] = []; for (const t of tos) for (let k = 0; k < 3; k++) all.push(sleep(k * 110 + Math.random() * 80).then(() => fall(s, t, 'sk-star', 260))); await Promise.all(all); break; }
+    case 'meteor': await Promise.all(tos.map((t, i) => delayed(i * 70, () => fall(s, t, 'sk-meteor', 380)))); break;
+    case 'starfall': { const all: Promise<void | undefined>[] = []; for (const t of tos) for (let k = 0; k < 3; k++) all.push(delayed(k * 85 + Math.random() * 40, () => fall(s, t, 'sk-star', 260))); await Promise.all(all); break; }
     case 'nova': { const a = center(tos[0] ?? actor); const d = colored(fxEl('sk-nova', a.x, a.y), s); await d.animate([{ transform: 'translate(-50%,-50%) scale(.1)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(3.2)', opacity: 0 }], { duration: 550 }).finished.catch(() => {}); d.remove(); break; }
     case 'breath': { const toLeft = center(tos[0] ?? actor).x < center(actor).x; await cone(s, actor, toLeft); break; }
     case 'blizzard': snowfall(s); await sleep(fast ? 0 : 450); break;
@@ -465,7 +492,7 @@ async function travelFx(s: FxSpec, actor: HTMLElement, to: HTMLElement) {
     case 'orb': await orb(s, actor, to); break;
     case 'shard': await orb(s, actor, to, 'sk-lance', 240); break;
     case 'arrow': await streak(s, actor, to, s.big ? 6 : 3, s.big ? 200 : 130); break;
-    case 'volley': await Promise.all([0, 1, 2, 3].map((i) => sleep(i * 70).then(() => streak(s, actor, to, 2, 110)))); break;
+    case 'volley': await Promise.all([0, 1, 2, 3].map((i) => delayed(i * 62, () => streak(s, actor, to, 3, 110)))); break;
     case 'skyArrow': await fall(s, to, 'sk-skyarrow', 220); break;
     case 'poison': await orb(s, actor, to, 'sk-orb small', 260); break;
     case 'hammer': await fall(s, to, 'sk-hammer', 300); break;
@@ -495,7 +522,8 @@ function impactFx(s: FxSpec, to: HTMLElement, crit: boolean, many = false) {
     default: boom(s, to);
   }
   if (s.icon && (s.style === 'slash' || s.style === 'thrust' || s.style === 'cross')) iconPop(to, s.icon);
-  if (s.style !== 'trap' && s.style !== 'seal' && s.style !== 'poison') hitBurst(s, to, !!s.big || crit, many);
+  if (s.style === 'trap' || s.style === 'seal' || s.style === 'poison') crest(s, center(to), 'guard', !!s.big);
+  else hitBurst(s, to, !!s.big || crit, many);
   if (crit || s.big) jolt(crit);
 }
 /** 흡혈: 대상 → 시전자로 붉은 흐름 */
@@ -507,20 +535,31 @@ let queue: Promise<void> = Promise.resolve();
  *  targets = 이 스킬이 맞힌·회복한 유닛, heal = 회복 스킬 */
 export async function stageSkillFx(st: FxStage, skill: string, actor: HTMLElement, targets: HTMLElement[], o: { boss?: boolean; heal?: boolean; crit?: boolean; fast?: boolean }) {
   const spec = fxFor(skill, !!o.boss);
-  if (!spec) return;
-  FX = st;
-  try {
-    const c = center(actor); const r = colored(fxEl('castring', c.x, c.y + 26), spec); r.style.setProperty('--c2', spec.c2);
-    void anim(r, [{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0.9 }, { transform: 'translate(-50%,-50%) scale(1.1)', opacity: 0 }], 500);
-    if (SELF[spec.style]) { await selfFx(spec, actor, !!o.fast); return; }
-    if (o.heal || spec.style === 'heal') { for (const t of targets) { ring(spec, t, spec.big ? 1.2 : 0.8); sparkles(spec, t, spec.big ? 10 : 6); } if (spec.icon) iconPop(actor, spec.icon); return; }
-    if (!targets.length) return;
-    if (AREA[spec.style]) await areaFx(spec, actor, targets, !!o.fast);
-    else if (targets.length > 1) await Promise.all(targets.slice(0, 6).map((t, i) => sleep(i * 50).then(() => travelFx(spec, actor, t))));
-    else await travelFx(spec, actor, targets[0]);
-    for (const t of targets) impactFx(spec, t, !!o.crit, targets.length > 2);
-    if (spec.style === 'drain') drainBack(spec, targets[0], actor);
-  } finally { FX = null; }
+  const draw = <T>(fn: () => T) => inStage(st, fn);
+  draw(() => skillCast(spec, actor));
+  if (SELF[spec.style]) { await draw(() => selfFx(spec, actor, !!o.fast)); return; }
+  if (o.heal || spec.style === 'heal') {
+    draw(() => {
+      for (const t of targets) healFx(spec, t);
+      if (spec.icon) iconPop(actor, spec.icon);
+    });
+    return;
+  }
+  if (!targets.length) return;
+  if (AREA[spec.style]) await draw(() => areaFx(spec, actor, targets, !!o.fast));
+  else if (targets.length > 1) await draw(() => Promise.all(targets.slice(0, 6).map((t, i) => delayed(i * 50, () => travelFx(spec, actor, t)))));
+  else await draw(() => travelFx(spec, actor, targets[0]));
+  if (!st.layer.isConnected) return;
+  draw(() => {
+    for (const t of targets) if (t.isConnected) impactFx(spec, t, !!o.crit, targets.length > 2);
+    if (spec.style === 'drain' && targets[0].isConnected && actor.isConnected) drainBack(spec, targets[0], actor);
+  });
+}
+
+function healFx(spec: FxSpec, target: HTMLElement) {
+  crest(spec, center(target), 'guard', !!spec.big);
+  ring(spec, target, spec.big ? 1.2 : .8);
+  sparkles(spec, target, spec.big ? 8 : 5);
 }
 export function playEvents(events: BattleEvent[], fast = false): Promise<void> {
   queue = queue.then(() => run(events, fast)).catch(() => {});
@@ -537,7 +576,7 @@ async function run(events: BattleEvent[], fast: boolean) {
       case 'skill': case 'attack': {
         actor = elOf.get(e.actor) ?? null;
         const boss = !!actor?.classList.contains('boss');
-        kind = e.t === 'skill' ? kindOf(e.skill, actor ?? host) : boss ? 'dark' : 'slash';
+        kind = e.t === 'skill' ? kindOf(e.skill, actor ?? host) : basicKind(actor);
         spec = e.t === 'skill' ? fxFor(e.skill, boss) : null;
         hitOnce = false; areaDone = false;
         const until = events.findIndex((x, j) => j > i && (x.t === 'skill' || x.t === 'attack'));
@@ -548,7 +587,10 @@ async function run(events: BattleEvent[], fast: boolean) {
           // 공격 자세 그림이 있으면 이 공격 동안 바꿔 보임
           const face = actor.querySelector<HTMLElement>('.r4face');
           if (face?.querySelector('.s2atk')) { face.classList.add('atking'); setTimeout(() => face.classList.remove('atking'), fast ? 300 : 650); }
-          if (e.t === 'skill') { if (spec) { const c = center(actor); const r = colored(fxEl('castring', c.x, c.y + 26), spec); r.style.setProperty('--c2', spec.c2); void anim(r, [{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0.9 }, { transform: 'translate(-50%,-50%) scale(1.1)', opacity: 0 }], 500); } else cast(actor, kind); showSkillName(actor, e.skill, kind, spec?.c2); }
+          if (e.t === 'skill' && spec) {
+            skillCast(spec, actor);
+            showSkillName(actor, e.skill, kind, spec.c2);
+          }
           if (boss && aoe >= 3) bossFlash();
           if (spec && SELF[spec.style]) await selfFx(spec, actor, fast);
           else if (!fast) await sleep(e.t === 'skill' ? 260 : 80);
@@ -562,18 +604,21 @@ async function run(events: BattleEvent[], fast: boolean) {
         if (spec && actor && !healing) {
           if (AREA[spec.style]) { if (!areaDone) { areaDone = true; await areaFx(spec, actor, targets.length ? targets : [t], fast); } }
           else if (!hitOnce) await travelFx(spec, actor, t);
-          impactFx(spec, t, e.t === 'damage' && e.crit);
+          impactFx(spec, t, e.t === 'damage' && e.crit, aoe > 2);
           if (spec.style === 'drain' && !hitOnce) drainBack(spec, t, actor);
         } else if (healing && spec && (spec.style === 'heal' || spec.style === 'drain' || SELF[spec.style])) {
-          if (spec.style === 'heal') { ring(spec, t, spec.big ? 1.2 : 0.8); sparkles(spec, t, spec.big ? 10 : 6); if (spec.icon && !hitOnce) iconPop(actor ?? t, spec.icon); }
+          if (spec.style === 'heal') { healFx(spec, t); if (spec.icon && !hitOnce) iconPop(actor ?? t, spec.icon); }
           else sparkles({ ...spec, c2: '#4ae07a' }, t, 5);
         } else {
           const k: Kind = healing ? 'holy' : kind;
           if (actor && !healing && !hitOnce) {
             if (k === 'slash' || k === 'dark') await lunge(actor, t);
+            else if (k === 'arrow') await streak({ style: 'arrow', c1: COLORS[k][0], c2: COLORS[k][1] }, actor, t, 3, 95);
             else if (actor !== t) await projectile(k, actor, t);
           }
-          burst(k, t, e.t === 'damage' && e.crit);
+          const crit = e.t === 'damage' && e.crit;
+          burst(k, t, crit);
+          if (!healing) hitBurst({ style: 'slash', c1: COLORS[k][0], c2: COLORS[k][1] }, t, crit, !crit);
         }
         hitOnce = true;
         if (e.t === 'damage') { shake(t, e.crit); floatText(t, `${e.crit ? '💥' : ''}${H!.fmt(e.amount)}`, e.crit ? 'crit' : t.classList.contains('boss') ? 'dmg' : 'hurt'); }

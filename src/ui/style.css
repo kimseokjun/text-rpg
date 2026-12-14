@@ -2208,3 +2208,87 @@ button.summon-option:not(:disabled) { cursor:pointer; }
 .hunt-map [aria-current] { opacity:1; color:#ffe4a9; background:#48352a; }
 .hunt-map-regions li { padding:6px 9px; }
 .hunt-map-regions span { font-size:.8rem; }
+
+/* 시즌 2 전투 연출 */
+.fx.sk-crest {
+  width:64px;height:64px;border:2px solid var(--c1);border-radius:50%;
+  box-shadow:0 0 12px var(--c2),inset 0 0 9px var(--c2);pointer-events:none;
+}
+.fx.sk-crest::before,.fx.sk-crest::after {
+  content:"";position:absolute;inset:5px;border:1px dashed var(--c1);border-radius:50%;
+}
+.fx.sk-crest::after { inset:11px;border:1px solid var(--c2); }
+.fx.sk-crest.big { width:106px;height:106px; }
+.fx.crest-impact { border-style:double;border-width:5px; }
+.fx.crest-guard { border-style:dashed; }
+.fx.sk-charge {
+  width:146px;height:146px;border-radius:50%;pointer-events:none;
+  background:repeating-conic-gradient(from 12deg,var(--c1) 0deg,transparent 4deg 36deg);
+  mask-image:radial-gradient(circle,transparent 24%,#000 49%,transparent 72%);
+}
+.fx.sk-slash {
+  height:24px;border-radius:0;
+  background:linear-gradient(165deg,transparent 16%,var(--c2) 34%,var(--c1) 51%,#fff 58%,transparent 87%);
+  clip-path:polygon(0 92%,29% 48%,69% 18%,100% 0,81% 45%,42% 76%);
+}
+.fx.sk-slash.big { height:36px; }
+.fx.sk-spin {
+  border:0;background:conic-gradient(from 25deg,transparent,var(--c2),var(--c1),transparent 51%,var(--c2),var(--c1),transparent);
+  mask-image:radial-gradient(circle,transparent 47%,#000 54%,#000 67%,transparent 72%);
+}
+.fx.sk-streak::after,.fx.sk-beam::after {
+  content:"";position:absolute;inset:-5px 0;
+  background:linear-gradient(90deg,transparent,var(--c2));
+  clip-path:polygon(0 50%,75% 32%,93% 0,100% 50%,93% 100%,75% 68%);
+}
+.fx.sk-orb::after,.fx.sk-meteor::after {
+  content:"";position:absolute;inset:-6px;border:1px dashed var(--c1);border-radius:50%;
+}
+.fx.sk-boom {
+  background:radial-gradient(circle,#fff 0 9%,var(--c1) 20%,transparent 36%,var(--c2) 44%,transparent 67%);
+}
+.fx.sk-dome {
+  background:repeating-linear-gradient(55deg,transparent 0 12px,#ffffff24 13px,transparent 15px),
+    radial-gradient(ellipse at 50% 18%,#ffffff88,transparent 64%);
+  border:3px double var(--c1);
+}
+.fx.sk-aura { background:linear-gradient(0deg,var(--c2),transparent),linear-gradient(90deg,transparent,var(--c1),transparent); }
+
+.bfx.slash { width:68px;height:68px;border-width:7px;box-shadow:inset -3px 3px 8px #ffce6777; }
+.bfx.slash.crit { width:90px;height:90px;border-width:9px; }
+.bfx.arrow { width:48px;height:5px;background:linear-gradient(90deg,transparent,#c79548 54%,#fff3bd); }
+.bfx.arrow::before { left:auto;right:-3px;top:-4px;width:13px;height:13px;background:#fff3bd; }
+.bfx.bolt { width:24px;height:24px; }
+.bfx.bolt.crit { width:30px;height:30px; }
+.bfx.holy { width:22px;height:22px; }
+.bfx.sparks {
+  --spark:#ffe6a0;width:42px;height:42px;transform:translate(-50%,-50%);
+  background:repeating-conic-gradient(from 8deg,var(--spark) 0deg 6deg,transparent 6deg 51deg);
+  mask-image:radial-gradient(circle,transparent 27%,#000 39%,#000 53%,transparent 70%);
+  animation:bpop .29s ease-out forwards;
+}
+.bfx.sparks.crit { width:67px;height:67px; }
+.bfx.sparks.mage { --spark:#c7a1ff; }
+.bfx.sparks.priest { --spark:#fff5c7; }
+.bfx.sparks.mob { --spark:#ff7b67; }
+.bfx.scratch-hit {
+  width:30px;height:30px;background:radial-gradient(circle,#fff1bb,#ffa06a 13%,#a62938 42%,transparent 70%);
+  animation:bpop .23s ease-out forwards;
+}
+.signature-thunder-ring,.signature-shield-ring {
+  width:96px;height:96px;border:3px double var(--c1);border-radius:50%;
+  box-shadow:0 0 14px var(--c2),inset 0 0 9px var(--c2);
+  animation-name:signature-impact-ring;animation-timing-function:ease-out;
+}
+.signature-shield-ring { width:74px;height:37px; }
+.signature-arrow { box-shadow:-10px 0 8px var(--c2); }
+.signature-sweep { filter:drop-shadow(0 0 7px var(--c2)); }
+.skill-hit.strong { width:42px;height:42px; }
+@keyframes signature-impact-ring {
+  from { transform:translate(-50%,-50%) scale(.36);opacity:.94; }
+  to { transform:translate(-50%,-50%) scale(1.35);opacity:0; }
+}
+@media (max-width:480px) {
+  .fx.sk-crest.big { width:83px;height:83px; }
+  .fx.sk-charge { width:118px;height:118px; }
+}

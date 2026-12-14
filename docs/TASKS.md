@@ -79,3 +79,4 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 이벤트·운영자 우편 | Codex | 사냥 바로가기·우편 발송과 수령 | 검토 대기 | `codex/s2-events-mail` |
 | 시즌 2 메뉴 정리(퀘스트·업적·펫 밖으로, 창고 유지) | Claude Code | `src/ui/main.ts`, `src/ui/style.css` | 완료 | `claude/s2-menu-179722501026817` |
 | 시즌 2 성장 활동 기록 | Codex | 성장·사냥·경제 로그 및 관리자 조회 | 검토 대기 | `codex/s2-activity` |
+| 시즌 2 정보·보상 알림 끄기 | Claude Code | `src/ui/main.ts`, `src/ui/style.css` | 검토 대기 | `claude/s2-no-toast-1797225480` |

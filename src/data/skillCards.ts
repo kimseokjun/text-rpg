@@ -45,6 +45,20 @@ const collectionPassives: Record<BaseJob, Array<[string, Modifier['key'], number
   priest: [['기도의 손길', 'healPower', 2, '회복량'], ['고요한 성가', 'res', 2, '마법 저항'], ['침묵의 순례', 'mag', 3, '마력'], ['성소의 서원', 'healPower', 4, '회복량'], ['불멸의 촛대', 'dmgTaken', -4, '받는 피해']],
 };
 
+/** 기본 직업부터 소환하고 사용할 수 있는 상위 등급 카드. */
+const earlyActives: Record<BaseJob, [string, string, string]> = {
+  warrior: ['w_guardRush', 'w_armorSplit', 'w_crimsonReprisal'],
+  mage: ['m_glacierVeil', 'm_thunderBrand', 'm_solarHalo'],
+  archer: ['a_venomVolley', 'a_evasiveShot', 'a_duskFinisher'],
+  priest: ['p_wardChime', 'p_purifyingSeal', 'p_dawnLantern'],
+};
+const earlyPassives: Record<BaseJob, [string, Modifier['key'], number, string]> = {
+  warrior: ['전열의 버팀', 'def', 5, '방어력'],
+  mage: ['빙정 해독', 'resPierce', 4, '마법 저항 무시'],
+  archer: ['고요한 시위', 'agi', 5, '민첩'],
+  priest: ['등불의 결의', 'healPower', 6, '치유 효과'],
+};
+
 function buildCatalog(base: BaseJob): SkillCard[] {
   const original = lineUnlocks(base, 5).skills;
   const active: SkillCard[] = original.map(({ skillId: id, level }, i) => {
@@ -74,6 +88,14 @@ function buildCatalog(base: BaseJob): SkillCard[] {
     passive.push({ id: `passive_${base}_extra_${grade}`, name, kind: 'passive', grade, tier: grade,
       level: [5, 20, 50, 70, 90][i], icon: original[i * 2].skillId, stat, value, label });
   });
+  const earlyGrades = [2, 3, 5] as const;
+  earlyActives[base].forEach((id, i) => {
+    const grade = earlyGrades[i];
+    active.push({ id, name: S2_SKILLS[id].name, kind: 'active', grade, tier: 1, level: 1, icon: original[(grade - 1) * 2].skillId });
+  });
+  const [name, stat, value, label] = earlyPassives[base];
+  passive.push({ id: `passive_${base}_early_heroic`, name, kind: 'passive', grade: 4,
+    tier: 1, level: 1, icon: original[7].skillId, stat, value, label });
   return [...active, ...passive].sort((a, b) => a.grade - b.grade);
 }
 

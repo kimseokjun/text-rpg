@@ -1956,10 +1956,10 @@ function viewWeekly() {
   const st = G.personalWeeklyState(S!);
   const used = st.usedDay === kstDate();
   return `<div class="wrap"><div class="dungeon-hub-head"><button class="btn ghost sm" data-a="go" data-to="daily">← 던전 목록</button></div>
-    <h2>개인 주간 보스</h2><div class="panel raidboss">
+    <h2>일일 보스</h2><div class="panel raidboss">
       <div class="raidpic">${spriteImg('mon/skeletonKnight', 84) ?? monsterSprite('skeletonKnight', { size: 64 })}</div>
       <div class="weekly-info"><h3>납골당의 수호자</h3>
-      <progress max="${st.maxHp}" value="${st.hp}" aria-label="내 주간 보스 남은 체력"></progress>
+      <progress max="${st.maxHp}" value="${st.hp}" aria-label="내 일일 보스 남은 체력"></progress>
       <p class="small">${st.hp ? `남은 체력 ${fmt(st.hp)} / ${fmt(st.maxHp)}` : '이번 주 처치 완료'}</p>
       <button class="btn sm" data-a="weeklyStrike" ${!st.hp || used ? 'disabled' : ''}>${!st.hp ? '처치 완료' : used ? '오늘 도전 완료' : '도전 · 하루 1회'}</button></div>
     </div>
@@ -2523,8 +2523,8 @@ function viewDungeonHub(s: G.GameState) {
     <p class="dungeon-reset">일일 입장 횟수 · 매일 오전 4시 초기화 (한국 시간)</p>
     <div class="dungeon-cards">${Cloud.S2TEST ? `<article class="dungeon-card dungeon-weekly">
       <span class="dungeon-art" aria-hidden="true">${spriteImg('mon/skeletonKnight', 58) ?? monsterSprite('skeletonKnight', { size: 48 })}</span>
-      <div class="dungeon-card-info"><h3>개인 주간 보스</h3><span class="dungeon-reward">${uiIco('coffin')} 개인 도전 · 석관 보상</span></div>
-      <div class="dungeon-entry"><span class="dungeon-count">하루 <b>1회</b></span><button class="btn sm" data-a="go" data-to="weekly" aria-label="주간 보스 입장">입장</button></div></article>` : ''}${cards}</div>
+      <div class="dungeon-card-info"><h3>일일 보스</h3><span class="dungeon-reward">${uiIco('coffin')} 개인 도전 · 석관 보상</span></div>
+      <div class="dungeon-entry"><span class="dungeon-count">하루 <b>1회</b></span><button class="btn sm" data-a="go" data-to="weekly" aria-label="일일 보스 입장">입장</button></div></article>` : ''}${cards}</div>
     <details><summary>그 외 던전</summary>
     <div class="dungeon-modes">${modes.map(([to, name]) => S2_OPEN.dungeon
       ? `<button class="btn ghost sm" data-a="go" data-to="${to}">${name}</button>`
@@ -2906,7 +2906,7 @@ function viewDungeon() {
   const ex = EX!;
   const zone = zoneOf(ex.floor);
   return `<div class="wrap">
-    <div class="dhead"><div><div class="small mute">${ex.settings.raid?.personalDay ? '개인 주간 보스' : ex.settings.duel ? `친구 결투 · vs ${esc(ex.settings.duel.foeName)}` : ex.settings.rift ? `카드 던전 · ${esc(zoneOf(ex.settings.rift.level).name)}` : ex.settings.tower ? `무한 탑 · ${esc(towerGimmick(ex.floor).icon)} ${esc(towerGimmick(ex.floor).name)}` : ex.settings.raid ? `개인 레이드 · ${esc(raidForm(ex.settings.raid.week).name)}` : ex.daily ? '일일 던전' : `${esc(regionOf(ex.floor).name)} · ${esc(zone.name)}`}</div><h2 id="floorTitle">${floorTitle(ex)}</h2></div>
+    <div class="dhead"><div><div class="small mute">${ex.settings.raid?.personalDay ? '일일 보스' : ex.settings.duel ? `친구 결투 · vs ${esc(ex.settings.duel.foeName)}` : ex.settings.rift ? `카드 던전 · ${esc(zoneOf(ex.settings.rift.level).name)}` : ex.settings.tower ? `무한 탑 · ${esc(towerGimmick(ex.floor).icon)} ${esc(towerGimmick(ex.floor).name)}` : ex.settings.raid ? `개인 레이드 · ${esc(raidForm(ex.settings.raid.week).name)}` : ex.daily ? '일일 던전' : `${esc(regionOf(ex.floor).name)} · ${esc(zone.name)}`}</div><h2 id="floorTitle">${floorTitle(ex)}</h2></div>
       <div class="speed" role="group" aria-label="전투 속도">${([1, 2] as const).map((v) => `<button data-a="speed" data-v="${v}" class="${speed === v ? 'on' : ''}" ${EX?.settings.multi ? 'disabled title="멀티에서는 방장이 정한 배속으로 고정돼요"' : ''}>${v}x</button>`).join('')}</div></div>
     ${!ex.settings.multi && !ex.settings.duel && !ex.settings.hunt && !ex.settings.raid?.personalDay ? '<button id="dretreat" class="btn ghost sm" data-a="retreat" hidden>이번 층 정산 후 귀환</button>' : ''}
     ${stageShell(stageTheme(ex))}
@@ -3916,7 +3916,7 @@ function huntShortcuts(s: G.GameState) {
       ${uiIco(icon)}<span>${shortLabel}</span>${reward ? '<i class="sdot" aria-hidden="true"></i>' : ''}</button>`;
   return `<nav class="hunt-shortcuts" aria-label="사냥 바로가기">
     <div>${button('quests', '퀘스트', 'quest', ready)}${button('ach', '업적', 'hero', G.achReadyCount(s) > 0)}${button('notice', '공지', 'book')}</div>
-    <div>${button('rank', '명예의 전당', 'growth', false, '명예 전당')}${button('weekly', '주간 보스', 'power')}${button('daily', '던전', 'dungeon')}</div>
+    <div>${button('rank', '명예의 전당', 'growth', false, '명예 전당')}${button('weekly', '일일 보스', 'power')}</div>
   </nav>`;
 }
 function homeBits() {

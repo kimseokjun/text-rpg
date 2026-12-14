@@ -1319,17 +1319,18 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .gitem.worn{border-color:#ffe08a;background:#3a2a10}
 .gitem b{font-size:10px;color:#ffe08a}.gitem small{font-size:10px;color:#8a9ab0}
 .ui-ico.gemi{filter:hue-rotate(160deg) saturate(1.6)}
-/* ── 홈: 위 전투(40vh) ▸ 스킬 줄 ▸ 장비 칸 판 + 램프 ▸ 채팅 띠 ▸ 탭바 (버섯커식) ── */
-.shell{--bh:40vh}
+/* 사냥 화면: 전투 아래에 목표 안내, 스킬, 석관을 배치한다. */
+.shell{--home-guide-height:44px;--home-skill-height:76px}
 .shell:not(.open) .bstage{bottom:auto;height:var(--bh)}
-.shell:not(.open) .bstage .s2units,.shell:not(.open) .bstage .s2fx{bottom:var(--qh)}
-.shell:not(.open) .skbar{top:var(--bh);bottom:auto;height:64px;background:#1a1220;border-top:2px solid #8a6a2a;border-bottom:2px solid #6a4a2e}
+.shell:not(.open) .bstage .s2units,.shell:not(.open) .bstage .s2fx{bottom:var(--home-guide-height)}
+.shell:not(.open) .skbar{top:var(--bh);bottom:auto;height:var(--home-skill-height);background:#1a1220;border-top:2px solid #8a6a2a;border-bottom:2px solid #6a4a2e}
 .shell:not(.open) .skc{width:52px;height:52px;flex-basis:52px}
 .shell:not(.open) .skc::before{background-size:52px}
 .shell:not(.open) .skauto{width:48px;height:48px;flex-basis:48px;background-size:48px}
 .shell:not(.open) .skside{flex-direction:row}
-.homeq{top:calc(var(--bh) - var(--qh) - 2px);bottom:auto;left:6px;right:6px}
-.gearp{position:absolute;left:0;right:0;top:calc(var(--bh) + 64px);bottom:calc(var(--tabh) + var(--chath));z-index:312;background:#241830;border:0 solid transparent;border-image:url("/sprites/ui/panel.png") 12 fill / 24px round;image-rendering:pixelated;padding:12px 12px 8px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.homeq{top:calc(var(--bh) - var(--home-guide-height));bottom:auto;left:6px;right:6px;height:var(--home-guide-height);display:flex;align-items:center}
+.homeq .quest{width:100%}
+.gearp{position:absolute;left:0;right:0;top:calc(var(--bh) + var(--home-skill-height));bottom:calc(var(--tabh) + var(--chath));z-index:312;background:#241830;border:0 solid transparent;border-image:url("/sprites/ui/panel.png") 12 fill / 24px round;image-rendering:pixelated;padding:12px 12px 8px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
 .ggrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .gslot{position:relative;aspect-ratio:1;max-height:64px;display:grid;place-items:center;background:#140c1c;border:2px solid #3a2a40;cursor:pointer;padding:0;color:#8a7a90;font-size:11px}
 .gslot.r1{border-color:#8a8a8a}.gslot.r2{border-color:#5aa85a}.gslot.r3{border-color:#4a8ad8}.gslot.r4{border-color:#a85ad8}.gslot.r5{border-color:#e8a03a;background:#2a1a10}
@@ -1366,9 +1367,9 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .otbl .r1{color:#c8c8c8}.otbl .r2{color:#7ac87a}.otbl .r3{color:#6aa8ff}.otbl .r4{color:#c87aff}.otbl .r5{color:#ffb84a}
 /* 탭 5개 · 홈은 램프 줄만 (전투 크게) · 장비 칸 판은 영웅 탭 */
 .tabbar{grid-template-columns:repeat(5,1fr)}
-.shell{--vh:100vh;--lamph:84px;--bh:calc(var(--vh) - var(--tabh) - var(--chath) - 64px - var(--lamph))}
+.shell{--vh:100vh;--lamph:84px;--bh:calc(var(--vh) - var(--tabh) - var(--chath) - var(--home-skill-height) - var(--lamph))}
 @supports (height:100dvh){.shell{--vh:100dvh}}
-.gearp.lamponly{top:calc(var(--bh) + 64px);padding:6px 12px}
+.gearp.lamponly{top:calc(var(--bh) + var(--home-skill-height));padding:6px 12px}
 .gearp.lamponly .lamprow{min-height:0;height:100%}
 .herosheet .ggrid{margin:0 0 8px}
 .gslot.on{outline:2px solid #ffe08a;outline-offset:-2px}
@@ -1636,7 +1637,7 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .shell .lxp { align-content:center; padding-inline:6px; }
 .shell .lamp small { color:var(--ui-muted); }
 .shell:not(.open) .skbar { background:#211724; border-color:#765a40; }
-.shell .skrow { min-width:0; }
+.shell .skrow { min-width:0; align-items:center; }
 .shell:not(.open) .skc { width:auto; max-width:52px; flex:1 1 52px; }
 .shell:not(.open) .skc::before { background-size:100% 100%; }
 .shell .idlebox .huntbtn { border: 1px solid #edc985; border-radius: 5px; background:#51382e; color:#ffe4a9; }

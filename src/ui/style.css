@@ -2116,3 +2116,13 @@ button.summon-option:not(:disabled) { cursor:pointer; }
 .dresm .dres-b{justify-content:center;gap:8px;margin-top:14px}
 .dresm .dres-b .btn{min-width:120px}
 .dresm .dres-b small{font-size:11px;opacity:.8}
+.skill-portraits .skill-portrait { flex:0 1 49px; min-height:49px; }
+.skill-portrait.slot-placeholder { align-content:center; gap:4px; }
+.skill-portrait.slot-placeholder small { font-size:9px; white-space:nowrap; }
+.skill-portrait.slot-placeholder:disabled { color:var(--ui-muted); }
+.skc.skc-placeholder { display:grid; place-items:center; cursor:default; color:var(--ui-muted); }
+.skc.skc-placeholder::before { filter:grayscale(1) brightness(.72); }
+.skc.skc-placeholder::after { content:none; }
+.skc-placeholder span { position:relative; z-index:1; font-size:clamp(10px, 3vw, 16px); }
+.skc-placeholder em { font-size:clamp(7px, 2vw, 9px); padding-inline:1px; color:var(--ui-muted); }
+.shell.open:not(.full).hunt-live .skc-placeholder em { display:block; font-size:7px; bottom:-3px; }

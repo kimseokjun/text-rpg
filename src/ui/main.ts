@@ -644,6 +644,8 @@ function viewTown() {
     cards: s.cardPacks ? '<em class="sdot"></em>' : '',
   };
   for (let k = signs.length - 1; k >= 0; k--) if (!screenOpen(signs[k][0]) && !(signs[k][0] === 'pets' && Cloud.S2TEST && G.supplyQuestsUnlocked(s))) signs.splice(k, 1);
+  // 시즌 2: 퀘스트·업적·펫 우리는 사냥 화면 바로가기에 있으니 메뉴에서 뺀다
+  if (Cloud.S2TEST) for (let k = signs.length - 1; k >= 0; k--) if (['quests', 'ach', 'pets'].includes(signs[k][0])) signs.splice(k, 1);
   const mains = signs.filter(([to]) => MAIN.includes(to)).sort((a, b) => MAIN.indexOf(a[0]) - MAIN.indexOf(b[0]));
   const minis = signs.filter(([to]) => !MAIN.includes(to));
   return `<div class="wrap">
@@ -4116,14 +4118,16 @@ async function claimGiftMail(id: number) {
 function viewEvents() {
   return `<div class="wrap">${backBtn()}<h2>이벤트</h2><div class="panel"><p class="mute">진행 중인 이벤트가 없어요.</p></div></div>`;
 }
+/** 시즌 2 펫 우리: 콘텐츠가 열렸거나 길잡이 퀘스트를 다 끝냈으면 들어갈 수 있다 */
+const petsReachable = (s: G.GameState) => screenOpen('pets') || (Cloud.S2TEST && G.supplyQuestsUnlocked(s));
 function huntShortcuts(s: G.GameState) {
   const ready = (['repeat', 'daily', 'weekly'] as const).some((kind) =>
     G.supplyQuestList(s, kind).some((quest) => quest.ready));
   const button = (to: Screen, label: string, icon: string, reward = false, shortLabel = label) =>
     `<button class="hunt-shortcut" data-a="go" data-to="${to}" aria-label="${label}${reward ? ', 받을 보상 있음' : ''}">
-      ${uiIco(icon)}<span>${shortLabel}</span>${reward ? '<i class="sdot" aria-hidden="true"></i>' : ''}</button>`;
+      ${icon.startsWith('<') ? `<span class="hs-pic" aria-hidden="true">${icon}</span>` : uiIco(icon)}<span>${shortLabel}</span>${reward ? '<i class="sdot" aria-hidden="true"></i>' : ''}</button>`;
   return `<nav class="hunt-shortcuts" aria-label="사냥 바로가기">
-    <div>${button('quests', '퀘스트', 'quest', ready)}${button('ach', '업적', 'hero', G.achReadyCount(s) > 0)}${button('notice', '공지', 'book')}${button('giftMail', '우편함', 'menu', giftMailOwner === Cloud.session?.user.id && giftMail.length > 0)}</div>
+    <div>${button('quests', '퀘스트', 'quest', ready)}${button('ach', '업적', 'hero', G.achReadyCount(s) > 0)}${petsReachable(s) ? (() => { const p = G.activePet(s); return button('pets', '펫 우리', p ? petSprite(p.kind, p.grade, { size: 20 }) : itemSprite('egg', { size: 20 }), false, '펫'); })() : ''}${button('notice', '공지', 'book')}${button('giftMail', '우편함', 'menu', giftMailOwner === Cloud.session?.user.id && giftMail.length > 0)}</div>
     <div>${button('rank', '명예의 전당', 'growth', false, '명예 전당')}${button('weekly', '일일 보스', 'power')}${button('summon', '뽑기', 'coffin')}${button('events', '이벤트', 'quest')}</div>
   </nav>`;
 }

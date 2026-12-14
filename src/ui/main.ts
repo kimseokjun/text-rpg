@@ -54,7 +54,7 @@ import { PX_OPTIONS, type Layer } from './pxAvatar';
 import { charSprite, avatarSprite, AVATAR_HAIRS, AVATAR_PARTS, AVATAR_SKINS, PART_KO } from './pixel';
 import { equipKind, equipSprite, itemSprite, monsterSprite, petSprite } from './sprites';
 
-type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'weekly' | 'quests' | 'multi' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun' | 'feedback' | 'more' | 'hero' | 'skills' | 'summon' | 'skillSummon';
+type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'weekly' | 'quests' | 'multi' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun' | 'feedback' | 'more' | 'hero' | 'skills' | 'summon' | 'skillSummon' | 'skillCodex';
 
 let S: G.GameState | null = null;
 let screen: Screen = 'title';
@@ -3586,7 +3586,7 @@ function viewSkillSummon(s: G.GameState, c: Character) {
   const books = s.skillBooks ?? 0;
   return `<div class="wrap"><div class="row" style="gap:6px"><button class="btn ghost sm" data-a="go" data-to="summon">← 뽑기</button><button class="btn ghost sm" data-a="go" data-to="skills">스킬 관리</button></div><section class="panel skill-altar" aria-label="스킬 소환">
     <div class="skill-altar-head"><h3>스킬 소환</h3><span class="tag">${uiIco('book', 's')} ${fmt(books)}권</span></div>
-    <div class="skill-altar-display" aria-hidden="true">${pool.slice(0, 3).map(({ id }) => skillIcon(id)).join('')}</div>
+    <div class="skill-altar-head"><span class="small mute">소환 가능 ${pool.length}종</span><button class="btn ghost sm" data-a="go" data-to="skillCodex">스킬 도감</button></div>
     ${legendMeter(untilLegend)}
     <div class="skill-draw-actions">${[1, 10].map((n) => `<button class="btn sm" data-a="skillDraw" data-uid="${uid}" data-v="${n}" ${books >= n ? '' : 'disabled'}>${n}회 소환 <small>${n}권</small></button>`).join('')}</div>
     ${G.supplyQuestsUnlocked(s) ? '<button class="linkb small" data-a="supplyExchangeOpen">다이아 교환</button>' : ''}
@@ -3597,6 +3597,32 @@ function viewSkillSummon(s: G.GameState, c: Character) {
       return `<span class="r${card.grade}b">${skillIcon(card.id)}<b>${esc(card.name)}</b><small>${pull.learned ? '신규' : ''}${pull.copies ? ` ${pull.copies}장` : ''}${pull.stones ? ` 강화석 ${pull.stones}` : ''}</small></span>`;
     }).join('')}</div>` : ''}
   </section>
+  </div>`;
+}
+
+function viewSkillCodex(c: Character) {
+  const pool = G.skillDrawPool(c);
+  const owned = c.skillCopies ?? {};
+  return `<div class="wrap"><div class="row" style="gap:6px"><button class="btn ghost sm" data-a="go" data-to="skillSummon">← 스킬 소환</button></div>
+    <h2>스킬 도감 <span class="small mute">보유 ${pool.filter(({ id }) => owned[id] !== undefined).length}/${pool.length}종</span></h2>
+    <p class="small mute">강화에는 같은 카드가 현재 레벨만큼 필요해요. Lv.1 → 2는 1장, Lv.9 → 10은 9장이에요.</p>
+    ${(['active', 'passive'] as const).map((kind) => {
+      const cards = pool.filter((card) => card.kind === kind);
+      return `<details class="panel" ${kind === 'active' ? 'open' : ''}>
+        <summary>${kind === 'active' ? '액티브' : '패시브'} ${cards.length}종</summary>
+        <div class="skill-collection">${cards.map((card) => {
+          const copies = owned[card.id];
+          const lv = c.skillLv?.[card.id] ?? 1;
+          const effect = card.kind === 'passive' ? `${card.label} ${card.value > 0 ? '+' : ''}${Number(passiveCardValue(card.value, lv).toFixed(2))}%` : describeSkill(SKILLS[card.id]);
+          return `<article class="skill-card r${card.grade}b">
+            <div class="skill-card-art">${skillIcon(card.id)}<span class="small g${card.grade}">${PET_GRADE_NAME[card.grade]}</span></div>
+            <b>${esc(card.name)}</b><small>${esc(effect)}</small>
+            <small class="mute">${copies === undefined ? '미보유' : lv >= G.SKILL_LV_MAX ? '최대 레벨' : `Lv.${lv} · 중복 ${fmt(copies)}/${G.skillLvCost(lv)}장`}</small>
+            <small class="mute">사용 조건 · ${card.tier > 1 ? `${card.tier}차 전직 · ` : ''}Lv.${card.level}</small>
+          </article>`;
+        }).join('')}</div>
+      </details>`;
+    }).join('')}
   </div>`;
 }
 
@@ -4032,7 +4058,7 @@ const TABS: [Screen, string, string, Screen[]][] = [
   ['town', 'power', '사냥', ['town', 'dungeon']],
   ['hero', 'hero', '영웅', ['hero', 'smith', 'refinery', 'forge']],
   ['training', 'growth', '성장', ['training']],
-  ['skills', 'skill', '스킬', ['skills', 'skillSummon']],
+  ['skills', 'skill', '스킬', ['skills', 'skillSummon', 'skillCodex']],
   ['daily', 'dungeon', '던전', ['daily', 'gate', 'tower', 'carddun', 'raid', 'raid4', 'world', 'weekly', 'duel', 'multi']],
   ['shop', 'shop', '상점', ['shop']],
 ];
@@ -4078,7 +4104,7 @@ function renderNow() {
   const petQuestsOpen = screen === 'pets' && Cloud.S2TEST && G.supplyQuestsUnlocked(S);
   const body = home ? homeBits()
     : !screenOpen(screen) && !petQuestsOpen ? viewClosed(screen)
-    : screen === 'summon' ? viewSummonHub(S) : screen === 'skillSummon' && me ? viewSkillSummon(S, me) : screen === 'quests' ? viewSupplyQuests() : screen === 'more' ? viewTown() : screen === 'hero' && me ? viewCharModal(me.uid, 'hero') : screen === 'skills' && me ? viewCharModal(me.uid, 'skills') : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
+    : screen === 'summon' ? viewSummonHub(S) : screen === 'skillCodex' && me ? viewSkillCodex(me) : screen === 'skillSummon' && me ? viewSkillSummon(S, me) : screen === 'quests' ? viewSupplyQuests() : screen === 'more' ? viewTown() : screen === 'hero' && me ? viewCharModal(me.uid, 'hero') : screen === 'skills' && me ? viewCharModal(me.uid, 'skills') : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
     : screen === 'shop' ? viewShop() : screen === 'storage' ? viewStorage() : screen === 'training' ? viewTraining() : screen === 'gate' ? viewGate() : screen === 'tower' ? viewTower() : screen === 'admin' ? viewAdmin() : screen === 'notice' ? viewNotice() : screen === 'cards' ? viewCards() : screen === 'rank' ? viewRank() : screen === 'weekly' ? viewWeekly() : screen === 'world' ? viewWorld() : screen === 'multi' ? viewMulti() : screen === 'carddun' ? viewCardDun() : screen === 'duel' ? viewDuel() : screen === 'profile' ? viewProfile() : screen === 'raid4' ? viewRaid4() : screen === 'feedback' ? viewFeedback() : viewResult();
     const sh = document.getElementById('shell')!;
     sh.classList.toggle('open', !home); sh.classList.toggle('full', FULL.has(screen));

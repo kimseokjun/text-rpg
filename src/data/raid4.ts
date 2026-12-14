@@ -24,9 +24,13 @@ export const R4_S2: Record<string, { hp: number; dmg: number }> = { normal: { hp
 /** 층별 보스 HP 배율: 표준 4인이 노말을 85% 깨는 값(src/cli/r4s2tune.ts, 앞뒤 1층 중 가장 작은 값) × 0.85 (16~45층 0.75, 76~80층 0.72): 혼자 + AI 동료로도 깰 수 있게 */
 export const R4_S2_HP: number[] = [7.1,6.2,4.6,4.6,4.4,4.4,4.4,5.1,4.8,3.5,3.5,3.5,4.0,4.0,2.6,2.2,2.2,2.2,3.4,3.4,3.2,3.2,3.2,3.4,3.4,3.4,3.5,3.5,4.4,3.8,3.6,3.6,3.6,4.3,3.2,3.0,3.0,3.0,4.8,4.8,4.9,4.9,4.9,4.7,2.8,3.2,3.2,3.6,3.9,2.4,1.8,1.8,1.8,2.5,2.0,2.0,2.0,2.5,3.3,2.3,2.3,2.3,2.9,3.5,3.1,3.4,3.4,3.5,4.6,2.7,2.4,2.4,2.4,3.1,2.5,2.0,2.0,2.0,2.5,2.2];
 export const r4S2Hp = (floor: number) => R4_S2_HP[Math.min(80, Math.max(1, floor)) - 1] ?? 6;
-/** 레이드 층 = 파티원 「도전 층(최고 층+1)」 평균 (AI 동료는 방장과 같음). 최고 층 R4_S2_UNLOCK을 깨면 열림 */
+/** 레이드 층 = 사람 파티원 「도전 층(최고 층+1)」 중 가장 높은 층 − 난이도 보정 (AI 동료는 방장과 같음).
+ *  평균으로 하면 약한 파티원이 낄 때 층이 크게 내려가 (층마다 보스 1.3배) 헬까지 쉬워져서 최고 층으로 바꿈.
+ *  최고 층 R4_S2_UNLOCK을 깨면 열림 */
 export const R4_S2_UNLOCK = 10;
-export const r4S2Floor = (floors: number[]) => Math.max(1, Math.min(220, Math.round(floors.reduce((a, f) => a + f, 0) / Math.max(1, floors.length))));
+/** 난이도별 층 보정: 노말은 최고 층 −10, 하드 −5, 헬은 그대로 */
+export const R4_S2_OFFSET: Record<string, number> = { normal: 10, hard: 5, hell: 0 };
+export const r4S2Floor = (floors: number[], diff: string) => Math.max(1, Math.min(220, Math.max(1, ...floors) - (R4_S2_OFFSET[diff] ?? 0)));
 /** 보스 세기 (그 층 표준 캐릭터 대비 필요한 전투력 배율) */
 export const R4_S2_NEED: Record<string, number> = { normal: 1, hard: 2, hell: 4 };
 /** 하루 보상 (난이도마다 1번). 골드는 × 내 골드 배율(도전 층) · 실패는 준 피해 비율 × 40% */

@@ -41,7 +41,7 @@ import { GEM_EXCHANGES, supplyRewardText, type SupplyQuestKind } from '../data/q
 import { COOP_DAILY, COOP_HIT_COFFINS, COOP_NAME, COOP_SPRITE, COOP_TIERS, coopTier } from '../data/coopBoss';
 import { CHESTS, dRewardText } from '../data/missions';
 import { ACHS, ACH_CAT, ACH_MAX_PTS, ACH_MS, ACH_REWARD, TITLES, TITLE_BY_ID, achPoints, achReady, unlockedTitles, type AchCat } from '../data/achievements';
-import { R4, R4_BOSSES, R4_DIFFS, ABYSS_DIFFS, R4_MAX, R4_ROUNDS, R4_TURN_SEC, R4_S2_NEED, R4_S2_UNLOCK, r4BossOfWeek, r4NextBoss, r4S2Floor, r4S2Reward, type R4BossId, type R4Diff } from '../data/raid4';
+import { R4, R4_BOSSES, R4_DIFFS, ABYSS_DIFFS, R4_MAX, R4_ROUNDS, R4_TURN_SEC, R4_S2_NEED, R4_S2_OFFSET, R4_S2_UNLOCK, r4BossOfWeek, r4NextBoss, r4S2Floor, r4S2Reward, type R4BossId, type R4Diff } from '../data/raid4';
 import { startDodge, DODGE_SEC, type DodgeRun } from './dodge';
 import { Rng } from '../core/rng';
 import { CARDS, CARD_BY_ID, CARD_SETS, DECK_SIZE, MAX_AWAKEN, PACK_ODDS, SET_BY_ID as CARD_SET_BY_ID, cardEffectText, cardMods } from '../data/cards';
@@ -1489,8 +1489,8 @@ function r4Track() {
 }
 /** 시즌 2: 최고 층 R4_S2_UNLOCK을 깨야 4인 레이드가 열림 */
 const r4Locked = () => (S?.maxFloor ?? 0) < R4_S2_UNLOCK;
-/** 레이드 층: 파티원 도전 층 평균 (아직 캐릭터 정보가 없으면 내 도전 층) */
-const r4RoomFloor = (room: R4Room) => (room.phase === 'battle' && room.floor) || r4S2Floor(room.members.map((m) => m.pick?.floor ?? 0).filter((f) => f > 0).concat(room.members.some((m) => m.pick?.floor) ? [] : [G.ladderNow(S!)]));
+/** 레이드 층: 파티원 도전 층 중 최고 − 난이도 보정 (아직 캐릭터 정보가 없으면 내 도전 층) */
+const r4RoomFloor = (room: R4Room) => (room.phase === 'battle' && room.floor) || r4S2Floor(room.members.map((m) => m.pick?.floor ?? 0).filter((f) => f > 0).concat(room.members.some((m) => m.pick?.floor) ? [] : [G.ladderNow(S!)]), room.diff);
 /** 레이드 층 이름: 지옥은 「27층」, 악몽·종말은 「악몽 3층」 */
 const r4FloorName = (l: number) => { const p = fromLadder(l); return p.t ? tierLabel(p.t, p.n) : `${p.n}층`; };
 /** 내가 받을 보상 (골드는 내 골드 배율) */
@@ -1672,9 +1672,9 @@ function r4Start() {
   const mems = [...humans, ...(r4.ai ?? []).slice(0, Math.max(0, 4 - ids.length))];
   r4.quick = undefined; lobby?.track(null);
   r4.boss = r4BossOfWeek();
-  // 레이드 층 = 사람 파티원 도전 층 평균 (AI 동료는 방장과 같음)
+  // 레이드 층 = 사람 파티원 도전 층 중 최고 − 난이도 보정 (AI 동료는 방장과 같음). 몬스터 배율도 가장 센 파티원 기준
   r4.floor = r4RoomFloor({ ...r4, phase: 'lobby' });
-  const infF = Math.max(1, Math.round(humans.reduce((a, m) => a + (m.char.inf ?? 1), 0) / Math.max(1, humans.length)));
+  const infF = Math.max(1, Math.max(1, ...humans.map((m) => m.char.inf ?? 1)) - (R4_S2_OFFSET[r4.diff] ?? 0));
   r4.battle = new Raid4Battle(mems, r4.diff, (Date.now() % 1e9) | 0, undefined, r4.boss, r4.floor, infF);
   r4.phase = 'battle'; r4.log = []; r4.result = undefined; r4.inBattle = ids;
   r4.ch.send('begin', { diff: r4.diff, members: ids, boss: r4.boss, floor: r4.floor });
@@ -1805,7 +1805,7 @@ const unitIcon = (u: { jobId?: string; name: string; boss?: boolean; mid?: strin
   return face(spriteImg(`mon/${u.mid ?? 'voidWraith'}`, Math.round(size * 1.8)), false) ?? monsterSprite(u.mid ?? 'voidWraith', { size, tags: ['demon'] });
 };
 /** 난이도 세기: 레이드 층 표준 캐릭터 대비 */
-const r4NeedText = (d: R4Diff) => (R4_S2_NEED[d] ?? 1) === 1 ? '그 층 표준 캐릭터 4명이면 잡는 세기' : `그 층 표준 캐릭터보다 <b>${R4_S2_NEED[d]}배</b> 센 4명이 필요한 세기`;
+const r4NeedText = (d: R4Diff) => `${(R4_S2_OFFSET[d] ?? 0) ? `최고 도전 층보다 <b>${R4_S2_OFFSET[d]}층 낮게</b>` : '<b>최고 도전 층 그대로</b>'} · ${(R4_S2_NEED[d] ?? 1) === 1 ? '그 층 표준 캐릭터 4명이면 잡는 세기' : `그 층 표준 캐릭터보다 <b>${R4_S2_NEED[d]}배</b> 센 4명이 필요한 세기`}`;
 function viewRaid4() {
   const s = S!;
   if (!CLOUD || !Cloud.session) return `<div class="wrap">${backBtn()}<h2>4인 레이드</h2><p class="mute">로그인해야 할 수 있어요.</p></div>`;
@@ -1816,7 +1816,7 @@ function viewRaid4() {
     return `<div class="wrap">${backBtn()}
       <h2>4인 레이드 · ${esc(boss.name)}</h2>
       <p class="small mute">이번 주 보스예요 (매주 월요일 오전 4시 교체 · 다음 주: <b>${esc(R4_BOSSES[r4NextBoss()].name)}</b>). 최대 4명이 함께 싸우고, 빈자리는 AI 동료가 채워서 <b>혼자서도</b> 할 수 있어요. 전투는 <b>전원 자동</b>이에요 (각자 쿨타임마다 스킬). ${R4_ROUNDS}라운드 안에 쓰러뜨려야 해요. 방장 화면이 전투를 진행하니 방장은 끝까지 창을 켜 두세요.</p>
-      <div class="panel small">보스 세기는 <b>레이드 층</b>을 따라가요. 레이드 층 = 파티원 도전 층(최고 층+1) 평균 · 내 도전 층 <b>${esc(r4FloorName(myFloor))}</b></div>
+      <div class="panel small">보스 세기는 <b>레이드 층</b>을 따라가요. 레이드 층 = 파티원 도전 층(최고 층+1) 중 <b>가장 높은 층</b>에서 난이도만큼 내려가요 · 내 도전 층 <b>${esc(r4FloorName(myFloor))}</b></div>
       <div class="r4diffs">${R4_DIFFS.map((d) => `<div class="panel r4d ${d}"><h3 style="margin:0">${R4[d].name}</h3><div class="small">${r4NeedText(d)}</div>
         <div class="small mute">처치: ${esc(r4MyReward(d))}</div>
         <div class="small ${G.r4Claimed(s, d) ? 'mute' : ''}">${G.r4Claimed(s, d) ? '오늘 보상 받음' : '오늘 보상 가능'}</div>
@@ -1839,7 +1839,7 @@ function viewRaid4() {
         <div class="small mute">받으면 오늘 ${esc(R4[room.diff].name)} 기회를 써요. 안 받으면 기회가 남아서 다시 도전할 수 있어요.</div>
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="btn sm" data-a="r4ClaimNow">보상 받기 (오늘 기회 사용)</button><button class="btn ghost sm" data-a="r4ClaimSkip">안 받고 다시 도전</button></div></div>`; })() : ''}</div>` : ''}
       ${room.host ? `<div class="tabs" role="group" aria-label="난이도" style="margin:10px 0">${R4_DIFFS.map((d) => `<button class="${room.diff === d ? 'on' : ''}" data-a="r4Diff" data-v="${d}">${R4[d].name}${(R4_S2_NEED[d] ?? 1) > 1 ? ` · 표준 ×${R4_S2_NEED[d]}` : ''}</button>`).join('')}</div>` : `<p class="small mute">난이도는 방장이 정해요</p>`}
-      <p class="small">레이드 층 <b>${esc(r4FloorName(r4RoomFloor(room)))}</b> · ${r4NeedText(room.diff)} <span class="mute">(파티원 도전 층 평균 · 처치하면 ${esc(r4MyReward(room.diff))})</span></p>
+      <p class="small">레이드 층 <b>${esc(r4FloorName(r4RoomFloor(room)))}</b> · ${r4NeedText(room.diff)} <span class="mute">(가장 높은 파티원 도전 층 기준 · 처치하면 ${esc(r4MyReward(room.diff))})</span></p>
       <div class="r4slots">${slots}</div>
       ${room.ai?.length ? `<div class="r4ai small">🤖 AI 동료: ${room.ai.map((a) => esc(a.char.name)).join(', ')}</div>` : ''}
       ${room.host && room.phase === 'lobby' ? `<div class="row small" style="gap:8px;margin-top:6px;align-items:center;flex-wrap:wrap"><button class="btn ghost sm" data-a="r4Ai" ${room.members.length >= 4 ? 'disabled' : ''}>🤖 빈자리 AI로 채우기</button>${room.quick ? `<span class="mute">빠른 매칭 중 · ${Math.max(0, Math.ceil((room.quick - Date.now()) / 1000))}초 뒤 안 차면 AI로 채워 출발</span>` : ''}</div>` : ''}

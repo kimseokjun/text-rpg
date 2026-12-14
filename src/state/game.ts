@@ -1806,20 +1806,22 @@ export function idleRate(s: GameState) {
   const sc = rewardScale(f);
   return { floor: f, gold: Math.round(800 * sc * inf(Math.min(MAX_FLOOR, s.maxFloor || 1))), exp: Math.round(900 * sc), stones: 2 + Math.floor(f / 8) };
 }
-export function idlePending(s: GameState, now = Date.now()) {
+export function idlePending(s: GameState, now = Date.now(), season2 = false) {
   if (!s.idleAt) return { hours: 0, gold: 0, exp: 0, stones: 0 };
   const h = Math.min(IDLE_CAP_H, Math.max(0, (now - s.idleAt) / 3600000));
   const r = idleRate(s);
-  return { hours: h, gold: Math.floor(r.gold * h), exp: Math.floor(r.exp * h), stones: Math.floor(r.stones * h) };
+  const rewardHours = season2 ? h / 3 : h;
+  return { hours: h, gold: Math.floor(r.gold * rewardHours), exp: Math.floor(r.exp * rewardHours), stones: Math.floor(r.stones * rewardHours) };
 }
-export function claimIdle(s: GameState): Result {
-  const p = idlePending(s);
+export function claimIdle(s: GameState, season2 = false): Result {
+  const now = Date.now();
+  const p = idlePending(s, now, season2);
   if (p.hours < 1 / 6) return fail('10분 이상 지나야 받을 수 있어요');
   s.gold += p.gold; s.stones += p.stones;
   const party = partyChars(s), each = p.exp / Math.max(1, party.length);
   const ups: string[] = [];
   for (const c of party) { const lv = c.level; gainExp(c, each); syncSkillSlots(c); if (c.level > lv) ups.push(`${c.name} Lv.${c.level}`); }
-  s.idleAt = Date.now();
+  s.idleAt = now;
   const hh = Math.floor(p.hours), mm = Math.floor((p.hours - hh) * 60);
   return { ok: true, msg: `파견 ${hh}시간 ${mm}분: ${p.gold.toLocaleString('ko-KR')}G · 경험치 ${p.exp.toLocaleString('ko-KR')} · 강화석 ${p.stones}${ups.length ? ` · ${ups.join(', ')}` : ''}` };
 }

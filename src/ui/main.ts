@@ -571,7 +571,7 @@ function todoPanel() {
   const list = st.list.filter((m) => !m.cloud || CLOUD);
   const maxPts = list.reduce((a, m) => a + m.pts, 0);
   const ready = st.chests.filter((c) => c.ready).length;
-  const idle = G.idlePending(s), ir = G.idleRate(s);
+  const idle = G.idlePending(s, Date.now(), Cloud.S2TEST), ir = G.idleRate(s);
   const ih = Math.floor(idle.hours), im = Math.floor((idle.hours - ih) * 60);
   const idleOk = idle.hours >= 1 / 6;
   const nReady = ready + (idleOk ? 1 : 0);
@@ -3866,7 +3866,7 @@ function setEX(ex: Expedition) {
 let liveGold = 0;
 let idleShown = false;
 function viewIdleModal() {
-  const p = G.idlePending(S!);
+  const p = G.idlePending(S!, Date.now(), Cloud.S2TEST);
   const h = Math.floor(p.hours), m = Math.floor((p.hours - h) * 60);
   return `<div class="modal" data-a="closeModal"><div class="mbox idlem" role="dialog" aria-modal="true" aria-label="방치 보상" data-stop>
     <h2>⏳ 방치 보상</h2><p class="mute">자리를 비운 <b>${h}시간 ${m}분</b> 동안 사냥했어요 (최대 ${G.IDLE_CAP_H}시간)</p>
@@ -4025,7 +4025,7 @@ function renderNow() {
     document.body.classList.add('shellon'); document.body.classList.remove('titleon');
     ensureLook(S);
     ensureShell();
-    if (!idleShown) { idleShown = true; if (!modal && G.idlePending(S).hours >= 1 / 6) modal = { kind: 'idle' }; }
+    if (!idleShown) { idleShown = true; if (!modal && G.idlePending(S, Date.now(), Cloud.S2TEST).hours >= 1 / 6) modal = { kind: 'idle' }; }
     renderBattle();
     maybeResume();
     if (screen === 'plaza' && pz && document.getElementById('pzbox')?.isConnected) {
@@ -4334,7 +4334,7 @@ app.addEventListener('click', (ev) => {
     case 'mailSend': sendMailItem(d.e!); break;
     case 'mailClaim': claimMails([Number(d.v)]); break;
     case 'mailClaimAll': claimMails(mailbox.map((m) => m.id)); break;
-    case 'idleClaim': modal = null; commit(G.claimIdle(s!)); break;
+    case 'idleClaim': modal = null; commit(G.claimIdle(s!, Cloud.S2TEST)); break;
     case 'chest': commit(G.claimChest(s!, Number(d.v))); break;
     case 'deckAuto': {
       if (d.v === 'close') { deckOpts = null; render(); break; }

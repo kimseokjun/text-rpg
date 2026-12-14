@@ -2906,10 +2906,12 @@ let lastFloor: FloorResult | null = null;
 function viewDungeon() {
   const ex = EX!;
   const zone = zoneOf(ex.floor);
+  // 시즌 2 던전(사냥 말고): 배속은 아래 스킬 줄의 x1/x2로, 중간 귀환 버튼은 없음(짧게 끝나고 결과 창이 뜸)
+  const s2dun = Cloud.S2TEST && !ex.settings.hunt;
   return `<div class="wrap">
     <div class="dhead"><div><div class="small mute">${ex.settings.raid?.personalDay ? '일일 보스' : ex.settings.duel ? `친구 결투 · vs ${esc(ex.settings.duel.foeName)}` : ex.settings.rift ? `카드 던전 · ${esc(zoneOf(ex.settings.rift.level).name)}` : ex.settings.tower ? `무한 탑 · ${esc(towerGimmick(ex.floor).icon)} ${esc(towerGimmick(ex.floor).name)}` : ex.settings.raid ? `개인 레이드 · ${esc(raidForm(ex.settings.raid.week).name)}` : ex.daily ? '일일 던전' : `${esc(regionOf(ex.floor).name)} · ${esc(zone.name)}`}</div><h2 id="floorTitle">${floorTitle(ex)}</h2></div>
-      <div class="speed" role="group" aria-label="전투 속도">${([1, 2] as const).map((v) => `<button data-a="speed" data-v="${v}" class="${speed === v ? 'on' : ''}" ${EX?.settings.multi ? 'disabled title="멀티에서는 방장이 정한 배속으로 고정돼요"' : ''}>${v}x</button>`).join('')}</div></div>
-    ${!ex.settings.multi && !ex.settings.duel && !ex.settings.hunt && !ex.settings.raid?.personalDay ? '<button id="dretreat" class="btn ghost sm" data-a="retreat" hidden>이번 층 정산 후 귀환</button>' : ''}
+      ${s2dun ? '' : `<div class="speed" role="group" aria-label="전투 속도">${([1, 2] as const).map((v) => `<button data-a="speed" data-v="${v}" class="${speed === v ? 'on' : ''}" ${EX?.settings.multi ? 'disabled title="멀티에서는 방장이 정한 배속으로 고정돼요"' : ''}>${v}x</button>`).join('')}</div>`}</div>
+    ${!s2dun && !ex.settings.multi && !ex.settings.duel && !ex.settings.hunt && !ex.settings.raid?.personalDay ? '<button id="dretreat" class="btn ghost sm" data-a="retreat" hidden>이번 층 정산 후 귀환</button>' : ''}
     ${stageShell(stageTheme(ex))}
     <details class="s2log" ${logOpen ? 'open' : ''}><summary>전투 기록</summary><div class="log" id="log" aria-live="polite"></div></details>
     <div class="dctl" id="dctl"></div>

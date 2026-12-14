@@ -272,6 +272,22 @@ export async function weeklyBoss(strike: boolean): Promise<{ boss?: WeeklyBoss; 
   return error ? { error: strike && error.code === 'P0001' ? error.message : '주간 보스에 연결할 수 없어요' } : { boss: data };
 }
 
+export interface CoopBoss {
+  week: string; hp: number; maxHp: number; killedAt: string | null;
+  dealt: number; killedNow: boolean; used: number; limit: number;
+  myDamage: number; total: number; resetsAt: string; claimable: string[];
+  leaders: { name: string; damage: number; hits: number; is_me: boolean }[];
+}
+export interface CoopClaim { claimed: string; myDamage: number; total: number; rank: number }
+/** 시즌 2 협동 월드보스: status · strike · claim(week) */
+export async function coopBoss(action: 'status' | 'strike'): Promise<{ boss?: CoopBoss; error?: string }>;
+export async function coopBoss(action: 'claim', week: string): Promise<{ claim?: CoopClaim; error?: string }>;
+export async function coopBoss(action: 'status' | 'strike' | 'claim', week?: string): Promise<{ boss?: CoopBoss; claim?: CoopClaim; error?: string }> {
+  if (!sb || !session || !S2TEST) return { error: '로그인이 필요해요' };
+  const { data, error } = await sb.rpc('s2_coop_boss', { action, p_week: week ?? null });
+  if (error) return { error: error.code === 'P0001' ? error.message : '월드보스에 연결할 수 없어요' };
+  return action === 'claim' ? { claim: data } : { boss: data };
+}
 export interface WBBoss { season: number; max_hp: number; hp: number; started_at: string; killed_at: string | null; killer: string | null }
 export interface WBRank { user_id: string; username: string; total: number; hits: number }
 export async function wbStatus(season: number, today: string) {

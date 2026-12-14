@@ -1,3 +1,4 @@
+import { S2_OPEN } from './s2open';
 /** 일일 던전: 하루 3회(한국 시간 오전 4시 초기화), 단계 1~10, 클리어한 단계는 소탕 가능 */
 export type DailyReward = 'gold' | 'refine' | 'stone' | 'exp' | 'legion' | 'books' | 'coffins';
 export interface DailyDef {
@@ -40,7 +41,7 @@ export const kstDate = (now = Date.now()) => new Date(now + DAY_SHIFT_MS).toISOS
 export interface DailyLoot { gold: number; exp: number; stones: number; blessings: number; refineStones: number; shards: number; cores: number; runes: number; books: number; coffins: number }
 export function dailyReward(d: DailyDef, stage: number, scale: number): DailyLoot {
   // 고대 룬석: 모든 일일 던전 공통 (단계가 높을수록 많이)
-  const z: DailyLoot = { gold: 0, exp: 0, stones: 0, blessings: 0, refineStones: 0, shards: 0, cores: 0, runes: 1 + Math.floor(stage / 2), books: 0, coffins: 0 };
+  const z: DailyLoot = { gold: 0, exp: 0, stones: 0, blessings: 0, refineStones: 0, shards: 0, cores: 0, runes: S2_OPEN.smith ? 1 + Math.floor(stage / 2) : 0, books: 0, coffins: 0 };
   switch (d.reward) {
     case 'books': z.books = 1 + Math.floor(stage / 2); z.runes = 0; break; // 1, 2, 2, 3, 3, 4, 4, 5, 5, 6권
     case 'coffins': z.coffins = stage + 2; z.runes = 0; break;

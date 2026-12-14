@@ -19,7 +19,7 @@ import { DAILY_BY_ID, DAILY_LIMIT, DAILY_STAGES, dailyAvailable, dailyReward, ks
 import { rewardScale } from '../data/monsters';
 import { MILESTONES, MILESTONE_SCALES, RAID_DIFF, RAID_DIFF_NAME, RAID_LIMIT, attemptReward, raidMaxHp, raidWeek, type RaidDiff } from '../data/raid';
 import { COSMETICS, COS_BY_ID, FREE_HEADS, MERC_KINDS, raidCosmetics, type AvatarLook, type AvatarState, type CosKind } from '../data/cosmetics';
-import { ACHS, ACH_BY_ID, ACH_MS, ACH_REWARD, achPoints, achReady, titleMods, unlockedTitles, TITLE_BY_ID } from '../data/achievements';
+import { ACHS, ACH_BY_ID, ACH_MS, ACH_REWARD, achPoints, achRewardText, type AchReward, achReady, titleMods, unlockedTitles, TITLE_BY_ID } from '../data/achievements';
 import { EGG_PRICE, PET_BY_ID, PET_EVO_GOLD, PET_GRADE_NAME, PET_MAX_STARS, hatch, petMods, petName, petSellPrice, petValue, type Pet } from '../data/pets';
 import { charPower, partyPower } from '../core/power';
 import { JOBS, jobAtLevel, s2JobOf } from '../data/jobs';
@@ -2038,19 +2038,16 @@ export function upgradeEquip(s: GameState, equipUid: string, protect = false): R
 }
 
 // ───────── 업적 · 칭호 ─────────
-function giveAch(s: GameState, r: { gold?: number; stones?: number; runes?: number; packs?: number; ess?: number }) {
-  const out: string[] = [];
-  if (r.gold) { s.gold += r.gold; out.push(`${r.gold.toLocaleString('ko-KR')}G`); }
-  if (r.stones) { s.stones += r.stones; out.push(`강화석 ${r.stones}`); }
-  if (r.runes) { s.runes = (s.runes ?? 0) + r.runes; out.push(`룬석 ${r.runes}`); }
-  if (r.packs) { s.cardPacks = (s.cardPacks ?? 0) + r.packs; out.push(`카드 팩 ${r.packs}`); }
-  if (r.ess) { s.mythEss = (s.mythEss ?? 0) + r.ess; out.push(`신화의 정수 ${r.ess}`); }
-  return out.join(' · ');
+function giveAch(s: GameState, r: AchReward) {
+  grantSupplies(s, { stones: r.stones, coffins: r.coffins, skillBooks: r.skillBooks, petTickets: r.petTickets, gems: r.gems });
+  s.refineStones += r.refine ?? 0;
+  s.mythEss = (s.mythEss ?? 0) + (r.ess ?? 0);
+  return achRewardText(r);
 }
 /** 받을 수 있는 단계를 전부 받음 (id 없으면 모든 업적) */
 export function claimAch(s: GameState, id?: string): Result {
   s.ach ??= {};
-  const sum = { gold: 0, stones: 0, runes: 0, packs: 0 };
+  const sum: Required<AchReward> = { stones: 0, coffins: 0, skillBooks: 0, refine: 0, petTickets: 0, gems: 0, ess: 0 };
   const titles: string[] = [];
   let n = 0;
   for (const d of id ? [ACH_BY_ID[id]].filter(Boolean) : ACHS) {
@@ -2058,14 +2055,14 @@ export function claimAch(s: GameState, id?: string): Result {
     for (let j = 0; j < k; j++) {
       const i = s.ach[d.id] ?? 0;
       const r = ACH_REWARD[i];
-      sum.gold += r.gold; sum.stones += r.stones; sum.runes += r.runes; sum.packs += r.packs;
+      for (const k of Object.keys(sum) as (keyof AchReward)[]) sum[k] += r[k] ?? 0;
       if (d.titles?.[i]) titles.push(TITLE_BY_ID[d.titles[i]].name);
       s.ach[d.id] = i + 1; n++;
     }
   }
   if (!n) return fail('받을 보상이 없어요');
   s.gems = (s.gems ?? 0) + GEM_GAIN.ach * n;
-  return { ok: true, msg: `업적 ${n}단계 달성 보상: ${giveAch(s, sum)} · 보석 ${GEM_GAIN.ach * n}${titles.length ? ` · 칭호 「${titles.join('」「')}」 획득!` : ''}` };
+  return { ok: true, msg: `업적 ${n}단계 달성 보상: ${giveAch(s, sum)} · 다이아 ${GEM_GAIN.ach * n}${titles.length ? ` · 칭호 「${titles.join('」「')}」 획득!` : ''}` };
 }
 export function claimAchMs(s: GameState): Result {
   const i = s.achMs ?? 0, m = ACH_MS[i];

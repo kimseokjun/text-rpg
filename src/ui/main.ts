@@ -41,7 +41,7 @@ import { COSMETICS, COS_BY_ID, COS_KIND_KO, FREE_HEADS, MERC_KINDS, OUTFIT_COLOR
 import { GEM_EXCHANGES, supplyRewardText, type SupplyQuestKind } from '../data/questRewards';
 import { COOP_DAILY, COOP_HIT_COFFINS, COOP_NAME, COOP_SPRITE, COOP_TIERS, coopTier } from '../data/coopBoss';
 import { CHESTS, dRewardText } from '../data/missions';
-import { ACHS, ACH_CAT, ACH_MAX_PTS, ACH_MS, ACH_REWARD, TITLES, TITLE_BY_ID, achPoints, achReady, unlockedTitles, type AchCat } from '../data/achievements';
+import { ACHS, ACH_CAT, ACH_MAX_PTS, ACH_MS, ACH_REWARD, TITLES, TITLE_BY_ID, achPoints, achRewardText, achReady, unlockedTitles, type AchCat } from '../data/achievements';
 import { R4, R4_BOSSES, R4_DIFFS, ABYSS_DIFFS, R4_MAX, R4_ROUNDS, R4_TURN_SEC, R4_S2_NEED, R4_S2_OFFSET, R4_S2_UNLOCK, r4BossOfWeek, r4NextBoss, r4S2Floor, r4S2Reward, type R4BossId, type R4Diff } from '../data/raid4';
 import { startDodge, DODGE_SEC, type DodgeRun } from './dodge';
 import { Rng } from '../core/rng';
@@ -888,7 +888,7 @@ function viewAch() {
     const dots = d.goals.map((g, i) => `<i class="${i < got ? 'got' : v >= g ? 'rdy' : ''}" title="${achFmt(g)}${d.unit}${d.titles?.[i] ? ` · 칭호 ${TITLE_BY_ID[d.titles[i]].name}` : ''}"></i>`).join('');
     return `<div class="achrow ${ready ? 'ready' : ''} ${done ? 'done' : ''}">
       <div class="achn"><b>${esc(d.name)}</b> <span class="achdots">${dots}</span>${tNext ? ` <span class="small">${titleTag(tNext)}</span>` : ''}
-        <div class="small mute">${done ? '모든 단계 달성!' : `${achFmt(Math.min(v, goal))} / ${achFmt(goal)}${d.unit} · 보상 ${fmt(r.gold)}G · 강화석 ${r.stones}${r.runes ? ` · 룬석 ${r.runes}` : ''}${r.packs ? ` · 카드 팩 ${r.packs}` : ''} · ${r.pts}점`}</div>
+        <div class="small mute">${done ? '모든 단계 달성!' : `${achFmt(Math.min(v, goal))} / ${achFmt(goal)}${d.unit} · 보상 ${achRewardText(r)} · 다이아 ${G.GEM_GAIN.ach} · ${r.pts}점`}</div>
         <div class="bar xp"><i style="width:${pct}%"></i></div></div>
       ${ready ? `<button class="btn sm" data-a="achClaim" data-v="${d.id}">받기${ready > 1 ? ` ×${ready}` : ''}</button>` : ''}</div>`;
   }).join('');
@@ -896,7 +896,7 @@ function viewAch() {
   return `<div class="wrap">${backBtn()}
     <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><h2>업적 <span class="small mute">점수 <b class="cp">${pts}</b> / ${ACH_MAX_PTS}</span></h2>
       <button class="btn sm" data-a="achClaim" ${total ? '' : 'disabled'}>모두 받기${total ? ` (${total})` : ''}</button></div>
-    <div class="panel">${ms ? `<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="small"><b>점수 보상 ${msI + 1}/${ACH_MS.length}</b> · ${ms.pts}점: ${fmt(ms.gold)}G · 카드 팩 ${ms.packs}${ms.ess ? ` · 신화의 정수 ${ms.ess}` : ''}${ms.title ? ` · 칭호 ${titleTag(ms.title)}` : ''}</span>
+    <div class="panel">${ms ? `<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="small"><b>점수 보상 ${msI + 1}/${ACH_MS.length}</b> · ${ms.pts}점: ${achRewardText(ms)}${ms.title ? ` · 칭호 ${titleTag(ms.title)}` : ''}</span>
       <button class="btn sm ${pts >= ms.pts ? '' : 'ghost'}" data-a="achMs" ${pts >= ms.pts ? '' : 'disabled'}>${pts >= ms.pts ? '받기' : `${ms.pts - pts}점 남음`}</button></div>
       <div class="bar xp" style="margin-top:6px"><i style="width:${Math.min(100, (pts / ms.pts) * 100)}%"></i></div>` : '<span class="small">점수 보상을 모두 받았어요!</span>'}</div>
     <h3>칭호 <span class="small mute">하나만 달 수 있어요 · 출전 파티 전원에게 효과 · 채팅·프로필에 표시</span></h3>

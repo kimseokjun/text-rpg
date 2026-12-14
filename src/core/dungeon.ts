@@ -1,3 +1,4 @@
+import { S2_OPEN } from '../data/s2open';
 import { EQUIP_BASES, OPTION_POOL, POTIONS, REFINE_CHANCE, rollLines, rollOption, tierOfFloor } from '../data/items';
 import { DAILY_BY_ID, DAILY_TUNE, dailyReward } from '../data/daily';
 import { RAID_DIFF, RAID_ROUNDS, raidForm, type RaidDiff } from '../data/raid';
@@ -549,8 +550,9 @@ export class Expedition {
         const sc = rewardScale(f);
         this.loot.gold += Math.round(900 * sc * this.goldMult * (m.inf ?? 1));
         this.loot.stones += 5 + Math.floor(f / 5); this.loot.refineStones += 2 + Math.floor(f / 20);
-        if (this.rng.chance(50)) this.loot.runes = (this.loot.runes ?? 0) + 2;
-        if (this.rng.chance(20)) this.loot.cardPacks = (this.loot.cardPacks ?? 0) + 1;
+        // 룬석(대장간)·카드 팩(카드 보관함)은 그 콘텐츠가 열렸을 때만
+        if (S2_OPEN.smith && this.rng.chance(50)) this.loot.runes = (this.loot.runes ?? 0) + 2;
+        if (S2_OPEN.cards && this.rng.chance(20)) this.loot.cardPacks = (this.loot.cardPacks ?? 0) + 1;
         this.goblins++;
         continue;
       }
@@ -566,7 +568,8 @@ export class Expedition {
       else if (this.rng.chance(STONE_CHANCE(f).normal)) this.loot.stones += 1 + Math.floor(f / 15);
       if (this.rng.chance(boss ? REFINE_CHANCE.boss : elite ? REFINE_CHANCE.elite : REFINE_CHANCE.normal)) this.loot.refineStones += boss && this.floor > 50 ? 2 : 1;
       // 마왕성: 세트 재료·세트 장비
-      if (f > 50) {
+      // 세트 재료(군단장의 핵)는 대장간이 열렸을 때만
+      if (f > 50 && S2_OPEN.smith) {
         const k = boss ? 'boss' : elite ? 'elite' : 'normal';
         // 군단장의 핵: 일반·정예는 없음, 보스는 보스마다 하루 첫 처치만 (카드 던전은 핵 없음)
         if (boss && !this.settings.rift && !(this.settings.coreBossDone ?? []).includes(d.id) && !this.coreBosses.includes(d.id)) {

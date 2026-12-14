@@ -16,7 +16,7 @@
 - 소환: 소환권과 1회·10회 버튼 한 줄(`.petsum`). 소환 레벨·전설 천장 막대는 「확률·규칙 보기」 안으로.
 - 펫 가방: 등급 필터 탭(`petGradeF`, 전체·전설~일반, 개수 표시), 4칸 고정 격자. 누른 펫의 상세(데려가기·보내기·진화, 동행 펫과 효과 차이)는 그 줄 바로 아래에 열림. 도감 수·일괄 보내기는 가방 제목 줄 오른쪽.
 - 검증: `npm run typecheck`, `npm run smoke`, `npm run build`, `VITE_S2=1 npm run build`, `git diff --check` 통과. 브라우저가 없어 화면은 직접 확인 못 함.
-- 배포할 때: 공지 migration `20261214081654_notice_…` (s2_notices).
+- 배포할 때: 공지 migration `20261214081655_notice_s2_pet_pen.sql` (s2_notices).
 
 ## 2026-12-14 · 시즌 2 유물 뽑기권 · 다이아로 모자란 뽑기권 채우기 (Claude Code)
 

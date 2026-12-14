@@ -984,7 +984,11 @@ export function summonLevel(s: GameState, kind: 'skill' | 'pet') {
   return { level: next, progress: count - start, goal: SUMMON_LEVEL_START[next] - start };
 }
 export const SKILL_DRAW_PITY = 5;
-export const skillDrawPool = (c: Character) => SKILL_CARDS[JOBS[c.jobId].base];
+export const skillCatalog = (c: Character) => SKILL_CARDS[JOBS[c.jobId].base];
+export function skillDrawPool(c: Character) {
+  const { tier } = JOBS[c.jobId];
+  return skillCatalog(c).filter((card) => skillCardOpen(card, tier, c.level));
+}
 
 export interface SkillPull { id: string; copies: number; learned: boolean; stones: number }
 export function drawSkills(s: GameState, uid: string, count: number): Result & { pulls?: SkillPull[] } {
@@ -1027,7 +1031,7 @@ export function drawSkills(s: GameState, uid: string, count: number): Result & {
 
 export function skillCardReady(c: Character, id: string): boolean {
   const card = SKILL_CARD_BY_ID[id], job = JOBS[c.jobId];
-  return !!card && skillDrawPool(c).includes(card) && c.skillCopies?.[id] !== undefined && skillCardOpen(card, job.tier, c.level);
+  return !!card && skillCatalog(c).includes(card) && c.skillCopies?.[id] !== undefined && skillCardOpen(card, job.tier, c.level);
 }
 
 export function canLevelSkill(s: GameState, c: Character, id: string): boolean {

@@ -70,7 +70,7 @@ export async function loadCloud(): Promise<{ json: string; day: number; updated_
   const owner = session.user.id;
   if (S2TEST) {
     s2Loaded = undefined;
-    const { data, error } = await sb.from('s2_saves').select('data, day, updated_at, revision').eq('user_id', owner).maybeSingle();
+    const { data, error } = await sb.from('s2_saves_v2').select('data, day, updated_at, revision').eq('user_id', owner).maybeSingle();
     if (error) throw error;
     if (session?.user.id !== owner) return null;
     s2Loaded = { owner, revision: data?.revision ?? 0 };
@@ -88,8 +88,8 @@ export async function saveCloud(state: unknown, day: number, power: number): Pro
     if (s2Loaded?.owner !== user_id) return false;
     const revision = s2Loaded.revision;
     const query = revision === 0
-      ? sb.from('s2_saves').insert({ user_id, ...record })
-      : sb.from('s2_saves').update({ ...record, revision: revision + 1 }).eq('user_id', user_id).eq('revision', revision);
+      ? sb.from('s2_saves_v2').insert({ user_id, ...record })
+      : sb.from('s2_saves_v2').update({ ...record, revision: revision + 1 }).eq('user_id', user_id).eq('revision', revision);
     const { data, error } = await query.select('revision').maybeSingle();
     if (error || !data || session?.user.id !== user_id) return false;
     s2Loaded = { owner: user_id, revision: data.revision };
@@ -104,7 +104,7 @@ export interface RankRow { username: string; power: number; tower_best: number; 
 export type RankKind = 'tower_best' | 'power' | 'raid_best';
 export async function pushRank(r: { power: number; tower_best: number; raid_best: number; raid_week: number; max_floor: number }) {
   if (!sb || !session) return;
-  await sb.from(S2TEST ? 's2_ranks' : 'ranks').upsert({ user_id: session.user.id, ...r });
+  await sb.from(S2TEST ? 's2_ranks_v2' : 'ranks').upsert({ user_id: session.user.id, ...r });
 }
 export async function fetchHourlyHall(): Promise<{
   top: Array<Pick<RankRow, 'username' | 'power'> & { place: number; is_me: boolean }>;
@@ -117,16 +117,16 @@ export async function fetchHourlyHall(): Promise<{
 }
 export async function fetchRanks(kind: RankKind, raidWeek: number): Promise<{ top: RankRow[]; mine: number | null } | null> {
   if (!sb) return null;
-  let q = sb.from(S2TEST ? 's2_ranks' : 'ranks').select('username, power, tower_best, raid_best, max_floor').gt(kind, 0).order(kind, { ascending: false }).limit(50);
+  let q = sb.from(S2TEST ? 's2_ranks_v2' : 'ranks').select('username, power, tower_best, raid_best, max_floor').gt(kind, 0).order(kind, { ascending: false }).limit(50);
   if (kind === 'raid_best') q = q.eq('raid_week', raidWeek);
   const { data, error } = await q;
   if (error) return null;
   let mine: number | null = null;
   if (session) {
-    const me = await sb.from(S2TEST ? 's2_ranks' : 'ranks').select('power, tower_best, raid_best, raid_week').eq('user_id', session.user.id).maybeSingle();
+    const me = await sb.from(S2TEST ? 's2_ranks_v2' : 'ranks').select('power, tower_best, raid_best, raid_week').eq('user_id', session.user.id).maybeSingle();
     const v = me.data ? (me.data as any)[kind] as number : 0;
     if (v > 0 && (kind !== 'raid_best' || me.data!.raid_week === raidWeek)) {
-      let c = sb.from(S2TEST ? 's2_ranks' : 'ranks').select('user_id', { count: 'exact', head: true }).gt(kind, v);
+      let c = sb.from(S2TEST ? 's2_ranks_v2' : 'ranks').select('user_id', { count: 'exact', head: true }).gt(kind, v);
       if (kind === 'raid_best') c = c.eq('raid_week', raidWeek);
       const r = await c;
       mine = (r.count ?? 0) + 1;
@@ -201,7 +201,7 @@ export async function loadFriends(): Promise<Friend[]> {
   if (!ids.length) return [];
   const [p, rk] = await Promise.all([
     sb.from('profiles').select('id, username').in('id', ids),
-    sb.from(S2TEST ? 's2_ranks' : 'ranks').select('user_id, power, tower_best').in('user_id', ids),
+    sb.from(S2TEST ? 's2_ranks_v2' : 'ranks').select('user_id, power, tower_best').in('user_id', ids),
   ]);
   const name = Object.fromEntries(((p.data ?? []) as { id: string; username: string }[]).map((x) => [x.id, x.username]));
   const rr = Object.fromEntries(((rk.data ?? []) as { user_id: string; power: number; tower_best: number }[]).map((x) => [x.user_id, x]));

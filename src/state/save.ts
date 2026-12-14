@@ -5,7 +5,9 @@ import { CLOUD, S2TEST, initSession, loadCloud, pushRank, saveCloud, session } f
  * 저장: 아티팩트 db(계정별 비공개 문서)가 있으면 거기에, 항상 localStorage에도.
  * db 경로: data/users/<id>/saves/main
  */
-const LS_KEY = S2TEST ? 'text-rpg-s2-save' : 'text-rpg-save-v1';
+const S2_SAVE_GENERATION = 2;
+const LEGACY_S2_KEY = 'text-rpg-s2-save';
+const LS_KEY = S2TEST ? `${LEGACY_S2_KEY}-v${S2_SAVE_GENERATION}` : 'text-rpg-save-v1';
 let db: any = null;
 let docRef: any = null;
 let writing = false;
@@ -37,6 +39,7 @@ export async function loadGame(): Promise<GameState | null> {
       const key = `${LS_KEY}-${owner}`;
       let local: GameState | null = null;
       try {
+        localStorage.removeItem(`${LEGACY_S2_KEY}-${owner}`);
         const raw = localStorage.getItem(key);
         if (raw) local = migrate(JSON.parse(raw), S2TEST);
       } catch { /* 로컬 세이브를 읽지 못함 */ }
@@ -135,10 +138,16 @@ async function flush() {
 }
 
 export function exportSave(s: GameState) {
-  return btoa(unescape(encodeURIComponent(JSON.stringify(s))));
+  const data = S2TEST ? { generation: S2_SAVE_GENERATION, state: s } : s;
+  return btoa(unescape(encodeURIComponent(JSON.stringify(data))));
 }
 export function importSave(code: string): GameState | null {
-  try { return migrate(JSON.parse(decodeURIComponent(escape(atob(code.trim())))), S2TEST); } catch { return null; }
+  try {
+    const data = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
+    if (!S2TEST) return migrate(data);
+    if (data?.generation !== S2_SAVE_GENERATION) return null;
+    return migrate(data.state, true);
+  } catch { return null; }
 }
 
 export async function wipeSave() {

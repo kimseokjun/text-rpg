@@ -29,7 +29,7 @@ export const DAILIES: DailyDef[] = [
 export const DAILY_TUNE: Record<string, number[]> = {"vault": [1.05, 1.08, 1.55, 1.49, 1.36, 1.92, 1.98, 1.98, 4.72, 4.97], "vein": [1.08, 1.11, 1.64, 1.44, 1.34, 2.06, 1.98, 1.78, 3.87, 3.91], "quarry": [1.2, 1.4, 2.08, 1.85, 1.8, 3.11, 3.09, 3.13, 5.47, 5.89], "tower": [1.32, 1.07, 1.51, 1.36, 1.37, 1.56, 1.66, 1.64, 3.41, 3.4], "legion": [8.54, 10.22, 9.49, 9.96, 8.98, 8.23, 7.25, 10.43, 10.53, 9.52]};
 export const DAILY_BY_ID = Object.fromEntries(DAILIES.map((d) => [d.id, d]));
 export const DAILY_STAGES = 10;
-export const dailyAvailable = (d: DailyDef, all: boolean) => all || d.reward === 'books' || d.reward === 'coffins';
+export const dailyAvailable = (d: DailyDef, all: boolean) => all || d.reward === 'books' || d.reward === 'coffins' || d.reward === 'gold' || d.reward === 'stone';
 /** 한국 시간 날짜 (YYYY-MM-DD) */
 /** 게임 하루의 시작: 한국 시간 오전 4시 (UTC+9에서 4시간 늦춤) */
 export const RESET_HOUR = 4;

@@ -54,7 +54,7 @@ import { PX_OPTIONS, type Layer } from './pxAvatar';
 import { charSprite, avatarSprite, AVATAR_HAIRS, AVATAR_PARTS, AVATAR_SKINS, PART_KO } from './pixel';
 import { equipKind, equipSprite, itemSprite, monsterSprite, petSprite } from './sprites';
 
-type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'weekly' | 'quests' | 'multi' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun' | 'feedback' | 'more' | 'hero' | 'skills' | 'summon';
+type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'weekly' | 'quests' | 'multi' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun' | 'feedback' | 'more' | 'hero' | 'skills' | 'summon' | 'skillSummon';
 
 let S: G.GameState | null = null;
 let screen: Screen = 'title';
@@ -554,9 +554,9 @@ function viewSupplyQuests() {
       : supplyTab === 'daily' ? '매일 오전 4시 초기화 (한국 시간)' : supplyTab === 'weekly' ? '매주 월요일 오전 4시 초기화 (한국 시간)'
       : '스킬 소환권은 스킬 책과 같은 재화예요.'}</p>
     <div class="supply-list">${body}</div>
-    ${supplyTab === 'exchange' ? '<div class="row supply-links"><button class="btn ghost sm" data-a="go" data-to="skills">스킬 소환</button><button class="btn ghost sm" data-a="go" data-to="pets">펫 우리</button></div>' : ''}
+    ${supplyTab === 'exchange' ? '<div class="row supply-links"><button class="btn ghost sm" data-a="go" data-to="skillSummon">스킬 소환</button><button class="btn ghost sm" data-a="go" data-to="pets">펫 우리</button></div>' : ''}
     ${supplyTab === 'repeat' && !repeat[0]?.ready && repeat[0]?.key === 'skillDraw'
-      ? '<div class="row supply-links"><button class="btn sm" data-a="go" data-to="skills">스킬 뽑기</button></div>' : ''}
+      ? '<div class="row supply-links"><button class="btn sm" data-a="go" data-to="skillSummon">스킬 뽑기</button></div>' : ''}
     ${supplyTab === 'repeat' && !repeat[0]?.ready && repeat[0]?.key === 'petDraw'
       ? '<div class="row supply-links"><button class="btn sm" data-a="go" data-to="pets">펫 뽑기</button></div>' : ''}
   </div>`;
@@ -571,7 +571,7 @@ function todoPanel() {
   const list = st.list.filter((m) => !m.cloud || CLOUD);
   const maxPts = list.reduce((a, m) => a + m.pts, 0);
   const ready = st.chests.filter((c) => c.ready).length;
-  const idle = G.idlePending(s), ir = G.idleRate(s);
+  const idle = G.idlePending(s, Date.now(), Cloud.S2TEST), ir = G.idleRate(s);
   const ih = Math.floor(idle.hours), im = Math.floor((idle.hours - ih) * 60);
   const idleOk = idle.hours >= 1 / 6;
   const nReady = ready + (idleOk ? 1 : 0);
@@ -2497,9 +2497,8 @@ function dailyLootText(r: DailyLoot) {
 }
 
 function viewDungeonHub(s: G.GameState) {
-  const cards = DAILIES.map((d) => {
-    const available = dailyAvailable(d, S2_OPEN.dungeon);
-    const open = available && G.dailyOpen(s, d);
+  const cards = DAILIES.filter((d) => dailyAvailable(d, S2_OPEN.dungeon)).map((d) => {
+    const open = G.dailyOpen(s, d);
     const left = open ? G.dailyLeft(s, d.id) : 0;
     return `<article class="dungeon-card dungeon-${d.id}${open ? '' : ' locked'}">
       <span class="dungeon-art" aria-hidden="true">${spriteImg(`mon/${d.elite}`, 58) ?? monsterSprite(d.elite, { size: 48 })}</span>
@@ -2507,7 +2506,7 @@ function viewDungeonHub(s: G.GameState) {
         <span class="dungeon-reward">${REWARD_ICON[d.reward]()}${DAILY_REWARD_NAME[d.reward]}</span></div>
       ${open ? `<div class="dungeon-entry"><span class="dungeon-count">남은 횟수 <b>${left}/${DAILY_LIMIT}</b></span>
         <button class="btn sm" data-a="dailyDetail" data-id="${d.id}" aria-label="${esc(d.name)} ${left ? '입장' : '상세 보기'}">${left ? '입장' : '상세 보기'}</button></div>`
-        : `<span class="dungeon-locked">${available ? esc(unlockShort(d.unlockFloor)) + ' 클리어 후 개방' : '미개방'}</span>`}
+        : `<span class="dungeon-locked">${esc(unlockShort(d.unlockFloor))} 클리어 후 개방</span>`}
     </article>`;
   }).join('');
   const modes: [string, string][] = [
@@ -2521,10 +2520,10 @@ function viewDungeonHub(s: G.GameState) {
       <span class="dungeon-art" aria-hidden="true">${spriteImg('mon/skeletonKnight', 58) ?? monsterSprite('skeletonKnight', { size: 48 })}</span>
       <div class="dungeon-card-info"><h3>개인 주간 보스</h3><span class="dungeon-reward">${uiIco('coffin')} 개인 도전 · 석관 보상</span></div>
       <div class="dungeon-entry"><span class="dungeon-count">하루 <b>1회</b></span><button class="btn sm" data-a="go" data-to="weekly" aria-label="주간 보스 입장">입장</button></div></article>` : ''}${cards}</div>
-    <h3>그 외 던전</h3>
+    <details><summary>그 외 던전</summary>
     <div class="dungeon-modes">${modes.map(([to, name]) => S2_OPEN.dungeon
       ? `<button class="btn ghost sm" data-a="go" data-to="${to}">${name}</button>`
-      : `<span>${name} <small>미개방</small></span>`).join('')}</div>
+      : `<span>${name} <small>미개방</small></span>`).join('')}</div></details>
   </div>`;
 }
 
@@ -3516,21 +3515,18 @@ let skillSel: number | null = null;
 let charSlot: EquipSlot | null = null;
 let skillPulls: G.SkillPull[] = [];
 let skillCollectionKind: 'active' | 'passive' = 'active';
+let showUnownedSkills = false;
 
 function viewSkillCollection(s: G.GameState, c: Character) {
   const owned = c.skillCopies ?? {};
   const uid = esc(c.uid);
   const pool = G.skillDrawPool(c);
-  const fresh = pool.some(({ id }) => owned[id] === undefined);
-  const untilNew = G.SKILL_DRAW_PITY - (c.skillDrawStreak ?? 0);
-  const untilLegend = LEGEND_DRAW_LIMIT - (c.skillLegendMisses ?? 0);
-  const books = s.skillBooks ?? 0;
   const chosen = Math.min(skillSel ?? 0, Math.max(0, c.skillSlots.length - 1));
   const equipped = new Set(c.skillSlots.map((slot) => slot.skillId));
   const canUpgrade = pool.some(({ id }) => G.skillCardReady(c, id) && G.canLevelSkill(s, c, id));
   const slots = c.skillSlots.map(({ skillId }, index) => `<button class="skill-portrait ${chosen === index ? 'on' : ''}" data-a="skillSel" data-i="${index}" aria-pressed="${chosen === index}" aria-label="${index + 1}번 칸 ${esc(SKILLS[skillId].name)}">${skillIcon(skillId)}<small>Lv.${c.skillLv?.[skillId] ?? 1}</small></button>`).join('');
   const job = JOBS[c.jobId];
-  const collection = pool.filter((card) => card.kind === skillCollectionKind);
+  const collection = pool.filter(({ kind, id }) => kind === skillCollectionKind && (showUnownedSkills || owned[id] !== undefined));
   const cards = collection.map((card) => {
     const { id, level, grade, kind } = card;
     const copies = owned[id];
@@ -3548,7 +3544,24 @@ function viewSkillCollection(s: G.GameState, c: Character) {
         ${kind === 'passive' ? '<span class="small mute">상시 적용</span>' : active ? '<span class="small mute">장착 중</span>' : `<button class="btn ghost sm" data-a="skillEquip" data-uid="${uid}" data-v="${esc(id)}" data-i="${chosen}">장착</button>`}</div>` : ''}
     </article>`;
   }).join('');
-  return `<section class="panel skill-altar" aria-label="스킬 소환">
+  return `<div class="skill-altar-head"><b>스킬 관리</b><button class="btn sm" data-a="go" data-to="skillSummon">스킬 소환 · ${fmt(s.skillBooks ?? 0)}권</button></div>
+  <section class="skill-equipped"><h3>장착 스킬 ${c.skillSlots.length}/${SKILL_SLOTS}</h3><div class="skill-portraits">${slots}</div></section>
+  <section><div class="skill-altar-head"><h3>스킬 보관함</h3><button class="btn sm ghost" data-a="skillLevelAll" data-uid="${uid}" ${canUpgrade ? '' : 'disabled'}>일괄 강화</button></div>
+    <div class="tabs skill-kind-tabs" role="group" aria-label="스킬 종류">${(['active', 'passive'] as const).map((kind) => `<button class="${skillCollectionKind === kind ? 'on' : ''}" data-a="skillCollectionKind" data-v="${kind}" aria-pressed="${skillCollectionKind === kind}">${kind === 'active' ? '액티브' : '패시브'} ${pool.filter((card) => card.kind === kind && (showUnownedSkills || owned[card.id] !== undefined)).length}</button>`).join('')}</div>
+    ${skillCollectionKind === 'passive' ? '<p class="small mute">습득하고 사용 조건을 충족하면 자동으로 적용돼요.</p>' : ''}
+    <button class="btn ghost sm" data-a="showUnownedSkills" aria-pressed="${showUnownedSkills}">${showUnownedSkills ? '보유 카드만 보기' : '미보유 카드도 보기'}</button>
+    <div class="skill-collection">${cards || '<p class="small mute">보유한 카드가 없어요.</p>'}</div></section>`;
+}
+
+function viewSkillSummon(s: G.GameState, c: Character) {
+  const uid = esc(c.uid);
+  const owned = c.skillCopies ?? {};
+  const pool = G.skillDrawPool(c);
+  const fresh = pool.some(({ id }) => owned[id] === undefined);
+  const untilNew = G.SKILL_DRAW_PITY - (c.skillDrawStreak ?? 0);
+  const untilLegend = LEGEND_DRAW_LIMIT - (c.skillLegendMisses ?? 0);
+  const books = s.skillBooks ?? 0;
+  return `<div class="wrap"><button class="btn ghost sm" data-a="go" data-to="skills">← 스킬 관리</button><section class="panel skill-altar" aria-label="스킬 소환">
     <div class="skill-altar-head"><h3>스킬 소환</h3><span class="tag">${uiIco('book', 's')} ${fmt(books)}권</span></div>
     <div class="skill-altar-display" aria-hidden="true">${pool.slice(0, 3).map(({ id }) => skillIcon(id)).join('')}</div>
     ${legendMeter(untilLegend)}
@@ -3561,11 +3574,7 @@ function viewSkillCollection(s: G.GameState, c: Character) {
       return `<span class="r${card.grade}b">${skillIcon(card.id)}<b>${esc(card.name)}</b><small>${pull.learned ? '신규' : ''}${pull.copies ? ` ${pull.copies}장` : ''}${pull.stones ? ` 강화석 ${pull.stones}` : ''}</small></span>`;
     }).join('')}</div>` : ''}
   </section>
-  <section class="skill-equipped"><h3>장착 스킬 ${c.skillSlots.length}/${SKILL_SLOTS}</h3><div class="skill-portraits">${slots}</div></section>
-  <section><div class="skill-altar-head"><h3>스킬 보관함</h3><button class="btn sm ghost" data-a="skillLevelAll" data-uid="${uid}" ${canUpgrade ? '' : 'disabled'}>일괄 강화</button></div>
-    <div class="tabs skill-kind-tabs" role="group" aria-label="스킬 종류">${(['active', 'passive'] as const).map((kind) => `<button class="${skillCollectionKind === kind ? 'on' : ''}" data-a="skillCollectionKind" data-v="${kind}" aria-pressed="${skillCollectionKind === kind}">${kind === 'active' ? '액티브' : '패시브'} ${pool.filter((card) => card.kind === kind).length}</button>`).join('')}</div>
-    ${skillCollectionKind === 'passive' ? '<p class="small mute">습득하고 사용 조건을 충족하면 자동으로 적용돼요.</p>' : ''}
-    <div class="skill-collection">${cards}</div></section>`;
+  </div>`;
 }
 
 function legendMeter(remaining: number) {
@@ -3657,7 +3666,7 @@ function viewCharModal(uid: string, as: 'modal' | 'hero' | 'skills' = 'modal') {
     </div>
     ${slotDetail}
     <div class="row" style="justify-content:space-between;margin-top:10px;flex-wrap:wrap;gap:6px"><details class="help"><summary title="도움말">?</summary><p class="small mute">장비 칸을 누르면 자세히 보고 바꿀 수 있어요. 자동 장착은 가방 장비 중 전투력이 가장 높아지는 걸로 7칸을 채워요.</p></details><span class="row" style="gap:6px"><button class="btn ghost sm" data-a="unequipAll" data-uid="${esc(uid)}">전체 해제</button><button class="btn sm" data-a="autoEquip" data-uid="${esc(uid)}">자동 장착</button></span></div>
-    ${setStatus(c)}` : charTab === 'cos' ? (c.look ? pxCosPanel(c) : mercCosPanel(c)) : charTab === 'skill' ? (c.skillCopies ? `${viewSkillCollection(s, c)}<div class="sec"><h3>전직 기본 패시브</h3><div class="slist">${passives}</div></div>` : `
+    ${setStatus(c)}` : charTab === 'cos' ? (c.look ? pxCosPanel(c) : mercCosPanel(c)) : charTab === 'skill' ? (c.skillCopies ? `${viewSkillCollection(s, c)}<details class="sec"><summary>전직 기본 패시브</summary><div class="slist">${passives}</div></details>` : `
     <div class="sec" style="margin-top:0"><h3>장착 스킬 ${c.skillSlots.length}/${SKILL_SLOTS} <span class="small mute">📘 스킬 책 ${s.skillBooks ?? 0}권</span></h3><p class="small mute">위에서부터 조건이 맞고 재사용 대기가 끝난 스킬을 씁니다. 번호를 눌러 칸을 고르고, 아래에서 바꿀 스킬을 누르세요.</p><div class="slist">${skills}</div></div>
     ${learned ? `<div class="sec"><h3>배운 스킬</h3><div class="slist">${learned}</div></div>` : ''}
     ${locked ? `<div class="sec"><h3>앞으로 배울 스킬</h3><div class="slist">${locked}</div></div>` : ''}
@@ -3857,7 +3866,7 @@ function setEX(ex: Expedition) {
 let liveGold = 0;
 let idleShown = false;
 function viewIdleModal() {
-  const p = G.idlePending(S!);
+  const p = G.idlePending(S!, Date.now(), Cloud.S2TEST);
   const h = Math.floor(p.hours), m = Math.floor((p.hours - h) * 60);
   return `<div class="modal" data-a="closeModal"><div class="mbox idlem" role="dialog" aria-modal="true" aria-label="방치 보상" data-stop>
     <h2>⏳ 방치 보상</h2><p class="mute">자리를 비운 <b>${h}시간 ${m}분</b> 동안 사냥했어요 (최대 ${G.IDLE_CAP_H}시간)</p>
@@ -3989,7 +3998,7 @@ const TABS: [Screen, string, string, Screen[]][] = [
   ['town', 'power', '사냥', ['town', 'dungeon']],
   ['hero', 'hero', '영웅', ['hero', 'smith', 'refinery', 'forge']],
   ['training', 'growth', '성장', ['training']],
-  ['skills', 'skill', '스킬', ['skills']],
+  ['skills', 'skill', '스킬', ['skills', 'skillSummon']],
   ['daily', 'dungeon', '던전', ['daily', 'gate', 'tower', 'carddun', 'raid', 'raid4', 'world', 'weekly', 'duel', 'multi']],
   ['shop', 'shop', '상점', ['shop']],
 ];
@@ -4016,7 +4025,7 @@ function renderNow() {
     document.body.classList.add('shellon'); document.body.classList.remove('titleon');
     ensureLook(S);
     ensureShell();
-    if (!idleShown) { idleShown = true; if (!modal && G.idlePending(S).hours >= 1 / 6) modal = { kind: 'idle' }; }
+    if (!idleShown) { idleShown = true; if (!modal && G.idlePending(S, Date.now(), Cloud.S2TEST).hours >= 1 / 6) modal = { kind: 'idle' }; }
     renderBattle();
     maybeResume();
     if (screen === 'plaza' && pz && document.getElementById('pzbox')?.isConnected) {
@@ -4035,7 +4044,7 @@ function renderNow() {
   const petQuestsOpen = screen === 'pets' && Cloud.S2TEST && G.supplyQuestsUnlocked(S);
   const body = home ? homeBits()
     : !screenOpen(screen) && !petQuestsOpen ? viewClosed(screen)
-    : screen === 'quests' ? viewSupplyQuests() : screen === 'more' ? viewTown() : screen === 'hero' && me ? viewCharModal(me.uid, 'hero') : screen === 'skills' && me ? viewCharModal(me.uid, 'skills') : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
+    : screen === 'skillSummon' && me ? viewSkillSummon(S, me) : screen === 'quests' ? viewSupplyQuests() : screen === 'more' ? viewTown() : screen === 'hero' && me ? viewCharModal(me.uid, 'hero') : screen === 'skills' && me ? viewCharModal(me.uid, 'skills') : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
     : screen === 'shop' ? viewShop() : screen === 'storage' ? viewStorage() : screen === 'training' ? viewTraining() : screen === 'gate' ? viewGate() : screen === 'tower' ? viewTower() : screen === 'admin' ? viewAdmin() : screen === 'notice' ? viewNotice() : screen === 'cards' ? viewCards() : screen === 'rank' ? viewRank() : screen === 'weekly' ? viewWeekly() : screen === 'world' ? viewWorld() : screen === 'multi' ? viewMulti() : screen === 'carddun' ? viewCardDun() : screen === 'duel' ? viewDuel() : screen === 'profile' ? viewProfile() : screen === 'raid4' ? viewRaid4() : screen === 'feedback' ? viewFeedback() : viewResult();
     const sh = document.getElementById('shell')!;
     sh.classList.toggle('open', !home); sh.classList.toggle('full', FULL.has(screen));
@@ -4143,6 +4152,7 @@ app.addEventListener('click', (ev) => {
     case 'setRow': commit(G.setRow(s!, d.uid!, d.v as Row)); break;
     case 'setTarget': commit(G.setTarget(s!, d.uid!, d.v as TargetPref)); break;
     case 'advance': commit(G.advance(s!, d.uid!, d.job as any)); break;
+    case 'showUnownedSkills': showUnownedSkills = !showUnownedSkills; rr(); break;
     case 'skillCollectionKind': if (d.v === 'active' || d.v === 'passive') { skillCollectionKind = d.v; rr(); } break;
     case 'skillDraw': {
       const result = G.drawSkills(s!, d.uid!, Number(d.v));
@@ -4324,7 +4334,7 @@ app.addEventListener('click', (ev) => {
     case 'mailSend': sendMailItem(d.e!); break;
     case 'mailClaim': claimMails([Number(d.v)]); break;
     case 'mailClaimAll': claimMails(mailbox.map((m) => m.id)); break;
-    case 'idleClaim': modal = null; commit(G.claimIdle(s!)); break;
+    case 'idleClaim': modal = null; commit(G.claimIdle(s!, Cloud.S2TEST)); break;
     case 'chest': commit(G.claimChest(s!, Number(d.v))); break;
     case 'deckAuto': {
       if (d.v === 'close') { deckOpts = null; render(); break; }

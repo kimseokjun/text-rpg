@@ -1,4 +1,5 @@
 import type { BaseSlot, EquipBase, Modifier, Rarity } from '../core/types';
+import { enhanceMult } from './costs';
 
 export const EQUIP_BASES: EquipBase[] = [
   // 무기 (tier 1~3)
@@ -200,8 +201,8 @@ export const enhancePity = (cur: number) => (cur >= 15 ? 1 : ENHANCE_PITY);
 export const BLESSING_BONUS = 10;
 /** +16~20 강화석 */
 const HIGH_STONE = [40, 50, 60, 70, 80];
-/** mult: 시즌 2 숫자 배율 (state/game.ts priceMult) */
-export const enhanceCost = (next: number, mult = 1) => ({ stone: next >= 16 ? HIGH_STONE[Math.min(4, next - 16)] : Math.ceil(next / 2), gold: Math.round(50 * next * next * mult) });
+/** 시즌 2 고정 비용: +N 단계로만 정해짐 (누구나 같은 값, data/costs.ts) */
+export const enhanceCost = (next: number) => ({ stone: next >= 16 ? HIGH_STONE[Math.min(4, next - 16)] : Math.ceil(next / 2), gold: Math.round(50 * next * next * enhanceMult(next)) });
 
 /** 버프 물약 */
 export interface PotionDef { id: string; name: string; price: number; mod: Modifier; unlockFloor: number }

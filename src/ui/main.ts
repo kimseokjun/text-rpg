@@ -726,7 +726,7 @@ function refineCtl(e: Equip) {
 /** 강화 정보 한 줄 + 버튼 */
 function enhanceCtl(e: Equip) {
   if (e.enhance >= ENHANCE_MAX) return `<div class="ectl"><span class="small mute">최대 강화</span>${upgradeRow(e)}</div>`;
-  const cost = enhanceCost(e.enhance + 1, G.costMult(S!));
+  const cost = enhanceCost(e.enhance + 1);
   const rate = enhanceRate(e, useBlessing);
   return `<div class="ectl"><span class="small mute">+${e.enhance}→+${e.enhance + 1} · 성공 <b class="${rate >= 50 ? 'okt' : rate >= 25 ? 'closet' : 'lowt'}">${rate}%</b> · 강화석 ${cost.stone} · ${fmt(cost.gold)}G${e.failStack ? ` · 천장 +${e.failStack * enhancePity(e.enhance)}%p` : ''}</span>
     <span class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-a="enhance" data-e="${esc(e.uid)}">강화</button>${[5, 10, 15, 20].filter((t) => e.enhance < t).slice(0, 2).map((t) => `<button class="btn ghost sm" data-a="autoEnh" data-e="${esc(e.uid)}" data-v="${t}" title="성공할 때까지 자동으로 강화 (재료가 떨어지면 멈춤)">+${t}까지</button>`).join('')}</span>${upgradeRow(e)}</div>`;
@@ -1221,7 +1221,7 @@ const growIco = (k: GrowthKey) => `<span class="gico g-${k}"><img src="./sprites
 function viewTraining() {
   const s = S!;
   const want = growthStep || 1e9;
-  const pm = G.priceMult(s), cm = G.costMult(s);
+  const pm = G.priceMult(s);
   const bandLimit = growthBandLimit(s.growth);
   const pending = GROWTH.flatMap((g) => {
     const remaining = Math.min(g.max ?? bandLimit, bandLimit) - (s.growth?.[g.key] ?? 0);
@@ -1232,8 +1232,8 @@ function viewTraining() {
     const lv = s.growth?.[g.key] ?? 0;
     const maxed = g.max !== undefined && lv >= g.max;
     const locked = !maxed && lv >= bandLimit;
-    const b = growthBuy(g, lv, want, s.gold, cm, bandLimit);
-    const next = growthCost(g, lv, cm);
+    const b = growthBuy(g, lv, want, s.gold, bandLimit);
+    const next = growthCost(g, lv);
     const flat = g.key === 'atk' || g.key === 'hp' || g.key === 'def';
     const val = (x: number) => { if (!flat) return `${(x * g.per).toFixed(g.per < 0.1 ? 2 : 1)}%`; const v = x * g.per * pm; return v < 100 && v % 1 ? v.toFixed(1) : fmt(v); };
     const step = Math.max(1, b.n);
@@ -4540,7 +4540,7 @@ const TABS: [Screen, string, string, Screen[]][] = [
 function tabDot(to: Screen, s: G.GameState, me: Character | null) {
   if (!me) return false;
   if (to === 'hero') return canAdvance(me);
-  if (to === 'training') return GROWTH.some((g) => growthBuy(g, s.growth?.[g.key] ?? 0, 1, s.gold, G.costMult(s), growthBandLimit(s.growth)).n > 0);
+  if (to === 'training') return GROWTH.some((g) => growthBuy(g, s.growth?.[g.key] ?? 0, 1, s.gold, growthBandLimit(s.growth)).n > 0);
   if (to === 'skills') return unlockedSkills(me).some((id) => S2_SKILLS[id] && G.canLevelSkill(s, me, id))
     || (!!me.skillCopies && (s.skillBooks ?? 0) > 0);
   if (to === 'gate' || to === 'daily') return DAILIES.some((d) => G.dailyOpen(s, d) && G.dailyLeft(s, d.id) > 0);

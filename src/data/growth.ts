@@ -6,6 +6,7 @@
  * 3차(2026-12-14): 모든 스탯 Lv.600에서 끝 (GROWTH_MAX). 그 뒤 성장은 다른 요소(장비 각성 등)가 맡는다.
  */
 import type { Modifier } from '../core/types';
+import { growthMult } from './costs';
 
 export type GrowthKey = 'atk' | 'hp' | 'def' | 'crit' | 'critDmg' | 'evade';
 
@@ -57,15 +58,15 @@ export function growthBandLimit(levels: Partial<Record<GrowthKey, number>> | und
 export const growthDone = (levels: Partial<Record<GrowthKey, number>> | undefined) => GROWTH.every((g) => (levels?.[g.key] ?? 0) >= (g.max ?? Infinity));
 
 /** lv → lv+1 비용 */
-/** mult: 시즌 2 숫자 배율 (state/game.ts priceMult) */
-export const growthCost = (g: GrowthDef, lv: number, mult = 1) => Math.round(g.base * (1 + lv * 0.02) * Math.pow(g.rate, lv) * mult);
+/** 고정 비용: 레벨로만 정해짐 (누구나 같은 값, data/costs.ts) */
+export const growthCost = (g: GrowthDef, lv: number) => Math.round(g.base * (1 + lv * 0.02) * Math.pow(g.rate, lv) * growthMult(lv));
 
 /** 지금 레벨에서 n번(또는 골드가 허락하는 만큼) 올릴 때: 실제로 올리는 횟수와 총비용 */
-export function growthBuy(g: GrowthDef, lv: number, want: number, gold: number, mult = 1, bandLimit = Infinity): { n: number; cost: number } {
+export function growthBuy(g: GrowthDef, lv: number, want: number, gold: number, bandLimit = Infinity): { n: number; cost: number } {
   let n = 0, cost = 0;
   const limit = Math.min(g.max ?? Infinity, bandLimit);
   while (n < want && lv + n < limit) {
-    const c = growthCost(g, lv + n, mult);
+    const c = growthCost(g, lv + n);
     if (cost + c > gold) break;
     cost += c; n++;
   }

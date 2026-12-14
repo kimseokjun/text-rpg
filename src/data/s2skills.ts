@@ -6,7 +6,8 @@
 import type { BaseJob, JobId, Modifier, SkillDef } from '../core/types';
 import type { PassiveUnlock, SkillUnlock } from './jobs';
 
-export const SKILL_SLOTS = 6;
+export const SKILL_SLOT_LEVELS = [1, 5, 10, 20, 35, 50] as const;
+export const SKILL_SLOTS = SKILL_SLOT_LEVELS.length;
 /** 스킬 프리셋 수 */
 export const SKILL_PRESETS = 3;
 /** 시즌 2 화면의 실제 쿨타임(초). 데이터의 cd 숫자에서 바꾼다: cd 2 = 5초.

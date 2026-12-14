@@ -1,6 +1,6 @@
 import { inf } from '../core/inflate';
 import { S2_OPEN, questOpen } from '../data/s2open';
-import { advanceJob, canAdvance, createHero, eligibleSkills, gainExp, levelCap, newUid, syncSkillSlots, unlockedSkills } from '../core/character';
+import { advanceJob, canAdvance, createHero, eligibleSkills, gainExp, levelCap, newUid, skillSlotLimit, syncSkillSlots, unlockedSkills } from '../core/character';
 import { tierOfIlv, STAR_MAX, STAR_STEP } from '../core/stats';
 import { expToNext, finalStats, partyMods } from '../core/stats';
 import { COMMON_TRAITS } from '../data/traits';
@@ -632,9 +632,11 @@ export function equipSkill(s: GameState, uid: string, skillId: string, idx: numb
   if (!c) return fail('캐릭터를 찾을 수 없습니다');
   if (!unlockedSkills(c).includes(skillId)) return fail('아직 배우지 않은 스킬이에요');
   if (!Number.isInteger(idx)) return fail('장착 칸을 확인해 주세요');
-  const at = Math.max(0, Math.min(c.skillSlots.length - 1, idx));
+  if (c.skillCopies && (idx < 0 || idx >= skillSlotLimit(c) || idx > c.skillSlots.length)) return fail('아직 열리지 않은 스킬 칸이에요');
+  const at = c.skillCopies ? idx : Math.max(0, Math.min(c.skillSlots.length - 1, idx));
   const cur = c.skillSlots.findIndex((x) => x.skillId === skillId);
   const slot = { skillId, condition: SKILLS[skillId].defaultCondition };
+  if (cur >= 0 && at === c.skillSlots.length) return fail('이미 장착한 스킬이에요');
   if (cur >= 0) [c.skillSlots[cur], c.skillSlots[at]] = [c.skillSlots[at], c.skillSlots[cur]];
   else c.skillSlots[at] = slot;
   keepPreset(c);
@@ -645,7 +647,7 @@ export function moveSkill(s: GameState, uid: string, idx: number, dir: -1 | 1) {
   const c = byUid(s, uid);
   if (!c) return;
   const j = idx + dir;
-  if (j < 0 || j >= c.skillSlots.length) return;
+  if (!Number.isInteger(idx) || idx < 0 || idx >= Math.min(c.skillSlots.length, skillSlotLimit(c)) || j < 0 || j >= Math.min(c.skillSlots.length, skillSlotLimit(c))) return;
   [c.skillSlots[idx], c.skillSlots[j]] = [c.skillSlots[j], c.skillSlots[idx]];
   keepPreset(c);
 }

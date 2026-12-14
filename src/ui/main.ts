@@ -1507,8 +1507,8 @@ const r4Locked = () => (S?.maxFloor ?? 0) < R4_S2_UNLOCK;
 const r4RoomFloor = (room: R4Room) => (room.phase === 'battle' && room.floor) || r4S2Floor(room.members.map((m) => m.pick?.floor ?? 0).filter((f) => f > 0).concat(room.members.some((m) => m.pick?.floor) ? [] : [G.ladderNow(S!)]), room.diff);
 /** 레이드 층 이름: 지옥은 「27층」, 악몽·종말은 「악몽 3층」 */
 const r4FloorName = (l: number) => { const p = fromLadder(l); return p.t ? tierLabel(p.t, p.n) : `${p.n}층`; };
-/** 내가 받을 보상 (골드는 내 골드 배율) */
-const r4MyReward = (d: R4Diff, frac = 1, win = true) => G.r4RewardText(r4S2Reward(d, frac, win, G.priceMult(S!)));
+/** 내가 받을 보상 (고정값) */
+const r4MyReward = (d: R4Diff, frac = 1, win = true) => G.r4RewardText(r4S2Reward(d, frac, win));
 function r4Open(code: string, host: boolean, diff: R4Diff = 'normal') {
   if (r4Locked()) { toast(`4인 레이드는 ${R4_S2_UNLOCK}층을 깨면 열려요`, true); return; }
   if (r4) r4Leave();
@@ -1835,7 +1835,7 @@ function viewRaid4() {
         <div class="small mute">처치: ${esc(r4MyReward(d))}</div>
         <div class="small ${G.r4Claimed(s, d) ? 'mute' : ''}">${G.r4Claimed(s, d) ? '오늘 보상 받음' : '오늘 보상 가능'}</div>
         <button class="btn sm" data-a="r4Quick" data-v="${d}">⚡ 빠른 매칭</button><button class="btn ghost sm" data-a="r4Create" data-v="${d}">${R4[d].name} 방 만들기</button></div>`).join('')}</div>
-      <p class="small mute">보상은 난이도마다 하루 1번 (오전 4시 초기화). 골드는 내 도전 층 기준이에요. 실패해도 준 피해만큼 일부(최대 40%)를 받을 수 있어요.</p>
+      <p class="small mute">보상은 난이도마다 하루 1번 (오전 4시 초기화). 보상은 모두 같은 고정값이에요. 실패해도 준 피해만큼 일부(최대 40%)를 받을 수 있어요.</p>
       <form class="panel row" data-form="r4join" style="gap:8px;flex-wrap:wrap"><b>코드로 참가</b><input id="r4code" maxlength="6" placeholder="방 코드 6자리" value="${esc(r4CodeDraft)}" autocomplete="off" style="width:140px;text-transform:uppercase"><button class="btn sm" type="submit">참가</button></form>
     </div>`;
   }

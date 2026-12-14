@@ -1335,19 +1335,19 @@ const REASON: Record<string, string> = {
 };
 
 // ───────── 시즌 2 자동 사냥 ─────────
-/** 시즌 2 층 첫 돌파 보상 (보석과 별도): 매 층 골드·석관, 5층(지역 보스)마다 스킬·펫 소환권, 10층마다 다이아·석관 더 */
+/** 시즌 2 층 첫 돌파 보상 (보석과 별도): 매 층 석관, 5층(지역 보스)마다 스킬·펫 소환권, 10층마다 다이아·석관 더.
+ *  보상은 고정값이다. 골드(배율)는 넣지 않는다 (AGENTS.md 보상 규칙). */
 export function floorClearReward(f: number): QuestSupplies {
-  const r: QuestSupplies = { gold: Math.round(1500 * inf(f)), coffins: 2 };
+  const r: QuestSupplies = { coffins: 2 };
   if (f % 5 === 0) { r.skillBooks = 5; r.petTickets = 1; }
   if (f % 10 === 0) { r.gems = 100; r.coffins! += 8; r.petTickets = 2; }
   return r;
 }
-/** 악몽·종말 n층 첫 클리어: 지옥 보상 × 단계 배율 (골드는 지금 숫자 배율 기준) */
-export function tierFloorReward(t: number, n: number, s: GameState): QuestSupplies {
+/** 악몽·종말 n층 첫 클리어: 지옥 보상 × 단계 배율 (고정값, 골드 없음) */
+export function tierFloorReward(t: number, n: number, _s?: GameState): QuestSupplies {
   const r = floorClearReward(n), k = TIER_REWARD[t] ?? 1;
   const out: QuestSupplies = {};
   for (const key of Object.keys(r) as (keyof QuestSupplies)[]) out[key] = (r[key] ?? 0) * k;
-  out.gold = Math.round(1500 * priceMult(s) * k);
   return out;
 }
 /** 지금 단계 바꾸기 (열린 단계만) */
@@ -1844,8 +1844,8 @@ export function claimR4(s: GameState, diff: R4Diff, frac: number, win: boolean, 
   if (s.r4?.date !== r4Today()) s.r4 = { date: r4Today(), done: [] };
   if (!s.r4!.done.includes(r4Slot(diff))) s.r4!.done.push(r4Slot(diff));
 
-  // 시즌 2 재화: 골드는 내 골드 배율(도전 층)만큼
-  const r = r4S2Reward(diff, frac, win, priceMult(s));
+  // 시즌 2 재화: 고정값 (골드 없음)
+  const r = r4S2Reward(diff, frac, win);
   grantSupplies(s, r);
   const lines = [`${win ? '처치 보상' : `도전 보상 (${Math.round(frac * 100)}%)`}: ${r4RewardText(r)}`];
   news(s, `4인 레이드 ${R4[diff].name} ${win ? '처치!' : '도전'} — ${lines[0]}`);

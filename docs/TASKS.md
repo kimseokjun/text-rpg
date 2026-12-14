@@ -69,3 +69,4 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 일반~영웅 강화 구간 | Codex | 스킬 32종 추가·등급별 중복 비용 | 검토 대기 | `codex/s2-skill-progression` |
 | 시즌 2 스킬 설명 턴 표기 → 초 | Claude Code | `src/data/skills.ts`(`describeSkill`), `src/data/s2skills.ts`, `src/core/dungeon.ts`, `AGENTS.md` | 완료 | `claude/project-thread-nv58kl` (#95, 배포 #96) |
 | 시즌 2 업적 정리·봉인된 서고 단계 보상 | Claude Code | `src/data/achievements.ts`, `src/data/daily.ts` | 완료 | #98 (배포 #99) |
+| 시즌 2 채팅 말풍선 세로 깨짐 | Claude Code | `src/ui/style.css` | 진행 중 | `claude/s2-chat-bubble-179722159331155` |

@@ -2126,3 +2126,13 @@ button.summon-option:not(:disabled) { cursor:pointer; }
 .skc-placeholder span { position:relative; z-index:1; font-size:clamp(10px, 3vw, 16px); }
 .skc-placeholder em { font-size:clamp(7px, 2vw, 9px); padding-inline:1px; color:var(--ui-muted); }
 .shell.open:not(.full).hunt-live .skc-placeholder em { display:block; font-size:7px; bottom:-3px; }
+/* 닫기(✕) 버튼: 모든 창에서 오른쪽 위, 같은 크기 */
+.back.xrow{display:flex;justify-content:flex-end}
+.sheet .back.xrow{margin:0 0 4px}
+.btn.xbtn{width:34px;min-width:34px;height:34px;padding:0;display:inline-grid;place-items:center;font-size:16px;line-height:1;flex:none;margin-left:auto;align-self:flex-start}
+/* 동행 펫: 캐릭터 뒤에서 살랑살랑 */
+.s2pet{position:absolute;transform:translate(-50%,-100%);line-height:0;pointer-events:none;transition:left .6s linear,top .6s linear,opacity .4s}
+.s2pet>*{transform:scaleX(-1);filter:drop-shadow(0 3px 0 #0006);animation:s2petbob 1.2s steps(2) infinite}
+.s2pet.dead{opacity:.35}
+@keyframes s2petbob{50%{translate:0 -4px}}
+@media (prefers-reduced-motion:reduce){.s2pet>*{animation:none}}

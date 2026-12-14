@@ -75,3 +75,4 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 스킬칸 해금·쿨타임 | Codex | 전투 및 관리 슬롯·스킬 설명 | 검토 대기 | `codex/s2-skill-slot-unlocks` |
 | 시즌 2 스킬 이펙트 48종·연출 보강 | Claude Code | `src/ui/skillfx.ts`, `src/ui/r4stage.ts`, `src/ui/style.css` | 완료 | `claude/s2-skill-fx-179722321722880` |
 | 시즌 2 소환 대상 제한 | Codex | 현재 차수·레벨에 맞는 소환 및 천장 | 검토 대기 | `codex/s2-eligible-draws` |
+| 시즌 2 채팅 포커스·닫기 버튼 위치·동행 펫 | Claude Code | `src/ui/main.ts`, `src/ui/style.css` | 완료 | `claude/s2-chat-pet-179722395513604` |

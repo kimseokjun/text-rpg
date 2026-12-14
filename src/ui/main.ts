@@ -197,8 +197,12 @@ const hhmm = (t: string) => { const d = new Date(t); return `${String(d.getHours
 function renderChat(scrollBottom = false) {
   const box = document.querySelector('.chatbox .clist');
   const atBottom = box ? box.scrollHeight - box.scrollTop - box.clientHeight < 40 : true;
+  const oldBox = document.querySelector<HTMLElement>('.chatbox');
+  // 채팅을 치는 중이면 입력칸을 지우고 다시 만들지 않는다 (전투력·장비 등으로 화면이 다시 그려져도 포커스 유지)
+  const typing = !!oldBox && chatOpen && oldBox.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement
+    && !!CLOUD && !!Cloud.session && socialOn && screen !== 'title';
   document.querySelector('.chatfab')?.remove();
-  document.querySelector('.chatbox')?.remove();
+  if (!typing) oldBox?.remove();
   if (!CLOUD || !Cloud.session || !socialOn || screen === 'title') return;
   const onlineN = Object.keys(Cloud.online).length;
   const pending = friends.filter((f) => f.status === 'pending' && f.incoming).length;
@@ -224,9 +228,27 @@ function renderChat(scrollBottom = false) {
         ${friends.filter((f) => f.status === 'pending' && !f.incoming).map((f) => `<div class="frow"><b>${esc(f.username)}</b><span class="small mute">수락 대기 중</span><button class="btn ghost sm" data-a="friendRemove" data-v="${f.id}">취소</button></div>`).join('')}
         ${friends.length ? '' : '<p class="small mute">아이디로 친구를 추가해 보세요.</p>'}
       </div>`;
-  app.insertAdjacentHTML('beforeend', `<section class="chatbox" aria-label="채팅">
-    <div class="chead"><div class="tabs"><button class="${chatTab === 'chat' ? 'on' : ''}" data-a="chatTab" data-v="chat">전체 채팅</button><button class="${chatTab === 'friends' ? 'on' : ''}" data-a="chatTab" data-v="friends">친구${pending ? ` (${pending})` : ''}</button></div><button class="linkbtn small onl ${chatTab === 'online' ? 'on' : ''}" data-a="chatTab" data-v="online" title="누가 접속 중인지 보기">● 접속 ${onlineN}명</button><button class="btn ghost sm" data-a="chatToggle" aria-label="채팅 닫기">✕</button></div>
-    ${body}</section>`);
+  const boxHtml = `<section class="chatbox" aria-label="채팅" data-tab="${chatTab}">
+    <div class="chead"><div class="tabs"><button class="${chatTab === 'chat' ? 'on' : ''}" data-a="chatTab" data-v="chat">전체 채팅</button><button class="${chatTab === 'friends' ? 'on' : ''}" data-a="chatTab" data-v="friends">친구${pending ? ` (${pending})` : ''}</button></div><button class="linkbtn small onl ${chatTab === 'online' ? 'on' : ''}" data-a="chatTab" data-v="online" title="누가 접속 중인지 보기">● 접속 ${onlineN}명</button><button class="btn ghost sm xbtn" data-a="chatToggle" aria-label="채팅 닫기">✕</button></div>
+    ${body}</section>`;
+  if (typing && oldBox) {
+    // 입력칸이 든 부분은 그대로 두고, 나머지(머리·메시지 목록)만 바뀐 경우에 갈아 끼운다
+    if (oldBox.dataset.tab !== chatTab) { oldBox.remove(); app.insertAdjacentHTML('beforeend', boxHtml); }
+    else {
+      const tpl = document.createElement('template'); tpl.innerHTML = boxHtml;
+      const next = [...(tpl.content.firstElementChild as HTMLElement).children], cur = [...oldBox.children];
+      next.forEach((n, i) => {
+        const c = cur[i];
+        if (!c) { oldBox.appendChild(n); return; }
+        if (c.contains(document.activeElement) || c.outerHTML === n.outerHTML) return;
+        const wasList = c.classList.contains('clist');
+        c.replaceWith(n);
+        if (wasList && chatTab === 'chat' && atBottom) n.scrollTop = n.scrollHeight;
+      });
+    }
+    return;
+  }
+  app.insertAdjacentHTML('beforeend', boxHtml);
   const nb = document.querySelector('.chatbox .clist');
   if (nb && chatTab === 'chat' && (scrollBottom ? atBottom : true)) nb.scrollTop = nb.scrollHeight;
 }
@@ -363,7 +385,7 @@ function matBar() {
     ${it(equipSprite('accessory', 8, { size: 22, set: 'demon' }), '군단장의 핵', s.cores, screen === 'forge')}${it(monsterSprite('belialFire', { size: 22, tags: ['demon'] }), '벨리알 파편', s.scales, screen === 'forge')}${it(equipSprite('ring', 8, { size: 22, set: 'myth' }), '신화의 정수', s.mythEss ?? 0, screen === 'forge')}
     ${it(itemSprite('gold', { size: 22 }), '골드', s.gold, true)}</div>`;
 }
-const backBtn = () => `<div class="back"><button class="btn ghost sm" data-a="go" data-to="town">✕ 닫기</button></div>${hubTabs()}`;
+const backBtn = () => `<div class="back xrow"><button class="btn ghost sm xbtn" data-a="go" data-to="town" aria-label="닫기">✕</button></div>${hubTabs()}`;
 
 /** 각성·초월 표시 */
 const awkTag = (c: Character) => c.transcend ? `<span class="small trs">초월 ${c.transcend}</span>` : c.awakening ? `<span class="small g5">각성 ${c.awakening}</span>` : '';
@@ -624,7 +646,7 @@ function viewTown() {
   const mains = signs.filter(([to]) => MAIN.includes(to)).sort((a, b) => MAIN.indexOf(a[0]) - MAIN.indexOf(b[0]));
   const minis = signs.filter(([to]) => !MAIN.includes(to));
   return `<div class="wrap">
-    <div class="back"><button class="btn ghost sm" data-a="go" data-to="town">✕ 닫기</button></div>
+    <div class="back xrow"><button class="btn ghost sm xbtn" data-a="go" data-to="town" aria-label="닫기">✕</button></div>
     ${noticeStrip()}
     ${S2_OPEN.dungeon ? todoPanel() : ''}
     <nav class="signs main4" hidden>${mains.map(([to, n, d, c]) => `<button class="sign ${c ?? ''}" data-a="go" data-to="${to}"><span class="sico">${SIGN_ICON[to]?.() ?? ''}</span><b>${n}</b><span>${d}</span>${badge[to] ?? ''}</button>`).join('')}</nav>
@@ -988,7 +1010,7 @@ function plazaMount() {
 function plazaSide() {
   const fr = pzPick ? friends.find((f) => f.other === pzPick!.id) : null;
   const friend = fr?.status === 'accepted';
-  return `${pzPick ? `<div class="panel pzmenu"><div class="row" style="justify-content:space-between"><b>${esc(pzPick.name)}</b><button class="btn ghost sm" data-a="pzClose" aria-label="닫기">✕</button></div>
+  return `${pzPick ? `<div class="panel pzmenu"><div class="row" style="justify-content:space-between"><b>${esc(pzPick.name)}</b><button class="btn ghost sm xbtn" data-a="pzClose" aria-label="닫기">✕</button></div>
       <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">
         ${friend ? `<button class="btn sm" data-a="profile" data-v="${esc(pzPick.id)}">프로필</button><button class="btn sm" data-a="go" data-to="duel">결투하러 가기</button>` : fr ? '<span class="small mute">친구 요청 대기 중</span>' : `<button class="btn sm" data-a="friendAdd" data-v="${esc(pzPick.name)}">친구 신청</button>`}
         ${r4 ? `<button class="btn ghost sm" data-a="r4Invite" data-v="${esc(pzPick.id)}">레이드 초대</button>` : ''}
@@ -1081,7 +1103,7 @@ function potTablePanel() {
   }).join('');
   const SL: [PotSlot, string][] = [['weapon', '무기'], ['armor', '모자·상의·하의'], ['accessory', '목걸이·반지']];
   return `<div class="panel pottab">
-    <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><b>가능한 옵션${sel ? ` · <span class="small">${esc(EQUIP_BY_ID[sel.baseId].name)}</span>` : ''}</b><button class="btn ghost sm" data-a="potTableClose">닫기</button></div>
+    <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><b>가능한 옵션${sel ? ` · <span class="small">${esc(EQUIP_BY_ID[sel.baseId].name)}</span>` : ''}</b><button class="btn ghost sm xbtn" data-a="potTableClose" aria-label="닫기">✕</button></div>
     <div class="row" style="gap:6px;flex-wrap:wrap;margin:8px 0">
       <div class="tabs" role="group" aria-label="부위">${SL.map(([k, nm]) => `<button class="${potTab.slot === k ? 'on' : ''}" data-a="potSlot" data-v="${k}" aria-pressed="${potTab.slot === k}">${nm}</button>`).join('')}</div>
       <div class="tabs" role="group" aria-label="종류">${([[false, '잠재'], [true, '에디셔널 (수치 ½)']] as const).map(([a, nm]) => `<button class="${potTab.add === a ? 'on' : ''}" data-a="potAdd" data-v="${a ? 1 : 0}" aria-pressed="${potTab.add === a}">${nm}</button>`).join('')}</div>
@@ -1165,7 +1187,7 @@ function viewShop() {
 /** 시즌 2: 아직 열리지 않은 콘텐츠 */
 function viewClosed(sc: string) {
   const c = contentOf(sc)!;
-  return `<div class="wrap closedv"><div class="back"><button class="btn ghost sm" data-a="go" data-to="town">✕ 닫기</button></div>
+  return `<div class="wrap closedv"><div class="back xrow"><button class="btn ghost sm xbtn" data-a="go" data-to="town" aria-label="닫기">✕</button></div>
     <div class="closedbox"><span class="lockico" aria-hidden="true">🔒</span><h2>${CONTENT_NAME[c]} 준비 중</h2>
     <p class="mute">시즌 2는 사냥·성장·스킬·석관부터 시작해요. ${CONTENT_NAME[c]}은(는) 차례로 열릴 예정이에요. 열리면 공지로 알려 드릴게요.</p></div>
   </div>`;
@@ -2302,7 +2324,7 @@ function adProfile(sel: Cloud.AdminUser) {
       <div style="flex:1;min-width:0"><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><span class="dot ${on ? 'on' : ''}"></span><h3 style="margin:0">${esc(sel.username)}</h3>${sel.is_admin ? '<span class="tag">관리자</span>' : ''}${sel.muted ? '<span class="tag mute">채팅 금지</span>' : ''}</div>
         <div class="small mute">${on ? '접속 중' : `마지막 접속 ${ago(sel.last_seen)}`} · 가입 ${ymd(sel.created_at).slice(0, 10)} · 접속 ${sel.login_count}회</div>
         <div class="small">${gs ? `${esc(gs.heroName)} · ${gs.day}일차 · ${esc(floorName(Math.max(1, gs.maxFloor)))} · 전투력 <b class="cp">${fmt(G.statePower(gs))}</b>` : '세이브 불러오는 중…'}</div></div>
-      <button class="btn ghost sm" data-a="adClose" aria-label="닫기">✕</button></div>`;
+      <button class="btn ghost sm xbtn" data-a="adClose" aria-label="닫기">✕</button></div>`;
   const utabs: [typeof adUTab, string][] = [['sum', '요약'], ['chars', `단원 ${gs?.roster.length ?? ''}`], ['bag', `가방 ${gs?.inventory.length ?? ''}`], ['pets', `펫 ${gs?.pets.length ?? ''}`], ['log', '활동'], ['manage', '관리']];
   let body = '';
   if (!gs && adUTab !== 'log' && adUTab !== 'manage') body = '<p class="mute">세이브를 불러오는 중이거나 서버 세이브가 없어요.</p>';
@@ -2412,7 +2434,7 @@ function viewCards() {
           <p class="small mute" style="margin:0 0 8px">각성 ${so.awaken}/${MAX_AWAKEN} · 여분 ${so.count - 1}장${so.awaken < MAX_AWAKEN ? ` · 다음 각성에 ${G.awakenNeed(so)}장 필요` : ''}</p>
           <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-a="cardDeck" data-v="${sel.id}">${deck.includes(sel.id) ? '덱에서 빼기' : '덱에 넣기'}</button><button class="btn ghost sm" data-a="cardAwaken" data-v="${sel.id}" ${so.awaken < MAX_AWAKEN && so.count - 1 >= G.awakenNeed(so) ? '' : 'disabled'}>각성</button></div>`
         : '<p class="small mute">아직 없는 카드예요. 카드 던전에서 카드 팩을 모아 열어보세요.</p>'}</div>
-      <button class="btn ghost sm" data-a="cardSel" data-v="${sel.id}" aria-label="닫기">✕</button></div>` : '';
+      <button class="btn ghost sm xbtn" data-a="cardSel" data-v="${sel.id}" aria-label="닫기">✕</button></div>` : '';
   let body = '';
   if (cardTab === 'deck') {
     const slots = Array.from({ length: DECK_SIZE }, (_, i) => deck[i]).map((id) => id ? `<button class="cslot" data-a="cardSel" data-v="${id}">${cardHtml(id, { awaken: owned[id]?.awaken ?? 0, size: 104 })}</button>` : `<button class="cslot empty" data-a="cardTab" data-v="all"><span>+</span><span class="small mute">카드 넣기</span></button>`).join('');
@@ -2425,7 +2447,7 @@ function viewCards() {
       if (shownNext.has(k)) return false;
       shownNext.add(k); return true;
     });
-    const opts = deckOpts ? `<div class="panel dopts"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">어떤 조합으로 낄까요?</h3><button class="btn ghost sm" data-a="deckAuto" data-v="close">닫기</button></div>
+    const opts = deckOpts ? `<div class="panel dopts"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">어떤 조합으로 낄까요?</h3><button class="btn ghost sm xbtn" data-a="deckAuto" data-v="close" aria-label="닫기">✕</button></div>
       ${deckOpts.map((o, i) => `<button class="dopt" data-a="deckApply" data-i="${i}"><div class="row" style="justify-content:space-between;gap:8px"><b>${esc(o.label)}${i === 0 ? ' <span class="cbadge up" style="position:static">추천</span>' : ''}</b><span class="cp">전투력 ${fmt(o.power)}</span></div>
         <div class="small mute">${o.deck.map((id) => esc(CARD_BY_ID[id].name)).join(' · ')}</div>${o.bonuses.length ? `<div class="small">${o.bonuses.map((t) => `✔ ${esc(t)}`).join('<br>')}</div>` : ''}</button>`).join('')}</div>` : '';
     body = `<div class="row" style="justify-content:flex-end;margin-bottom:8px"><button class="btn sm" data-a="deckAuto" ${Object.keys(owned).length ? '' : 'disabled'}>⚡ 자동 장착</button></div>${opts}<div class="cdeck">${slots}</div>
@@ -2520,7 +2542,7 @@ function viewDungeonHub(s: G.GameState) {
     ...(CLOUD ? [['raid4', '4인 레이드'], ...(!Cloud.S2TEST ? [['world', '월드보스']] : []), ['multi', '멀티 던전']] as [string, string][] : []),
   ];
   return `<div class="wrap dungeon-hub">
-    <div class="dungeon-hub-head"><h2>던전</h2><button class="btn ghost sm" data-a="go" data-to="town" aria-label="던전 닫기">✕</button></div>
+    <div class="dungeon-hub-head"><h2>던전</h2><button class="btn ghost sm xbtn" data-a="go" data-to="town" aria-label="던전 닫기">✕</button></div>
     <p class="dungeon-reset">일일 입장 횟수 · 매일 오전 4시 초기화 (한국 시간)</p>
     <div class="dungeon-cards">${Cloud.S2TEST ? `<article class="dungeon-card dungeon-weekly">
       <span class="dungeon-art" aria-hidden="true">${spriteImg('mon/skeletonKnight', 58) ?? monsterSprite('skeletonKnight', { size: 48 })}</span>
@@ -2937,8 +2959,17 @@ function drawParty() {
   el.innerHTML = EX.party.map((p, i) => {
     const u = (units[p.name] ??= { id: `u${uidSeq++}`, hp: p.hp, max: p.maxHp, dead: !p.alive, side: 'p' });
     return unitBox({ id: u.id, name: esc(p.name), icon: p.char!.look ? pxCanvas(p.char!.look, 150, { stage: true }) : jobSprite(p.char!.jobId, () => avatar(p.char!, 72)), hp: u.hp, max: u.max, dead: u.dead, side: 'p', pos: pos[i], owner: mOwners[p.id] ? esc(mOwners[p.id]) : undefined });
-  }).join('');
+  }).join('') + stagePet(pos);
   statusPanel(EX.party.map((p) => ({ name: esc(p.name), hp: units[p.name]?.hp ?? p.hp, max: p.maxHp, mp: p.mp, mpMax: p.maxMp, dead: units[p.name]?.dead ?? !p.alive, icon: avatar(p.char!, 22) })));
+}
+/** 동행 중인 펫: 내 캐릭터 바로 뒤(왼쪽 조금 위)에 세운다. 꾸밈용이라 전투 대상(.s2u)이 아니다 */
+function stagePet(pos: { x: number; y: number }[]) {
+  if (!Cloud.S2TEST || !S || !EX) return '';
+  const pet = G.activePet(S), me = G.hero(S);
+  const i = EX.party.findIndex((p) => !!me && p.char?.uid === me.uid);
+  if (!pet || i < 0 || !pos[i]) return '';
+  const left = Math.max(3, 100 - pos[i].x - 7), top = pos[i].y - 3;
+  return `<div class="s2pet ${EX.party[i].alive ? '' : 'dead'}" style="left:${left}%;top:${top}%;z-index:${Math.max(0, Math.round(top) - 1)}" title="${esc(PET_BY_ID[pet.kind]?.name ?? '')}">${petSprite(pet.kind, pet.grade, { size: 52 })}</div>`;
 }
 function syncPartyFromEx() {
   if (!EX) return;
@@ -3754,7 +3785,7 @@ function viewCharModal(uid: string, as: 'modal' | 'hero' | 'skills' = 'modal') {
   const inner = `
     <div class="mhead"><div class="ico">${avatar(c)}</div><div style="flex:1"><h2>${esc(c.name)} ${stars(c.grade)}</h2>
       <div class="mute small"><b class="cp">전투력 ${fmt(charPower(c))}</b> · ${GRADE_NAME[c.grade]} · ${esc(JOBS[c.jobId].name)} · Lv.${c.level}${c.transcend ? ` · 초월 ${c.transcend}/5` : c.awakening ? ` · 각성 ${c.awakening}/5` : ''}${c.transShard ? ` (초월 재료 ${c.transShard}/${TRANSCEND_NEED[c.transcend ?? 0]})` : ''}${merc ? ` · ${esc(merc.desc)}` : ''}</div></div>
-      <button class="btn ghost sm" data-a="${as === 'modal' ? 'closeModal' : 'go'}" data-to="town" aria-label="닫기">${as === 'modal' ? '닫기' : '✕'}</button></div>
+      <button class="btn ghost sm xbtn" data-a="${as === 'modal' ? 'closeModal' : 'go'}" data-to="town" aria-label="닫기">✕</button></div>
     ${as === 'skills' ? '' : `<div class="tabs" role="group" aria-label="캐릭터 정보" style="margin:4px 0 12px">${tabs.map(([k, n]) => `<button class="${charTab === k ? 'on' : ''}" data-a="charTab" data-v="${k}">${n}${k === 'trait' && canAdvance(c) && advOpts.length ? ' ⚡' : ''}</button>`).join('')}</div>`}
     ${charTab === 'equip' && as === 'hero' ? `${gearGrid(c, sel)}${slotDetail}
       <div class="cstats hstats"><div class="cpow"><span class="small">전투력</span><b>${fmt(charPower(c))}</b></div>
@@ -3800,7 +3831,7 @@ function condText(cond?: { type: string; [k: string]: any }) {
 
 function viewSaveModal() {
   return `<div class="modal" data-a="closeModal"><div class="mbox" role="dialog" aria-modal="true" aria-label="저장 관리" data-stop>
-    <div class="mhead"><h2 style="flex:1">저장 관리</h2><button class="btn ghost sm" data-a="closeModal">닫기</button></div>
+    <div class="mhead"><h2 style="flex:1">저장 관리</h2><button class="btn ghost sm xbtn" data-a="closeModal" aria-label="닫기">✕</button></div>
     <p class="small mute">${remoteReady() ? '계정에 자동 저장되고 있어요. 다른 기기에서도 이어할 수 있습니다.' : '이 브라우저에 자동 저장되고 있어요. 다른 곳에서 이어하려면 세이브 코드를 복사해 두세요.'}</p>
     ${S ? `<div class="field"><label for="saveOut">세이브 코드</label><textarea id="saveOut" rows="3" readonly>${esc(exportSave(S))}</textarea></div><div class="row" style="margin:8px 0 16px"><button class="btn sm" data-a="copySave">복사</button></div>` : ''}
     <div class="field"><label for="saveIn">세이브 코드 붙여넣기</label><textarea id="saveIn" rows="3"></textarea></div>
@@ -4078,7 +4109,7 @@ function viewOddsModal() {
   const names = ['일반', '고급', '희귀', '영웅', '전설', '신화'];
   const rows = Array.from({ length: G.GACHA_MAX }, (_, i) => i + 1).map((lv) => `<tr class="${lv === g.lv ? 'me' : ''}"><th>Lv.${lv}</th>${G.gachaWeights(lv).map((p, k) => p ? `<td class="r${k + 1}">${p}%</td>` : '<td class="zero">—</td>').join('')}<td class="small mute">${lv < G.GACHA_MAX ? fmt(G.gachaNeed(lv)) : '-'}</td></tr>`).join('');
   return `<div class="modal" data-a="closeModal"><div class="mbox oddsm" role="dialog" aria-modal="true" aria-label="석관 등급 확률" data-stop>
-    <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">석관 레벨별 등급 확률</h3><button class="btn ghost sm" data-a="closeModal">닫기</button></div>
+    <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">석관 레벨별 등급 확률</h3><button class="btn ghost sm xbtn" data-a="closeModal" aria-label="닫기">✕</button></div>
     <p class="small mute">지금 Lv.${g.lv} · 석관을 「진급」 횟수만큼 열면 다음 레벨. 장비 레벨은 캐릭 레벨 -2~+1로 나와요.</p>
     <div class="otbl"><table><thead><tr><th>석관</th>${names.map((n, k) => `<th class="r${k + 1}">${n}</th>`).join('')}<th>진급</th></tr></thead><tbody>${rows}</tbody></table></div>
   </div></div>`;
@@ -4217,6 +4248,8 @@ function renderEquipmentAlert() {
   app.querySelector('.equipment-alert')?.remove();
   const item = S?.lampPending;
   if (!item || screen === 'title' || modal || coffinOpening || item.uid === lampHidden) return;
+  // 채팅을 치는 중에는 비교 창을 미뤘다가 입력칸에서 나오면 연다
+  if (document.activeElement instanceof HTMLInputElement && document.activeElement.closest('.chatbox')) return;
   modal = { kind: 'lamp' };
   lastModalKey = JSON.stringify(modal);
 }
@@ -4603,6 +4636,11 @@ app.addEventListener('input', (ev) => {
   if (t.id === 'friendIn') friendDraft = t.value;
   if (t.id === 'roomIn') roomDraft = t.value;
   if (t.id === 'adQ') { adQ = t.value; const pos = t.selectionStart; render(); const n = document.getElementById('adQ') as HTMLInputElement | null; if (n) { n.focus(); n.setSelectionRange(pos, pos); } }
+});
+// 채팅 입력을 마치면 미뤄 둔 새 장비 비교 창을 연다
+app.addEventListener('focusout', (ev) => {
+  const t = ev.target as HTMLElement;
+  if (S?.lampPending && !modal && t.closest?.('.chatbox')) setTimeout(() => { if (!modal && !(document.activeElement instanceof HTMLInputElement && document.activeElement.closest('.chatbox'))) render(); }, 0);
 });
 app.addEventListener('submit', (ev) => {
   const f = ev.target as HTMLElement;

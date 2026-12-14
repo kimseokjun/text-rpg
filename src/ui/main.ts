@@ -3570,7 +3570,7 @@ let showUnownedSkills = false;
 function viewSkillCollection(s: G.GameState, c: Character) {
   const owned = c.skillCopies ?? {};
   const uid = esc(c.uid);
-  const pool = G.skillDrawPool(c);
+  const pool = G.skillCatalog(c);
   const unlocked = skillSlotLimit(c);
   const activeSlots = activeSkillSlots(c);
   const chosen = Math.min(skillSel ?? 0, Math.min(unlocked - 1, activeSlots.length));
@@ -3642,7 +3642,7 @@ function viewSkillSummon(s: G.GameState, c: Character) {
     ${legendMeter(untilLegend)}
     <div class="skill-draw-actions">${[1, 10].map((n) => `<button class="btn sm" data-a="skillDraw" data-uid="${uid}" data-v="${n}" ${books >= n ? '' : 'disabled'}>${n}회 소환 <small>${n}권</small></button>`).join('')}</div>
     ${G.supplyQuestsUnlocked(s) ? '<button class="linkb small" data-a="supplyExchangeOpen">다이아 교환</button>' : ''}
-    <p class="small mute">현재 직업의 액티브·패시브를 소환해요. 높은 차수 카드도 먼저 모을 수 있어요.${fresh ? ` 새 카드 보호 ${untilNew}회 남음.` : ''}</p>
+    <p class="small mute">현재 전직 차수와 레벨에서 바로 사용할 수 있는 액티브·패시브를 소환해요.${fresh ? ` 새 카드 보호 ${untilNew}회 남음.` : ''}</p>
     <details><summary class="small mute">소환 확률과 확정 규칙</summary><p class="small mute">${SKILL_GRADES.map((grade) => `${PET_GRADE_NAME[grade]} ${SKILL_CARD_ODDS[grade]}%`).join(' · ')}. 전설이 나오면 전설 천장이 초기화돼요. 전설 확정이 우선하며, 새 카드 확정에서는 미보유 등급의 가중치를 다시 계산해요. 뽑힌 등급을 모두 최대 강화했다면 강화석으로 받아요.</p></details>
     ${skillPulls.length ? `<div class="skill-pulls" role="status" aria-label="소환 결과">${skillPulls.map((pull) => {
       const card = SKILL_CARD_BY_ID[pull.id];
@@ -3653,7 +3653,7 @@ function viewSkillSummon(s: G.GameState, c: Character) {
 }
 
 function viewSkillCodex(c: Character) {
-  const pool = G.skillDrawPool(c);
+  const pool = G.skillCatalog(c);
   const owned = c.skillCopies ?? {};
   return `<div class="wrap"><div class="row" style="gap:6px"><button class="btn ghost sm" data-a="go" data-to="skillSummon">← 스킬 소환</button></div>
     <h2>스킬 도감 <span class="small mute">보유 ${pool.filter(({ id }) => owned[id] !== undefined).length}/${pool.length}종</span></h2>

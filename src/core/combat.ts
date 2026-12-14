@@ -1,3 +1,4 @@
+import { activeSkillSlots } from './character';
 import { inf, deflate } from './inflate';
 import { MONSTERS, defComp, difficulty, floorLevel, refStats, type MonsterDef } from '../data/monsters';
 import { S2_LINES } from '../data/s2skills';
@@ -71,7 +72,7 @@ export function fromCharacter(ch: Character, partyMods: Modifier[]): Combatant {
   return {
     id: ch.uid, name: ch.name, side: 'party', base: stats, extra, conditional: mods.conditional,
     passives: new Set(mods.passives), hp: maxHp, maxHp, mp: maxMp, maxMp, buffs: [], status: {}, taunt: 0,
-    slots: ch.skillSlots, cds: {}, skillChance: 100, attackScale: JOBS[ch.jobId].base === 'mage' ? 'mag' : 'atk',
+    slots: activeSkillSlots(ch), cds: {}, skillChance: 100, attackScale: JOBS[ch.jobId].base === 'mage' ? 'mag' : 'atk',
     evadeBase: 0, tags: new Set(), alive: true, flags: { bastionLeft: 2 }, char: ch, row, pref: ch.target ?? 'auto',
   };
 }

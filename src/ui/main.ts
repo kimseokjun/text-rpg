@@ -1,9 +1,9 @@
 import './style.css';
 import { skillDamageLabels } from './skillDamage';
-import { canAdvance, levelCap, syncSkillSlots, unlockedSkills, MAX_TRANSCEND, TRANSCEND_NEED } from '../core/character';
+import { activeSkillSlots, canAdvance, levelCap, skillSlotLimit, syncSkillSlots, unlockedSkills, MAX_TRANSCEND, TRANSCEND_NEED } from '../core/character';
 import { S2_OPEN, screenOpen, contentOf, CONTENT_NAME } from '../data/s2open';
 import { LEGEND_DRAW_LIMIT, SKILL_CARD_BY_ID, SKILL_CARD_ODDS, SKILL_GRADES, passiveCardValue } from '../data/skillCards';
-import { S2_SKILLS, SKILL_KIND_NAME, SKILL_SLOTS, cdSec } from '../data/s2skills';
+import { S2_SKILLS, SKILL_KIND_NAME, SKILL_SLOTS, SKILL_SLOT_LEVELS, cdSec } from '../data/s2skills';
 import { GROWTH, growthBandLimit, growthBuy, growthCost, type GrowthKey } from '../data/growth';
 import { mitigation, rowOf, SKILL_LV_STEP } from '../core/combat';
 import { charPower, floorPower, hasHealer, noHealerFactor, partyPower, powerLevel } from '../core/power';
@@ -1903,7 +1903,7 @@ function viewProfile() {
     const eq = SLOTS.map((sl) => { const e = c.equipment[sl]; return `<div class="eqcell ${e ? `rb${e.rarity}` : 'none'}"><div class="small mute">${SLOT_NAME[sl]}</div><div>${e ? equipLine(e) : '<span class="small mute">없음</span>'}</div></div>`; }).join('');
     return `<div class="pcard ${on ? 'inparty' : ''}" style="flex-wrap:wrap"><button class="profrow" data-a="profOpen" data-v="${esc(c.uid)}" aria-expanded="${on}"><span class="ico">${avatar(c)}</span>
       <span class="cinfo"><span class="cname">${esc(c.name)} ${stars(c.grade)}</span><span class="small mute">${esc(JOBS[c.jobId].name)} · Lv.${c.level} · ${rowOf(c) === 'front' ? '전열' : '후열'} · <span class="cp">전투력 ${fmt(charPower(c, mods))}</span></span></span><span class="chev">${on ? '▴' : '▾'}</span></button>
-      ${on ? `<div class="profeq">${eq}<p class="small mute" style="margin:4px 0 0">특성: ${c.traitIds.map(esc).join(', ') || '없음'} · 스킬: ${c.skillSlots.map((x) => esc(SKILLS[x.skillId]?.name ?? '')).filter(Boolean).join(', ')}</p></div>` : ''}</div>`;
+      ${on ? `<div class="profeq">${eq}<p class="small mute" style="margin:4px 0 0">특성: ${c.traitIds.map(esc).join(', ') || '없음'} · 스킬: ${activeSkillSlots(c).map((x) => esc(SKILLS[x.skillId]?.name ?? '')).filter(Boolean).join(', ')}</p></div>` : ''}</div>`;
   }).join('');
   return `<div class="wrap"><div class="back"><button class="btn ghost sm" data-a="go" data-to="${profBack}">← 돌아가기</button></div>
     ${t.avatar ? `<div class="profav">${avatarFigure(t.avatar, t.username, 96)}</div>` : ''}<h2>${titleTag(t.title)}${esc(t.username)}의 용병단</h2>
@@ -3571,10 +3571,17 @@ function viewSkillCollection(s: G.GameState, c: Character) {
   const owned = c.skillCopies ?? {};
   const uid = esc(c.uid);
   const pool = G.skillDrawPool(c);
-  const chosen = Math.min(skillSel ?? 0, Math.max(0, c.skillSlots.length - 1));
-  const equipped = new Set(c.skillSlots.map((slot) => slot.skillId));
+  const unlocked = skillSlotLimit(c);
+  const activeSlots = activeSkillSlots(c);
+  const chosen = Math.min(skillSel ?? 0, Math.min(unlocked - 1, activeSlots.length));
+  const equipped = new Set(activeSlots.map((slot) => slot.skillId));
   const canUpgrade = pool.some(({ id }) => G.skillCardReady(c, id) && G.canLevelSkill(s, c, id));
-  const slots = c.skillSlots.map(({ skillId }, index) => `<button class="skill-portrait ${chosen === index ? 'on' : ''}" data-a="skillSel" data-i="${index}" aria-pressed="${chosen === index}" aria-label="${index + 1}번 칸 ${esc(SKILLS[skillId].name)}">${skillIcon(skillId)}<small>Lv.${c.skillLv?.[skillId] ?? 1}</small></button>`).join('');
+  const slots = SKILL_SLOT_LEVELS.map((level, index) => {
+    if (index >= unlocked) return `<button class="skill-portrait slot-placeholder" disabled aria-label="${index + 1}번 칸 · 레벨 ${level} 해금"><span aria-hidden="true">🔒</span><small>Lv.${level} 해금</small></button>`;
+    const skillId = activeSlots[index]?.skillId;
+    const enabled = index <= activeSlots.length;
+    return `<button class="skill-portrait ${chosen === index ? 'on' : ''} ${skillId ? '' : 'slot-placeholder'}" data-a="skillSel" data-i="${index}" ${enabled ? '' : 'disabled'} aria-pressed="${chosen === index}" aria-label="${index + 1}번 칸 ${skillId ? esc(SKILLS[skillId].name) : '비어 있음'}">${skillId ? `${skillIcon(skillId)}<small>Lv.${c.skillLv?.[skillId] ?? 1}</small>` : '<span aria-hidden="true">＋</span><small>빈 칸</small>'}</button>`;
+  }).join('');
   const job = JOBS[c.jobId];
   const collection = pool.filter(({ kind, id }) => kind === skillCollectionKind && (showUnownedSkills || owned[id] !== undefined));
   const cards = collection.map((card) => {
@@ -3595,7 +3602,7 @@ function viewSkillCollection(s: G.GameState, c: Character) {
     </article>`;
   }).join('');
   return `<div class="skill-altar-head"><b>스킬 관리</b><button class="btn sm" data-a="go" data-to="skillSummon">스킬 소환 · ${fmt(s.skillBooks ?? 0)}권</button></div>
-  <section class="skill-equipped"><h3>장착 스킬 ${c.skillSlots.length}/${SKILL_SLOTS}</h3><div class="skill-portraits">${slots}</div></section>
+  <section class="skill-equipped"><h3>장착 스킬 ${activeSlots.length}/${unlocked} <span class="small mute">· 해금 ${unlocked}/${SKILL_SLOTS}칸</span></h3><div class="skill-portraits">${slots}</div></section>
   <section><div class="skill-altar-head"><h3>스킬 보관함</h3><button class="btn sm ghost" data-a="skillLevelAll" data-uid="${uid}" ${canUpgrade ? '' : 'disabled'}>일괄 강화</button></div>
     <div class="tabs skill-kind-tabs" role="group" aria-label="스킬 종류">${(['active', 'passive'] as const).map((kind) => `<button class="${skillCollectionKind === kind ? 'on' : ''}" data-a="skillCollectionKind" data-v="${kind}" aria-pressed="${skillCollectionKind === kind}">${kind === 'active' ? '액티브' : '패시브'} ${pool.filter((card) => card.kind === kind && (showUnownedSkills || owned[card.id] !== undefined)).length}</button>`).join('')}</div>
     ${skillCollectionKind === 'passive' ? '<p class="small mute">습득하고 사용 조건을 충족하면 자동으로 적용돼요.</p>' : ''}
@@ -3692,7 +3699,7 @@ function viewCharModal(uid: string, as: 'modal' | 'hero' | 'skills' = 'modal') {
   const merc = c.mercId ? MERC_BY_ID[c.mercId] : null;
   const inParty = s.party.includes(c.uid);
   const kindTag = (id: string) => { const k = S2_SKILLS[id]?.kind; return k ? `<span class="tag">${SKILL_KIND_NAME[k]}</span>` : ''; };
-  const cdTxt = (id: string) => (SKILLS[id].cd ? `쿨타임 ${cdSec(SKILLS[id].cd)}초` : `MP ${SKILLS[id].mp}`);
+  const cdTxt = (id: string) => (SKILLS[id].cd ? `쿨타임 ${cdSec(SKILLS[id]?.cd)}초` : `MP ${SKILLS[id].mp}`);
   const lvOf = (id: string) => c.skillLv?.[id] ?? 1;
   const lvBtn = (id: string) => lvOf(id) >= G.SKILL_LV_MAX ? '<span class="small mute">최대</span>' : `<button class="btn ghost sm" data-a="skillLv" data-uid="${esc(uid)}" data-v="${esc(id)}" ${(s.skillBooks ?? 0) < G.skillLvCost(lvOf(id)) ? 'disabled' : ''} title="스킬 책 ${G.skillLvCost(lvOf(id))}권 · 위력 +8%">📘${G.skillLvCost(lvOf(id))}</button>`;
   /** 스킬 위력 요약 (레벨 반영): 피해 배율·회복·보호막 */
@@ -3911,12 +3918,13 @@ let skReady: Record<string, number> = {};
 const skLeft = (id: string) => Math.max(0, (skReady[id] ?? 0) - gNow());
 /** 실시간 쿨타임: 내 차례마다 눌러 둔 스킬 → (AUTO면) 쿨이 찬 스킬 순서대로 → 평타 */
 const MANUAL = {
-  take: (c: { char?: Character }, canUse: (id: string) => boolean) => {
+  take: (c: { char?: Character; slots: Character['skillSlots'] }, canUse: (id: string) => boolean) => {
     const me = S ? G.hero(S) : null;
     if (!me || c.char?.uid !== me.uid) return undefined;
     const fire = (id: string) => { skReady[id] = gNow() + cdSec(SKILLS[id]?.cd); return id; };
+    if (me.skillCopies) c.slots = activeSkillSlots(me);
     if (manualQ && skLeft(manualQ) <= 0 && canUse(manualQ)) { const q = manualQ; manualQ = null; return fire(q); }
-    if (G.huntState(S!).autoSkill !== false) for (const sl of me.skillSlots) if (skLeft(sl.skillId) <= 0 && canUse(sl.skillId)) return fire(sl.skillId);
+    if (G.huntState(S!).autoSkill !== false) for (const sl of c.slots) if (skLeft(sl.skillId) <= 0 && canUse(sl.skillId)) return fire(sl.skillId);
     return 'attack';
   },
 };
@@ -3926,11 +3934,18 @@ function renderSkbar() {
   const me = S ? G.hero(S) : null;
   if (!el || !me) return;
   const auto = G.huntState(S!).autoSkill !== false;
-  const key = `${auto}|${speed}|${me.preset ?? 0}|${me.skillSlots.map((x) => `${x.skillId}:${me.skillLv?.[x.skillId] ?? 1}`).join(',')}`;
+  const activeSlots = activeSkillSlots(me);
+  const unlocked = skillSlotLimit(me);
+  const key = `${auto}|${speed}|${unlocked}|${me.preset ?? 0}|${activeSlots.map((x) => `${x.skillId}:${me.skillLv?.[x.skillId] ?? 1}`).join(',')}`;
   if (key !== skKey) {
     skKey = key;
     el.innerHTML = `<div class="skl"><button class="skauto ${auto ? 'on' : ''}" data-a="skAuto" aria-pressed="${auto}" title="${auto ? '스킬 자동 사용 중 (누르면 직접만)' : '스킬은 누를 때만 (누르면 자동)'}">AUTO ${auto ? 'ON' : 'OFF'}</button><button class="skspd" data-a="speed" data-v="${speed === 2 ? 1 : 2}" aria-label="전투 속도 ${speed}배 (누르면 바꿈)">x${speed}</button></div>
-      <div class="skrow">${me.skillSlots.map((sl) => { const k = SKILLS[sl.skillId]; return `<button class="skc" data-a="skCast" data-v="${esc(sl.skillId)}" data-sk="${esc(k.name)}" aria-label="${esc(k.name)}" title="${esc(`${k.name} · 쿨타임 ${cdSec(k.cd)}초 · ${describeSkill(k)}`)}">${skillIcon(sl.skillId)}<span class="skcd"></span><em>Lv.${me.skillLv?.[sl.skillId] ?? 1}</em></button>`; }).join('')}</div>
+      <div class="skrow">${(me.skillCopies ? SKILL_SLOT_LEVELS : activeSlots.map(() => 1)).map((level, index) => {
+        const sl = activeSlots[index];
+        if (!sl) return `<button class="skc skc-placeholder" disabled aria-label="${index + 1}번 칸 · ${index >= unlocked ? `레벨 ${level} 해금` : '비어 있음'}"><span aria-hidden="true">${index >= unlocked ? '🔒' : '＋'}</span><em>${index >= unlocked ? `Lv.${level}` : '빈 칸'}</em></button>`;
+        const k = SKILLS[sl.skillId];
+        return `<button class="skc" data-a="skCast" data-v="${esc(sl.skillId)}" data-sk="${esc(k.name)}" aria-label="${esc(k.name)}" title="${esc(`${k.name} · ${describeSkill(k)}`)}">${skillIcon(sl.skillId)}<span class="skcd"></span><em>Lv.${me.skillLv?.[sl.skillId] ?? 1}</em></button>`;
+      }).join('')}</div>
       <div class="skside"><button class="skset" data-a="go" data-to="skills" aria-label="스킬 바꾸기">⚙</button></div>`;
   }
   updSkCd();
@@ -3938,7 +3953,7 @@ function renderSkbar() {
 /** 쿨타임 표시: 남은 초만큼 어둡게 + 숫자 */
 setInterval(() => { if (gRun && document.getElementById('skbar')) updSkCd(); }, 100);
 function updSkCd() {
-  document.querySelectorAll<HTMLElement>('#skbar .skc').forEach((b) => {
+  document.querySelectorAll<HTMLElement>('#skbar .skc[data-a=skCast]').forEach((b) => {
     const id = b.dataset.v!, cd = cdSec(SKILLS[id]?.cd), left = skLeft(id);
     b.style.setProperty('--cd', `${cd ? Math.min(100, (left / cd) * 100) : 0}%`);
     b.querySelector('.skcd')!.textContent = left > 0.05 ? `${left >= 10 ? Math.ceil(left) : left.toFixed(1)}s` : '';
@@ -4546,6 +4561,8 @@ app.addEventListener('click', (ev) => {
       const u = heroUnit();
       if (!EX || !u || !u.alive) { toast('사냥 중일 때 쓸 수 있어요', true); break; }
       if (!EX.steppable || EX.settings.multi) { toast('이 전투에서는 자동으로만 써요', true); break; }
+      const me = s && G.hero(s);
+      if (!me || !activeSkillSlots(me).some((slot) => slot.skillId === d.v)) break;
       if (skLeft(d.v!) > 0) { toast(`쿨타임 ${skLeft(d.v!).toFixed(1)}초`, true); break; }
       manualQ = manualQ === d.v ? null : d.v!; updSkCd(); break;
     }

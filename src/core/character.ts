@@ -6,10 +6,20 @@ import type { MercDef } from '../data/mercenaries';
 import { Rng } from './rng';
 import { expToNext, MAX_LEVEL } from './stats';
 import type { Character, JobId, SkillSlot } from './types';
-import { S2_PRIORITY, S2_SKILLS, SKILL_SLOTS } from '../data/s2skills';
+import { S2_PRIORITY, S2_SKILLS, SKILL_SLOTS, SKILL_SLOT_LEVELS } from '../data/s2skills';
 
 let uidSeq = 0;
 export const newUid = (p: string) => `${p}_${Date.now().toString(36)}_${(uidSeq++).toString(36)}`;
+
+export const skillSlotLimit = (c: Character) => c.skillCopies
+  ? SKILL_SLOT_LEVELS.filter((level) => c.level >= level).length
+  : SKILL_SLOTS;
+
+/** 이미 저장된 뒤쪽 슬롯은 보존하고, 해금된 슬롯만 전투에 제공한다. */
+export function activeSkillSlots(c: Character): SkillSlot[] {
+  const limit = skillSlotLimit(c);
+  return c.skillSlots.length <= limit ? c.skillSlots : c.skillSlots.slice(0, limit);
+}
 
 export function eligibleSkills(c: Character): string[] {
   const job = JOBS[c.jobId];

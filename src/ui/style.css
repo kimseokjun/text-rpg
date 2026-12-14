@@ -1522,8 +1522,8 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .lsel button:disabled{background:#a89070;color:#5a4a3a;cursor:default}
 .lsel button small{font-size:9px}
 .lchk{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
-.cb{flex:none;width:30px;height:30px;background:#5a3e2a;border:2px solid #2a1a10;color:#7ae08a;font-size:18px;font-weight:900;cursor:pointer;display:grid;place-items:center}
-.cb.on{background:#3a2a1a}
+.lchk .cb{flex:none;width:30px;height:30px;background:#5a3e2a;border:2px solid #2a1a10;color:#7ae08a;font-size:18px;font-weight:900;cursor:pointer;display:grid;place-items:center}
+.lchk .cb.on{background:#3a2a1a}
 .lwarn{margin:0;text-align:center;color:#ff8a7a;font-size:12px;font-weight:700}
 .lbtn small{display:block;font-size:9px;opacity:.8}
 .lhead .iname{filter:none}

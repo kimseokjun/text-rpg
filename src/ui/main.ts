@@ -29,7 +29,7 @@ import { QUESTS, rewardText } from '../data/quests';
 import { WB_LIMIT, wbInfo } from '../server/worldboss';
 import { slotsFor } from '../server/multi';
 import { CARD_DUN_DIFF, CARD_DUN_LIMIT, DEFAULT_SETTINGS, Expedition, RT, cardDunLevel, type CardDunDiff } from '../core/dungeon';
-import { Raid4Battle, type R4Member, type R4State } from '../core/raid4battle';
+import { Raid4Battle, type R4Contribution, type R4Member, type R4State } from '../core/raid4battle';
 import { mountStage, playEvents, setBanner, setPanel, speech, stageMounted, updateStage } from './r4stage';
 import * as Bgm from './bgm';
 import { mountPlaza, EMOTES, type PlazaRun } from './plaza';
@@ -1467,7 +1467,7 @@ interface R4Room {
   pick: string | null; ready: boolean; chars: Record<string, R4Member>;
   phase: 'lobby' | 'battle' | 'done'; st: R4State | null; log: { c: string; t: string }[];
   choice: { turn: string; owner: string; skills: { skillId: string; name: string; mp: number; ok: boolean; why?: string; interrupt?: number }[]; deadline: number } | null;
-  result?: { win: boolean; frac: number; lines: string[]; pending?: boolean }; battle?: Raid4Battle; timer?: number; inBattle: string[]; sawHost?: boolean;
+  result?: { win: boolean; frac: number; lines: string[]; pending?: boolean; contributions?: R4Contribution[] }; battle?: Raid4Battle; timer?: number; inBattle: string[]; sawHost?: boolean;
   boss: R4BossId;
   /** 시즌 2: 이번 전투의 레이드 층 (방장이 시작할 때 정해 알림) */
   floor?: number;
@@ -1649,7 +1649,7 @@ function r4Msg(ev: string, p: any) {
   else if (ev === 'dres' && r4.host) r4DodgeResult(String(p.from), Number(p.hits));
   else if (ev === 'tick') r4Apply(p.events, p.st, p.choice);
   else if (ev === 'choose' && r4.host) r4Take(p.turn, p.skill, p.from);
-  else if (ev === 'end') { r4Apply(p.events, p.st, null); r4Finish(p.win, p.frac); }
+  else if (ev === 'end') { r4Apply(p.events, p.st, null); r4Finish(p.win, p.frac, p.contributions); }
   else if (ev === 'abort') { toast(p.reason ?? '레이드가 중단됐어요', true); r4.phase = 'lobby'; r4.ready = false; r4Track(); if (screen === 'raid4') render(); }
 }
 /** 방장: 전투 시작 */
@@ -1685,9 +1685,10 @@ function r4Pump() {
   if (b.over) {
     const st = b.state(), frac = st.dealt / st.maxHp;
     const events = b.drain();
-    room.ch.send('end', { events, st, win: b.win, frac });
+    const contributions = b.contributions();
+    room.ch.send('end', { events, st, win: b.win, frac, contributions });
     r4Apply(events, st, null);
-    r4Finish(b.win, frac);
+    r4Finish(b.win, frac, contributions);
     return;
   }
   const cur = b.current!;
@@ -1765,16 +1766,27 @@ function r4Choose(skill: string) {
   if (r4.host) r4Take(turn, skill, myId());
   else { r4.ch.send('choose', { turn, skill, from: myId() }); r4.choice = { ...r4.choice, deadline: 0 }; render(); }
 }
-function r4Finish(win: boolean, frac: number) {
+function r4Finish(win: boolean, frac: number, contributions?: R4Contribution[]) {
   if (!r4) return;
   r4.phase = 'done'; r4.ready = false;
   const mine = r4.inBattle.includes(myId());
   // 실패했고 오늘 보상이 남아 있으면 받을지 물어봄 (안 받으면 기회 유지)
   const ask = mine && !win && !G.r4Claimed(S!, r4.diff);
-  r4.result = { win, frac, pending: ask, lines: !mine ? ['이번 전투에 참가하지 않았어요'] : ask ? [] : G.claimR4(S!, r4.diff, frac, win, r4.boss) };
+  r4.result = { win, frac, contributions, pending: ask, lines: !mine ? ['이번 전투에 참가하지 않았어요'] : ask ? [] : G.claimR4(S!, r4.diff, frac, win, r4.boss) };
   if (mine) Cloud.logEvent('raid4', `${R4[r4.diff].name} ${win ? '처치' : `실패 (${Math.round(frac * 100)}%)`}`);
   r4Track();
   commit();
+}
+function r4ContributionTable(rows?: R4Contribution[]) {
+  if (!Array.isArray(rows) || !rows.length) return '';
+  const values = (n: number) => Number.isFinite(n) && n >= 0 ? fmt(n) : '0';
+  return `<section class="r4-contributions"><h3>전투 기여도</h3>
+    <table aria-label="참가자별 피해량·보호막·회복량">
+      <thead><tr><th scope="col">참가자</th><th scope="col">피해량</th><th scope="col">보호막</th><th scope="col">회복량</th></tr></thead>
+      <tbody>${rows.slice(0, 4).map((row) => `<tr class="${row.owner === myId() ? 'me' : ''}"><th scope="row">${esc(String(row.name))}${row.owner === myId() ? ' <small>나</small>' : ''}</th>
+        <td>${values(row.damage)}</td><td>${values(row.absorbed)}</td><td>${values(row.healed)}</td></tr>`).join('')}</tbody>
+    </table><p class="small mute">보호막은 실제로 막은 피해, 회복량은 실제로 채운 HP예요.</p>
+  </section>`;
 }
 /** 4인 레이드 무대 아이콘: 그림이 있으면 그림(파티는 오른쪽을 보게 뒤집음), 없으면 도트. size = 예전 도트 크기 */
 const unitIcon = (u: { jobId?: string; name: string; boss?: boolean; mid?: string; owner?: string; cos?: Character['cos']; look?: Character['look'] }, size: number) => {
@@ -1819,7 +1831,7 @@ function viewRaid4() {
     const allReady = !!room.pick && room.members.every((m) => m.host || m.ready);
     return `<div class="wrap">${backBtn()}
       <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><h2 style="margin:0">4인 레이드 · ${esc(R4_BOSSES[room.boss].short)} · ${R4[room.diff].name}</h2><span class="row" style="gap:8px"><span>방 코드 <b class="r4code">${esc(room.code)}</b></span><button class="btn ghost sm" data-a="r4Leave">나가기</button></span></div>
-      ${room.result ? `<div class="panel dres ${room.result.win ? 'w' : 'l'}"><b>${room.result.win ? `🏆 ${esc(R4_BOSSES[room.boss].short)} 처치!` : `💀 실패 · ${Math.round(room.result.frac * 100)}% 피해`}</b>${room.result.lines.map((l) => `<div class="small">${esc(l)}</div>`).join('')}${room.result.pending ? (() => { return `<div class="r4ask" role="alertdialog" aria-label="보상 받기 확인"><div class="small">이번 결과로 받을 수 있는 보상: <b>${esc(r4MyReward(room.diff, room.result!.frac, false))}</b> <span class="mute">(실패라 처치 보상의 ${Math.round(Math.min(1, room.result!.frac) * 40)}%)</span></div>
+      ${room.result ? `<div class="panel dres ${room.result.win ? 'w' : 'l'}"><b>${room.result.win ? `🏆 ${esc(R4_BOSSES[room.boss].short)} 처치!` : `💀 실패 · ${Math.round(room.result.frac * 100)}% 피해`}</b>${room.result.lines.map((l) => `<div class="small">${esc(l)}</div>`).join('')}${r4ContributionTable(room.result.contributions)}${room.result.pending ? (() => { return `<div class="r4ask" role="alertdialog" aria-label="보상 받기 확인"><div class="small">이번 결과로 받을 수 있는 보상: <b>${esc(r4MyReward(room.diff, room.result!.frac, false))}</b> <span class="mute">(실패라 처치 보상의 ${Math.round(Math.min(1, room.result!.frac) * 40)}%)</span></div>
         <div class="small mute">받으면 오늘 ${esc(R4[room.diff].name)} 기회를 써요. 안 받으면 기회가 남아서 다시 도전할 수 있어요.</div>
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="btn sm" data-a="r4ClaimNow">보상 받기 (오늘 기회 사용)</button><button class="btn ghost sm" data-a="r4ClaimSkip">안 받고 다시 도전</button></div></div>`; })() : ''}</div>` : ''}
       ${room.host ? `<div class="tabs" role="group" aria-label="난이도" style="margin:10px 0">${R4_DIFFS.map((d) => `<button class="${room.diff === d ? 'on' : ''}" data-a="r4Diff" data-v="${d}">${R4[d].name}${(R4_S2_NEED[d] ?? 1) > 1 ? ` · 표준 ×${R4_S2_NEED[d]}` : ''}</button>`).join('')}</div>` : `<p class="small mute">난이도는 방장이 정해요</p>`}

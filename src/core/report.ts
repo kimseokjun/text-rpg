@@ -1,5 +1,5 @@
 /** 전투 리포트: 탐험 동안 단원별 피해·회복·사망 집계 + 패배 원인 진단 */
-export interface MemberRep { id: string; name: string; dealt: number; taken: number; takenMag: number; healed: number; shielded: number; deaths: number }
+export interface MemberRep { id: string; name: string; dealt: number; taken: number; takenMag: number; healed: number; shielded: number; absorbedForParty: number; deaths: number }
 export interface FightInfo { floor: number; boss: boolean; win: boolean; rounds: number; limit: number; bulwark: boolean; rampage: boolean; mender: boolean; dealt: number; bulwarkDmg: number; enemyHealed: number; bossName?: string }
 export interface Report {
   members: MemberRep[];
@@ -10,7 +10,7 @@ export interface Report {
   cur?: FightInfo;
 }
 export const newReport = (party: { id: string; name: string }[]): Report => ({
-  members: party.map((p) => ({ id: p.id, name: p.name, dealt: 0, taken: 0, takenMag: 0, healed: 0, shielded: 0, deaths: 0 })),
+  members: party.map((p) => ({ id: p.id, name: p.name, dealt: 0, taken: 0, takenMag: 0, healed: 0, shielded: 0, absorbedForParty: 0, deaths: 0 })),
   hitters: {}, killers: {}, fights: [],
 });
 const esc = (x: string) => x.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]);

@@ -24,7 +24,7 @@ export const ROW_MODS: Record<Row, Modifier[]> = {
 const ROW_AGGRO: Record<Row, number> = { front: 2.2, back: 0.6 };
 
 // ───────── 전투 참가자 ─────────
-export interface Buff { id: string; label: string; mods: Modifier[]; turns: number; flag?: BuffFlag; shield?: number }
+export interface Buff { id: string; label: string; mods: Modifier[]; turns: number; flag?: BuffFlag; shield?: number; sourceId?: string }
 
 export interface Combatant {
   id: string;
@@ -41,7 +41,7 @@ export interface Combatant {
   hp: number; maxHp: number;
   mp: number; maxMp: number;
   buffs: Buff[];
-  status: Partial<Record<StatusType, { turns: number; power: number }>>;
+  status: Partial<Record<StatusType, { turns: number; power: number; sourceId?: string }>>;
   taunt: number;
   slots: SkillSlot[];
   /** 스킬 재사용 대기 (남은 턴) */
@@ -340,7 +340,7 @@ function endOfRound(ctx: BattleContext) {
       const s = c.status[st];
       if (!s) continue;
       const amount = Math.max(1, Math.round(s.power));
-      applyHpLoss(ctx, c, amount, null);
+      applyHpLoss(ctx, c, amount, null, false, s.sourceId);
       ctx.log.push({ t: 'dot', to: c.name, status: st, amount, hpLeft: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp });
       if (--s.turns <= 0) delete c.status[st];
       if (!c.alive) break;
@@ -513,14 +513,14 @@ function useSkill(ctx: BattleContext, c: Combatant, sk0: SkillDef) {
           const amount = Math.round((t.maxHp * e.pctMaxHp * power) / 100);
           const cur = t.buffs.find((b) => b.id === 'shield');
           // 기존 보호막보다 클 때만 갱신
-          if (!cur || (cur.shield ?? 0) < amount) addBuff(t, { id: 'shield', label: sk.name, mods: [], turns: e.turns, shield: amount });
+          if (!cur || (cur.shield ?? 0) < amount) addBuff(t, { id: 'shield', label: sk.name, mods: [], turns: e.turns, shield: amount, sourceId: c.id });
         }
         ctx.log.push({ t: 'status', to: e.target === 'party' ? '아군 전체' : targets[0]?.name ?? '', status: 'buff', label: `${sk.name} (보호막)` });
         break;
       }
       case 'buff': {
         const targets = e.target === 'self' ? [c] : alive(allies(ctx, c));
-        for (const t of targets) addBuff(t, { id: sk.id, label: sk.name, mods: e.mods, turns: e.turns, flag: e.flag });
+        for (const t of targets) addBuff(t, { id: sk.id, label: sk.name, mods: e.mods, turns: e.turns, flag: e.flag, sourceId: c.id });
         if (!sk.effects.some((x) => x.type === 'taunt')) ctx.log.push({ t: 'status', to: e.target === 'self' ? c.name : '아군 전체', status: 'buff', label: sk.name });
         break;
       }
@@ -575,7 +575,7 @@ function applyStatus(ctx: BattleContext, src: Combatant, t: Combatant, s: { type
   if ((s.type === 'stun' || s.type === 'silence') && t.tags.has('boss')) return; // 보스 기절·침묵 면역 (레이드는 무력화 게이지로)
   const st = eff(src).stats;
   const power = s.type === 'poison' ? st.atk * 0.35 : s.type === 'burn' ? Math.max(st.mag, st.atk) * 0.35 : 0;
-  t.status[s.type] = { turns: s.turns, power };
+  t.status[s.type] = { turns: s.turns, power, sourceId: src.side === 'party' ? src.id : undefined };
   const label = { poison: '독', burn: '화상', stun: '기절', silence: '침묵' }[s.type];
   ctx.log.push({ t: 'status', to: t.name, status: s.type, label });
 }
@@ -627,7 +627,7 @@ export function dealDamage(ctx: BattleContext, a: Combatant, t: Combatant, e: Ex
 }
 
 /** 피해 적용 (마나 실드·최후의 방벽·불굴·반사·부활 처리). 실제 깎인 HP 반환 */
-export function applyHpLoss(ctx: BattleContext, t: Combatant, dmg: number, src: Combatant | null, crit = false): number {
+export function applyHpLoss(ctx: BattleContext, t: Combatant, dmg: number, src: Combatant | null, crit = false, creditId?: string): number {
   const { log } = ctx;
   // 최후의 방벽: 아군이 쓰러질 공격을 대신 맞음
   if (src && (t.side === 'party' || (ctx.pvp && t.char)) && dmg >= t.hp) {
@@ -645,21 +645,30 @@ export function applyHpLoss(ctx: BattleContext, t: Combatant, dmg: number, src: 
     sh.shield! -= absorbed;
     dmg -= absorbed;
     if (ctx.rep && t.side === 'party') { const m = memberOf(ctx.rep, t.id); if (m) m.shielded += absorbed; }
+    if (ctx.rep && t.side === 'party' && sh.sourceId) {
+      const caster = memberOf(ctx.rep, sh.sourceId);
+      if (caster) caster.absorbedForParty += absorbed;
+    }
     if (sh.shield! <= 0) t.buffs = t.buffs.filter((b) => b !== sh);
     if (sh.shield! <= 0 || dmg <= 0) log.push({ t: 'special', who: t.name, text: sh.shield! <= 0 ? `보호막이 ${Math.round(absorbed)} 피해를 막고 깨졌다` : `보호막이 ${Math.round(absorbed)} 피해를 모두 막았다` });
   }
   // 마나 실드
-  if (t.buffs.some((b) => b.flag === 'manaShield') && t.mp > 0) {
+  const manaShield = t.buffs.find((b) => b.flag === 'manaShield');
+  if (manaShield && t.mp > 0) {
     // MP는 숫자 배율을 받지 않으므로 MP 1 = 배율만큼의 피해
     const k = inf(t.char?.inf);
     const absorbed = Math.min(t.mp * k, dmg);
     t.mp -= absorbed / k;
     dmg -= absorbed;
+    if (ctx.rep && t.side === 'party' && manaShield.sourceId) {
+      const caster = memberOf(ctx.rep, manaShield.sourceId);
+      if (caster) caster.absorbedForParty += absorbed;
+    }
     if (absorbed) log.push({ t: 'special', who: t.name, text: `마나 실드가 ${Math.round(absorbed)} 피해를 흡수` });
   }
   const before = t.hp;
   t.hp -= dmg;
-  if (ctx.rep) record(ctx, ctx.rep, t, src, Math.max(0, Math.min(before, dmg)));
+  if (ctx.rep) record(ctx, ctx.rep, t, src, Math.max(0, Math.min(before, dmg)), creditId);
   if (src) log.push({ t: 'damage', from: src.name, to: t.name, amount: dmg, crit, hpLeft: Math.max(0, Math.round(t.hp)), maxHp: t.maxHp });
 
   if (t.hp <= 0) {
@@ -686,7 +695,7 @@ export function applyHpLoss(ctx: BattleContext, t: Combatant, dmg: number, src: 
     // 받은 피해의 30%, 단 공격자 최대 HP의 12%까지 (강한 딜러가 스스로 죽지 않게)
     const r = Math.max(1, Math.round(Math.min(dmg * 0.3, src.maxHp * 0.12)));
     log.push({ t: 'special', who: t.name, text: `방패 반격! ${src.name}에게 ${r} 피해` });
-    applyHpLoss(ctx, src, r, null);
+    applyHpLoss(ctx, src, r, null, false, t.side === 'party' ? t.id : undefined);
   }
   return Math.max(0, before - Math.max(0, t.hp));
 }
@@ -710,15 +719,15 @@ const srcLabel = (ctx: BattleContext, src: Combatant | null) => {
   const name = src.mdef?.name ?? src.name;
   return `${name} · ${ctx.cur?.c === src ? ctx.cur.label : '반격'}`;
 };
-function record(ctx: BattleContext, r: Report, t: Combatant, src: Combatant | null, dmg: number) {
+function record(ctx: BattleContext, r: Report, t: Combatant, src: Combatant | null, dmg: number, creditId?: string) {
   if (dmg <= 0) return;
   if (t.side === 'party') {
     const m = memberOf(r, t.id);
     if (m) { m.taken += dmg; if (src && ctx.hit?.mag) m.takenMag += dmg; }
     const k = srcLabel(ctx, src);
     r.hitters[k] = (r.hitters[k] ?? 0) + dmg;
-  } else if (src && src.side === 'party') {
-    const m = memberOf(r, src.id);
+  } else if (src?.side === 'party' || creditId) {
+    const m = memberOf(r, creditId ?? src!.id);
     if (m) m.dealt += dmg;
     if (r.cur) { r.cur.dealt += dmg; if (ctx.hit?.bulwark) r.cur.bulwarkDmg += dmg; }
   }

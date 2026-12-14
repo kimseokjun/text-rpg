@@ -68,3 +68,4 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 초반 상위 등급 스킬 | Codex | 소환 카드 16종 및 사용 조건 | 검토 대기 | `codex/s2-tier-skill-expansion` |
 | 시즌 2 일반~영웅 강화 구간 | Codex | 스킬 32종 추가·등급별 중복 비용 | 검토 대기 | `codex/s2-skill-progression` |
 | 시즌 2 스킬 설명 턴 표기 → 초 | Claude Code | `src/data/skills.ts`(`describeSkill`), `src/data/s2skills.ts`, `src/core/dungeon.ts`, `AGENTS.md` | 완료 | `claude/project-thread-nv58kl` (#95, 배포 #96) |
+| 시즌 2 업적 정리 (시즌 2에서 못 하는 업적·칭호 숨김) | Claude Code | `src/data/achievements.ts` | 진행 중 | `claude/s2-ach-cleanup-179721460625243` |

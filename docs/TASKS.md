@@ -77,4 +77,4 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 소환 대상 제한 | Codex | 현재 차수·레벨에 맞는 소환 및 천장 | 검토 대기 | `codex/s2-eligible-draws` |
 | 시즌 2 채팅 포커스·닫기 버튼 위치·동행 펫 | Claude Code | `src/ui/main.ts`, `src/ui/style.css` | 완료 | `claude/s2-chat-pet-179722395513604` |
 | 시즌 2 이벤트·운영자 우편 | Codex | 사냥 바로가기·우편 발송과 수령 | 검토 대기 | `codex/s2-events-mail` |
-| 시즌 2 메뉴 정리(퀘스트·업적·펫 밖으로, 창고 보류) | Claude Code | `src/ui/main.ts`, `src/ui/style.css` | 검토 대기 | `claude/s2-menu-179722501026817` (배포 전 확인) |
+| 시즌 2 메뉴 정리(퀘스트·업적·펫 밖으로, 창고 유지) | Claude Code | `src/ui/main.ts`, `src/ui/style.css` | 검토 대기 | `claude/s2-menu-179722501026817` (배포 전 확인) |

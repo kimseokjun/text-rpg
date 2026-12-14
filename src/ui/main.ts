@@ -58,7 +58,7 @@ type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'dail
 
 let S: G.GameState | null = null;
 let screen: Screen = 'title';
-let modal: { kind: 'char'; uid: string } | { kind: 'save' } | { kind: 'idle' } | { kind: 'lamp' } | { kind: 'odds' } | { kind: 'lampAuto' } | null = null;
+let modal: { kind: 'char'; uid: string } | { kind: 'save' } | { kind: 'idle' } | { kind: 'lamp' } | { kind: 'odds' } | { kind: 'lampAuto' } | { kind: 'result' } | null = null;
 let toastMsg: { text: string; bad: boolean; equipment: boolean } | null = null;
 let toastTimer = 0;
 let lastSave: G.GameState | null = null;
@@ -2996,7 +2996,9 @@ function setDead(name: string, dead: boolean) {
   const u = units[name];
   if (!u) return;
   u.dead = dead;
-  document.getElementById(u.id)?.classList.toggle('dead', dead);
+  const box = document.getElementById(u.id);
+  box?.classList.toggle('dead', dead);
+  if (!dead) box?.classList.remove('fly');
   if (u.side === 'p') statusHp(name, u.hp, u.max, dead);
 }
 
@@ -3048,7 +3050,7 @@ function applyEvent(e: BattleEvent, label?: PlaybackDamage | null): boolean {
     case 'status': logLine('st', `  ${e.to}: ${e.label}`); return true;
     case 'dot': setHp(e.to, e.hpLeft, e.maxHp, false); logLine('st', `  ${e.to} ${e.status === 'poison' ? '독' : '화상'} 피해 ${e.amount}`); return true;
     case 'stunned': logLine('st', `  ${e.who}은(는) 기절해 움직이지 못한다`); return true;
-    case 'death': if (units[e.who]?.side === 'e') { waveDead.push(e.who); if (EX?.rt) { const n = e.who, id = units[n].id; const box = document.getElementById(id); if (box) { box.classList.remove('walkin'); box.classList.add('fly'); } setTimeout(() => { document.getElementById(id)?.remove(); if (units[n]?.id === id) delete units[n]; }, 750); } } if (!EX?.rt || units[e.who]?.side !== 'e') setDead(e.who, true); else if (units[e.who]) { units[e.who].dead = true; rtCompact(); } logLine('de', `  ${e.who} 쓰러짐`); return true;
+    case 'death': if (units[e.who]?.side === 'e') { waveDead.push(e.who); if (EX?.rt) { const n = e.who, id = units[n].id; const box = document.getElementById(id); if (box) { box.classList.remove('walkin'); box.classList.add('fly'); } setTimeout(() => { document.getElementById(id)?.remove(); if (units[n]?.id === id) delete units[n]; }, 750); } } if (!EX?.rt || units[e.who]?.side !== 'e') { setDead(e.who, true); if (units[e.who]?.side === 'e') { const box = document.getElementById(units[e.who].id); if (box) { box.classList.remove('walkin'); box.classList.add('fly'); } } } else if (units[e.who]) { units[e.who].dead = true; rtCompact(); } logLine('de', `  ${e.who} 쓰러짐`); return true;
     case 'special':
       if (e.text.includes('다시 일어선다')) { const m = e.text.match(/부활! (.+)이\(가\)/); setDead(m ? m[1] : e.who, false); }
       logLine('sp', `  ✦ ${e.who}: ${e.text}`); return true;
@@ -3195,6 +3197,16 @@ function renderDctl() {
     el.innerHTML = `<span class="htxt">${farmTxt}</span>${gaugeHtml(ex)}
       <label class="chk bossauto ${h.autoBoss ? 'on' : ''}"><input type="checkbox" data-a="huntAutoBoss" ${h.autoBoss ? 'checked' : ''}> 보스 자동 도전</label>`;
     return;
+  }
+  // 시즌 2: 던전 위쪽엔 제목·배속만. 끝나면 결과 창을 가운데에 띄운다
+  if (Cloud.S2TEST && phase !== 'bossAsk') {
+    const atEnd = !!ex.daily || !!ex.settings.raid || (!ex.repeating && ex.floor >= (regionOf(ex.settings.startFloor).floors?.[1] ?? MAX_FLOOR));
+    if (phase === 'playing') { el.innerHTML = ''; return; }
+    if (phase === 'done' || (phase === 'between' && atEnd)) {
+      el.innerHTML = '';
+      if (!runEnding) { runEnding = true; setTimeout(() => { runEnding = false; if (EX !== ex) return; if (phase !== 'done') { ex.finish('manual'); phase = 'done'; } endRun(); }, speed === 0 ? 200 : 900); }
+      return;
+    }
   }
   const autoBox = `<label class="chk"><input type="checkbox" data-a="toggleAuto" ${ex.settings.auto ? 'checked' : ''}> ${ex.repeating ? '자동 반복' : '자동 진행'}</label>`;
   if (phase === 'playing') el.innerHTML = `<span class="mute">전투 중…</span>${autoBox}`;
@@ -3436,8 +3448,38 @@ function endRun() {
       return;
     }
   }
-  lootOpen = false; screen = 'result';
+  lootOpen = false;
+  if (Cloud.S2TEST) { screen = 'town'; modal = { kind: 'result' }; commit(); return; }
+  screen = 'result';
   commit();
+}
+
+let runEnding = false;
+/** 시즌 2 던전 결과 창: 얻은 것만 보여주고 다시 도전 / 나가기 */
+function viewResultModal() {
+  const r = summary!;
+  const s = S!;
+  const got: [string, string][] = ([
+    ['골드', r.gold ? `+${fmt(r.gold)}` : ''], ['경험치', r.exp ? `+${fmt(r.exp)}` : ''], ['스킬 책', r.books ? `+${r.books}` : ''],
+    ['강화석', r.stones ? `+${r.stones}` : ''], ['축복 주문서', r.blessings ? `+${r.blessings}` : ''], ['제련석', r.refineStones ? `+${r.refineStones}` : ''],
+    ['석관', r.coffins ? `+${r.coffins}` : ''], ['군단장의 핵', r.cores ? `+${r.cores}` : ''], ['고대 룬석', r.runes ? `+${r.runes}` : ''],
+    ['신화의 정수', r.ess ? `+${r.ess}` : ''], ['장비', r.equips.length ? `${r.equips.length}개` : ''],
+  ] as [string, string][]).filter(([, v]) => v);
+  const top = r.equips.filter((e) => e.rarity >= 4).sort((a, b) => b.rarity - a.rarity).slice(0, 3);
+  const ref = r.dailyRef;
+  const left = ref ? G.dailyLeft(s, ref.id) : 0;
+  const won = ref ? ref.won : !/전멸|후퇴|패배/.test(r.reason);
+  const title = ref ? `${esc(r.daily ?? '')} ${won ? '클리어' : '실패'}` : esc(r.reason);
+  const retry = ref ? (left ? `<button class="btn" data-a="resultRetry" data-id="${ref.id}" data-v="${ref.stage}">다시 도전 <small>(남은 ${left}회)</small></button>` : '')
+    : r.towerLines ? '<button class="btn" data-a="resultRetry" data-v="tower">다시 도전</button>' : '';
+  return `<div class="modal" data-a="closeModal"><div class="mbox dresm" role="dialog" aria-modal="true" aria-label="던전 결과" data-stop>
+    <h2 class="dres-t ${won ? 'win' : 'lose'}">${title}</h2>
+    ${r.towerLines || r.raidLines ? `<div class="small">${(r.towerLines ?? r.raidLines ?? []).map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : ''}
+    ${got.length ? `<div class="sum">${got.map(([k, v]) => `<div><span class="small mute">${k}</span><b>${v}</b></div>`).join('')}</div>` : '<p class="mute">얻은 것이 없어요.</p>'}
+    ${top.length ? `<div class="dres-eq">${top.map((e) => `<div class="item"><div>${equipLine(e)}</div></div>`).join('')}</div>` : ''}
+    ${r.levelUps.length ? `<p class="small">레벨 업 · ${r.levelUps.map((l) => `${esc(l.name)} Lv.${l.to}`).join(' · ')}</p>` : ''}
+    <div class="row dres-b">${retry}<button class="btn ${retry ? 'ghost' : ''}" data-a="closeModal">나가기</button></div>
+  </div></div>`;
 }
 
 function viewResult() {
@@ -3973,7 +4015,7 @@ function huntShortcuts(s: G.GameState) {
 }
 function homeBits() {
   const quest = questPanel();
-  return `${Cloud.S2TEST ? huntShortcuts(S!) : ''}${quest ? `<div class="homeq">${quest}</div>` : ''}${lampPanel()}`;
+  return `${Cloud.S2TEST && !(EX && !EX.settings.hunt) ? huntShortcuts(S!) : ''}${quest ? `<div class="homeq">${quest}</div>` : ''}${lampPanel()}`;
 }
 /** 램프 문지르기: 장비 1개 → 비교 창 (자동이면 알아서 장착·분해) */
 let lampAuto = false, lampT = 0, lampResume = false; // lampResume: 좋은 장비로 잠깐 멈춘 자동 → 고르면 다시
@@ -4168,7 +4210,7 @@ function renderModal() {
   lastModalKey = modal ? JSON.stringify(modal) : '';
   renderEquipmentAlert();
   if (!modal) return;
-  app.insertAdjacentHTML('beforeend', modal.kind === 'char' ? viewCharModal(modal.uid) : modal.kind === 'idle' ? viewIdleModal() : modal.kind === 'lamp' ? viewLampModal() : modal.kind === 'odds' ? viewOddsModal() : modal.kind === 'lampAuto' ? viewLampAutoModal() : viewSaveModal());
+  app.insertAdjacentHTML('beforeend', modal.kind === 'char' ? viewCharModal(modal.uid) : modal.kind === 'idle' ? viewIdleModal() : modal.kind === 'lamp' ? viewLampModal() : modal.kind === 'odds' ? viewOddsModal() : modal.kind === 'lampAuto' ? viewLampAutoModal() : modal.kind === 'result' ? viewResultModal() : viewSaveModal());
   if (sameModal && boxY != null) { const b = document.querySelector('.mbox'); if (b) b.scrollTop = boxY; }
 }
 let lastModalKey = '';
@@ -4475,6 +4517,7 @@ app.addEventListener('click', (ev) => {
       }
       break;
     case 'endRun': endRun(); break;
+    case 'resultRetry': modal = null; if (d.v === 'tower') startTowerRun(); else startDailyRun(d.id!, Number(d.v)); break;
     case 'huntStart': startHuntRun(); break;
     case 'lampRub': lampRub(); break;
     case 'lampOdds': modal = { kind: 'odds' }; renderModal(); break;

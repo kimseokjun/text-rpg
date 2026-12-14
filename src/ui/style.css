@@ -2095,3 +2095,14 @@ button.summon-option:not(:disabled) { cursor:pointer; }
 
 .summon-level b { color:var(--ui-text); }
 .summon-level progress { accent-color:#74b8eb; }
+
+/* 시즌 2 던전: 위쪽 컨트롤이 비면 숨기고, 끝나면 가운데 결과 창 */
+.bstage .dctl:empty{display:none}
+.mbox.dresm{width:min(420px,100%);text-align:center}
+.dresm .dres-t{margin:4px 0 12px;font-size:20px}
+.dresm .dres-t.win{color:#ffe08a}.dresm .dres-t.lose{color:#ff8a7a}
+.dresm .sum{margin:8px 0;justify-content:center}
+.dresm .dres-eq{text-align:left;margin:8px 0}
+.dresm .dres-b{justify-content:center;gap:8px;margin-top:14px}
+.dresm .dres-b .btn{min-width:120px}
+.dresm .dres-b small{font-size:11px;opacity:.8}

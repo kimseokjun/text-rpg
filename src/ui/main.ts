@@ -279,7 +279,7 @@ async function logout() {
       return;
     }
     stopSocial();
-    hourlyHall = null; hourlyHallAt = 0; skillPulls = []; weekly = undefined; weeklyError = '';
+    hourlyHall = null; hourlyHallAt = 0; skillPulls = [];
     S = null; lastSave = null; modal = null; screen = 'title';
     entryFailed = false; authMode = 'login'; authErr = '';
     lampAuto = false; lampResume = false; clearTimeout(lampT);
@@ -1920,56 +1920,47 @@ function viewProfile() {
   </div>`;
 }
 
-let weekly: Cloud.WeeklyBoss | undefined;
 let weeklyBusy = false;
-let weeklyError = '';
-
-async function loadWeekly(strike = false) {
-  const s = S;
-  const owner = Cloud.session?.user.id;
+async function loadWeekly() {
+  const s = S, owner = Cloud.session?.user.id;
   if (weeklyBusy || !s || !owner) return;
   weeklyBusy = true;
-  weeklyError = '';
-  render();
   try {
-    if (strike && !(await saveGameNow(s))) {
-      weeklyError = '저장 후 다시 도전해 주세요.';
-      return;
-    }
-    if (S !== s || Cloud.session?.user.id !== owner) return;
-    const result = await Cloud.weeklyBoss(strike);
-    if (S !== s || Cloud.session?.user.id !== owner) return;
-    if (!result.boss) { weeklyError = result.error ?? '잠시 후 다시 시도해 주세요.'; return; }
-    weekly = result.boss;
-    const added = G.receiveWeeklyCoffins(s, weekly.earned);
-    if (added) {
-      saveGame(s);
-      toast(`주간 보스 보상 · 석관 ${added}개 획득`);
-    } else if (strike && weekly.dealt) toast(`주간 보스에게 ${fmt(weekly.dealt)} 피해!`);
-  } catch {
-    weeklyError = '연결에 실패했어요. 잠시 후 다시 시도해 주세요.';
-  } finally {
-    weeklyBusy = false;
-    if (screen === 'weekly') render();
-  }
+    // 기존 공동 보스에서 이미 획득한 보상만 받아온다.
+    const result = await Cloud.weeklyBoss(false);
+    if (!result.boss || S !== s || Cloud.session?.user.id !== owner) return;
+    const added = G.receiveWeeklyCoffins(s, result.boss.earned);
+    if (added) { saveGame(s); toast(`이전 주간 보스 보상 · 석관 ${added}개`); }
+  } catch { /* 개인 도전은 기존 공동 보스 조회 결과에 의존하지 않는다. */ }
+  finally { weeklyBusy = false; }
+}
+
+function startPersonalWeeklyRun() {
+  if (!S) return;
+  const ex = G.startPersonalWeekly(S);
+  if (typeof ex === 'string') { toast(ex, true); return; }
+  setEX(ex);
+  units = {};
+  screen = 'dungeon';
+  render();
+  drawParty();
+  void playFloor();
 }
 
 function viewWeekly() {
-  const time = weekly ? new Date(weekly.resetsAt).toLocaleString('ko-KR', {
-    timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit',
-  }) : '';
-  const rows = weekly?.leaders.map((r) => `<li class="${r.is_me ? 'me' : ''}"><b>${esc(r.name)}</b><span class="rv">${fmt(r.damage)}</span></li>`).join('');
+  const st = G.personalWeeklyState(S!);
+  const used = st.usedDay === kstDate();
   return `<div class="wrap"><div class="dungeon-hub-head"><button class="btn ghost sm" data-a="go" data-to="daily">← 던전 목록</button></div>
-    <h2>주간 보스</h2><div class="panel raidboss">
+    <h2>개인 주간 보스</h2><div class="panel raidboss">
       <div class="raidpic">${spriteImg('mon/skeletonKnight', 84) ?? monsterSprite('skeletonKnight', { size: 64 })}</div>
       <div class="weekly-info"><h3>납골당의 수호자</h3>
-      ${weekly ? `<progress max="${weekly.maxHp}" value="${weekly.hp}" aria-label="주간 보스 남은 체력"></progress><p class="small">${weekly.hp ? `남은 체력 ${fmt(weekly.hp)} / ${fmt(weekly.maxHp)}` : '공동 처치 완료'} · 내 누적 피해 ${fmt(weekly.myDamage)}</p>` : ''}
-      <div class="row"><button class="btn sm" data-a="weeklyStrike" ${!weekly?.hp || weekly.used || weeklyBusy ? 'disabled' : ''}>${weeklyBusy ? '불러오는 중…' : weekly?.used ? '오늘 공격 완료' : '자동 공격 · 하루 1회'}</button>
-      <button class="btn ghost sm" data-a="weeklyRefresh" ${weeklyBusy ? 'disabled' : ''}>새로고침</button></div></div>
-    </div><p class="small mute">저장된 전투력으로 즉시 공격해요. 참여할 때 석관 1개, 이번 주 공동 처치 시 참여자에게 석관 3개를 더 줘요.</p>
-    <p class="small mute">공격 횟수는 매일 오전 4시, 보스는 매주 월요일 오전 4시 초기화${time ? ` · 다음 보스 ${time}` : ''}</p>
-    ${weeklyError ? `<p class="small" role="status">${esc(weeklyError)}</p>` : ''}
-    ${rows ? `<h3>이번 주 기여</h3><ol class="ranklist">${rows}</ol>` : ''}
+      <progress max="${st.maxHp}" value="${st.hp}" aria-label="내 주간 보스 남은 체력"></progress>
+      <p class="small">${st.hp ? `남은 체력 ${fmt(st.hp)} / ${fmt(st.maxHp)}` : '이번 주 처치 완료'}</p>
+      <button class="btn sm" data-a="weeklyStrike" ${!st.hp || used ? 'disabled' : ''}>${!st.hp ? '처치 완료' : used ? '오늘 도전 완료' : '도전 · 하루 1회'}</button></div>
+    </div>
+    ${st.last ? `<div class="panel raidres"><b>${st.last.killed ? '수호자 처치!' : '지난 도전'}</b><p class="small">피해 ${fmt(st.last.damage)} · 석관 +${st.last.coffins}개</p></div>` : ''}
+    <p class="small mute">하루 한 번 자동 전투에 도전해요. 남은 보스 체력은 다음 도전으로 이어져요. 도전하면 석관 1개, 처치하면 3개를 더 받아요.</p>
+    <p class="small mute">도전 횟수는 매일 오전 4시, 보스는 매주 월요일 오전 4시 초기화 (한국 시간)</p>
   </div>`;
 }
 
@@ -2526,9 +2517,9 @@ function viewDungeonHub(s: G.GameState) {
   return `<div class="wrap dungeon-hub">
     <div class="dungeon-hub-head"><h2>던전</h2><button class="btn ghost sm" data-a="go" data-to="town" aria-label="던전 닫기">✕</button></div>
     <p class="dungeon-reset">일일 입장 횟수 · 매일 오전 4시 초기화 (한국 시간)</p>
-    <div class="dungeon-cards">${CLOUD && Cloud.S2TEST ? `<article class="dungeon-card dungeon-weekly">
+    <div class="dungeon-cards">${Cloud.S2TEST ? `<article class="dungeon-card dungeon-weekly">
       <span class="dungeon-art" aria-hidden="true">${spriteImg('mon/skeletonKnight', 58) ?? monsterSprite('skeletonKnight', { size: 48 })}</span>
-      <div class="dungeon-card-info"><h3>주간 보스</h3><span class="dungeon-reward">${uiIco('coffin')} 공동 처치 · 석관 보상</span></div>
+      <div class="dungeon-card-info"><h3>개인 주간 보스</h3><span class="dungeon-reward">${uiIco('coffin')} 개인 도전 · 석관 보상</span></div>
       <div class="dungeon-entry"><span class="dungeon-count">하루 <b>1회</b></span><button class="btn sm" data-a="go" data-to="weekly" aria-label="주간 보스 입장">입장</button></div></article>` : ''}${cards}</div>
     <h3>그 외 던전</h3>
     <div class="dungeon-modes">${modes.map(([to, name]) => S2_OPEN.dungeon
@@ -2892,7 +2883,7 @@ function gainLive(g: number) {
 }
 function stageTheme(ex: Expedition): StageTheme {
   if (ex.settings.duel) return 'arena';
-  if (ex.settings.raid) return 'raid';
+  if (ex.settings.raid) return ex.settings.raid.personalDay ? 'crypt' : 'raid';
   if (ex.settings.tower) return 'tower';
   const d = ex.settings.daily?.id;
   if (d === 'crypt') return 'crypt';
@@ -2911,9 +2902,9 @@ function viewDungeon() {
   const ex = EX!;
   const zone = zoneOf(ex.floor);
   return `<div class="wrap">
-    <div class="dhead"><div><div class="small mute">${ex.settings.duel ? `친구 결투 · vs ${esc(ex.settings.duel.foeName)}` : ex.settings.rift ? `카드 던전 · ${esc(zoneOf(ex.settings.rift.level).name)}` : ex.settings.tower ? `무한 탑 · ${esc(towerGimmick(ex.floor).icon)} ${esc(towerGimmick(ex.floor).name)}` : ex.settings.raid ? `개인 레이드 · ${esc(raidForm(ex.settings.raid.week).name)}` : ex.daily ? '일일 던전' : `${esc(regionOf(ex.floor).name)} · ${esc(zone.name)}`}</div><h2 id="floorTitle">${floorTitle(ex)}</h2></div>
+    <div class="dhead"><div><div class="small mute">${ex.settings.raid?.personalDay ? '개인 주간 보스' : ex.settings.duel ? `친구 결투 · vs ${esc(ex.settings.duel.foeName)}` : ex.settings.rift ? `카드 던전 · ${esc(zoneOf(ex.settings.rift.level).name)}` : ex.settings.tower ? `무한 탑 · ${esc(towerGimmick(ex.floor).icon)} ${esc(towerGimmick(ex.floor).name)}` : ex.settings.raid ? `개인 레이드 · ${esc(raidForm(ex.settings.raid.week).name)}` : ex.daily ? '일일 던전' : `${esc(regionOf(ex.floor).name)} · ${esc(zone.name)}`}</div><h2 id="floorTitle">${floorTitle(ex)}</h2></div>
       <div class="speed" role="group" aria-label="전투 속도">${([1, 2] as const).map((v) => `<button data-a="speed" data-v="${v}" class="${speed === v ? 'on' : ''}" ${EX?.settings.multi ? 'disabled title="멀티에서는 방장이 정한 배속으로 고정돼요"' : ''}>${v}x</button>`).join('')}</div></div>
-    ${!ex.settings.multi && !ex.settings.duel && !ex.settings.hunt ? '<button id="dretreat" class="btn ghost sm" data-a="retreat" hidden>이번 층 정산 후 귀환</button>' : ''}
+    ${!ex.settings.multi && !ex.settings.duel && !ex.settings.hunt && !ex.settings.raid?.personalDay ? '<button id="dretreat" class="btn ghost sm" data-a="retreat" hidden>이번 층 정산 후 귀환</button>' : ''}
     ${stageShell(stageTheme(ex))}
     <details class="s2log" ${logOpen ? 'open' : ''}><summary>전투 기록</summary><div class="log" id="log" aria-live="polite"></div></details>
     <div class="dctl" id="dctl"></div>
@@ -2923,7 +2914,7 @@ function viewDungeon() {
 }
 
 const floorTitle = (ex: Expedition) =>
-  `${runLabel(ex.floor)}${ex.isBossFloor() ? ' · 보스' : ''}${ex.repeating ? ` · 반복 ${Math.min(ex.floorsCleared + 1, ex.settings.repeatCount)}/${ex.settings.repeatCount}` : ''}`;
+  ex.settings.raid?.personalDay ? '납골당의 수호자' : `${runLabel(ex.floor)}${ex.isBossFloor() ? ' · 보스' : ''}${ex.repeating ? ` · 반복 ${Math.min(ex.floorsCleared + 1, ex.settings.repeatCount)}/${ex.settings.repeatCount}` : ''}`;
 
 const unitHtml = (name: string, u: { id: string; hp: number; max: number; dead: boolean }, icon: string, cls = '', owner = '') =>
   `<div class="unit ${cls} ${u.dead ? 'dead' : ''}" id="${u.id}"><div class="un"><span class="row" style="gap:6px"><span class="uico">${icon}</span>${esc(name)}${owner ? `<span class="uown ${owner === Cloud.username ? 'me' : ''}">${esc(owner)}</span>` : ''}</span><small>${Math.round(u.hp)}/${u.max}</small></div><div class="bar ${u.id.startsWith('e') ? 'e' : ''}"><i style="width:${pctW(u.hp, u.max)}"></i></div></div>`;
@@ -3089,6 +3080,7 @@ async function playFloor() {
   // 일반 층은 차례마다 멈추며 계산해서 직접 시전(스킬 버튼)을 받는다. 멀티 재생은 모두 같은 결과여야 해서 미리 계산
   const gen = ex.steppable && !ex.settings.multi ? (ex.manual = MANUAL, ex.floorSteps(true)) : null;
   let r: FloorResult | null = gen ? null : ex.runFloor();
+  if (S && ex.settings.raid?.personalDay) { G.settlePersonalWeekly(S, ex); saveGame(S); }
   let i = 0;
   let damageLabels: ReturnType<typeof skillDamageLabels> | undefined;
   for (;;) {
@@ -3134,6 +3126,7 @@ async function playFloor() {
 
 function afterFloor(r: FloorResult) {
   const ex = EX!;
+  if (ex.settings.raid?.personalDay) { phase = 'done'; renderDctl(); return; }
   if (ex.settings.duel) { phase = 'done'; logLine(r.win ? 'hl' : 'de', r.win ? `승리! ${ex.settings.duel.foeName}의 파티를 꺾었다 (남은 HP ${ex.duelHp[0]}%)` : `패배… ${ex.settings.duel.foeName}의 파티가 이겼다 (상대 남은 HP ${ex.duelHp[1]}%)`); renderDctl(); return; }
   if (!r.win) { phase = 'done'; logLine('de', ex.stopReason === 'timeout' ? '60라운드가 지나도 끝나지 않아 후퇴했다… (화력 부족 · 회복하는 적을 먼저 잡아보세요)' : '파티가 전멸했다…'); renderDctl(); return; }
   logLine('hl', `${runLabel(r.floor)} 클리어${ex.repeating ? ` (${ex.floorsCleared}/${ex.settings.repeatCount})` : ''} · 파티 평균 HP ${Math.round(ex.avgHpPct)}%`);
@@ -3180,6 +3173,10 @@ function renderDctl() {
   const ex = EX;
   const retreat = document.getElementById('dretreat');
   if (retreat) retreat.hidden = phase !== 'playing';
+  if (ex.settings.raid?.personalDay) {
+    el.innerHTML = phase === 'done' ? '<button class="btn sm" data-a="endRun">결과 보기</button>' : '<span class="mute">자동 전투 중…</span>';
+    return;
+  }
   if (ex.settings.multi) {
     el.innerHTML = phase === 'done' ? `<button class="btn" data-a="endRun">결과 보기</button>` : `<span class="mute">${phase === 'playing' ? '전투 중…' : '다음 층으로 이동 중…'} · 배속 ${speed ? `${speed}배` : '스킵'} (방장 설정)</span>`;
     return;
@@ -3410,6 +3407,13 @@ function endRun() {
   if (EX.settings.multi) { finishMulti(); return; }
   if (EX.settings.duel) { finishDuel(); return; }
   playToken++;
+  if (EX.settings.raid?.personalDay) {
+    EX = null;
+    gSet(false);
+    screen = 'weekly';
+    commit();
+    return;
+  }
   const ex0 = EX;
   summary = G.finishExpedition(S, EX);
   liveGold = 0;
@@ -4240,8 +4244,7 @@ app.addEventListener('click', (ev) => {
     case 'friendAdd': Cloud.requestFriend(d.v!).then(async (e) => { if (e) toast(e, true); else { toast('친구 요청을 보냈어요'); friends = await Cloud.loadFriends(); renderChat(); } }); break;
     case 'friendAccept': Cloud.acceptFriend(Number(d.v)).then(async () => { friends = await Cloud.loadFriends(); renderChat(); toast('친구가 됐어요'); }); break;
     case 'friendRemove': Cloud.removeFriend(Number(d.v)).then(async () => { friends = await Cloud.loadFriends(); renderChat(); }); break;
-    case 'weeklyStrike': if (Cloud.S2TEST && weekly?.hp && !weekly.used) void loadWeekly(true); break;
-    case 'weeklyRefresh': if (Cloud.S2TEST) void loadWeekly(); break;
+    case 'weeklyStrike': if (Cloud.S2TEST) startPersonalWeeklyRun(); break;
     case 'wbAttack': wbAttack(); break;
     case 'wbRefresh': loadWB(true); break;
     case 'wbClaim': wbClaim(Number(d.v)); break;

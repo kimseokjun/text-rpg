@@ -11,6 +11,11 @@ import { Rng } from './rng';
 import { partyMods } from './stats';
 import type { BattleEvent, Character, Equip, Modifier, Rarity } from './types';
 
+export function makePersonalWeeklyBoss(floor: number) {
+  const knight = MONSTERS.skeletonKnight;
+  return fromMonster({ ...knight, name: '납골당의 수호자', tags: ['undead', 'boss'], skills: [] }, floor, 0.8);
+}
+
 export interface ExpeditionSettings {
   startFloor: number;      // 시작 층 (도달한 층 +1까지 선택 가능)
   mode: 'advance' | 'repeat'; // 아래로 진행 / 같은 층 반복 파밍
@@ -28,7 +33,7 @@ export interface ExpeditionSettings {
   /** 일일 던전 */
   daily?: { id: string; stage: number };
   /** 개인 레이드 */
-  raid?: { diff: RaidDiff; week: number; hpLeft: number; maxHp: number };
+  raid?: { diff: RaidDiff; week: number; hpLeft: number; maxHp: number; personalDay?: string };
   /** 무한 탑 (floor = 탑 층) */
   tower?: boolean;
   /** 멀티 던전 (보상은 서버에서) */
@@ -497,11 +502,12 @@ export class Expedition {
     const log: BattleEvent[] = [];
     const r = this.settings.raid!;
     const d = RAID_DIFF[r.diff], form = raidForm(r.week);
-    const f = d.floor;
-    const boss = fromMonster(MONSTERS[form.monster], f, d.tune);
+    const personal = !!r.personalDay;
+    const f = personal ? this.floor : d.floor;
+    const boss = personal ? makePersonalWeeklyBoss(f) : fromMonster(MONSTERS[form.monster], f, d.tune);
     boss.maxHp = r.maxHp;
     boss.hp = r.hpLeft;
-    const enemies = [boss, ...form.adds.map((id) => fromMonster(MONSTERS[id], f, d.tune))];
+    const enemies = personal ? [boss] : [boss, ...form.adds.map((id) => fromMonster(MONSTERS[id], f, d.tune))];
     nameUnique(enemies);
     log.push({ t: 'wave', floor: f, wave: 1, enemies: enemies.map(snap), elite: false, boss: true });
     log.push({ t: 'special', who: boss.name, text: `${RAID_ROUNDS}라운드 안에 최대한 많은 피해를 입혀라! (남은 HP ${Math.round((r.hpLeft / r.maxHp) * 100)}%)` });
@@ -510,7 +516,7 @@ export class Expedition {
     this.raidDealt = Math.max(0, Math.round(r.hpLeft - Math.max(0, boss.hp)));
     this.raidKilled = !boss.alive;
     const wiped = this.party.every((p) => !p.alive);
-    log.push({ t: 'special', who: '레이드', text: this.raidKilled ? `벨리알 처치! 총 ${this.raidDealt.toLocaleString('ko-KR')} 피해` : `${wiped ? '파티 전멸' : '시간 종료'} — 이번 도전 ${this.raidDealt.toLocaleString('ko-KR')} 피해 (${((this.raidDealt / r.maxHp) * 100).toFixed(1)}%)` });
+    log.push({ t: 'special', who: '레이드', text: this.raidKilled ? `${boss.name} 처치! 총 ${this.raidDealt.toLocaleString('ko-KR')} 피해` : `${wiped ? '파티 전멸' : '시간 종료'} — 이번 도전 ${this.raidDealt.toLocaleString('ko-KR')} 피해 (${((this.raidDealt / r.maxHp) * 100).toFixed(1)}%)` });
     this.finish(wiped && !this.raidKilled ? 'wipe' : 'target');
     return { floor: this.floor, win: this.raidKilled, log };
   }

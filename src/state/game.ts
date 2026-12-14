@@ -4,7 +4,7 @@ import { advanceJob, canAdvance, createHero, eligibleSkills, gainExp, levelCap, 
 import { tierOfIlv, STAR_MAX, STAR_STEP } from '../core/stats';
 import { expToNext, finalStats, partyMods } from '../core/stats';
 import { COMMON_TRAITS } from '../data/traits';
-import { CARD_DUN_DIFF, CARD_DUN_LIMIT, cardDunLevel, type CardDunDiff, DEFAULT_SETTINGS, Expedition, MAX_REPEAT, RIFT_FLOORS, type ExpeditionSettings, rollEquip, rollSetEquip } from '../core/dungeon';
+import { CARD_DUN_DIFF, CARD_DUN_LIMIT, cardDunLevel, type CardDunDiff, DEFAULT_SETTINGS, Expedition, MAX_REPEAT, RIFT_FLOORS, makePersonalWeeklyBoss, type ExpeditionSettings, rollEquip, rollSetEquip } from '../core/dungeon';
 import { Rng } from '../core/rng';
 import { enhance as doEnhance, enhanceCost, hire as doHire, refreshSlotCost, rollBoard, rollCandidate, rosterLimit, type Candidate } from '../core/town';
 import { GRADE_NAME, RARITY_NAME, TARGET_NAME, type Grade, type Character, type Equip, type Modifier, type EquipSlot, EQUIP_SLOTS, wornSlots, type JobId, type BaseJob, type Rarity, type Row, type TargetPref } from '../core/types';
@@ -39,6 +39,15 @@ interface SupplyQuestPeriod {
   key: string;
   baseline: Record<string, number>;
   claimed: string[];
+}
+
+interface PersonalWeekly {
+  week: number;
+  floor: number;
+  hp: number;
+  maxHp: number;
+  usedDay?: string;
+  last?: { damage: number; coffins: number; killed: boolean };
 }
 
 export interface GameState {
@@ -127,6 +136,7 @@ export interface GameState {
     weekly: SupplyQuestPeriod;
   };
   weeklyCoffinsEarned?: number;
+  personalWeekly?: PersonalWeekly;
   tower?: { best: number; claimed: number };
   /** 카드 던전 (구 균열) 오늘 입장 횟수 */
   cardDun?: { date: string; used: number };
@@ -187,6 +197,39 @@ export function receiveWeeklyCoffins(s: GameState, cumulative: number): number {
   s.weeklyCoffinsEarned = cumulative;
   s.lamp = (s.lamp ?? 0) + added;
   return added;
+}
+
+export function personalWeeklyState(s: GameState, now = Date.now()): PersonalWeekly {
+  const week = raidWeek(now);
+  if (s.personalWeekly?.week === week) return s.personalWeekly;
+  const floor = maxStartFloor(s);
+  const maxHp = Math.max(1, Math.round(makePersonalWeeklyBoss(floor).maxHp * 3));
+  return { week, floor, hp: maxHp, maxHp };
+}
+
+export function startPersonalWeekly(s: GameState, now = Date.now()): Expedition | string {
+  const st = personalWeeklyState(s, now), day = kstDate(now);
+  if (st.usedDay === day) return '오늘 도전을 이미 했어요';
+  if (st.hp <= 0) return '이번 주 보스를 이미 처치했어요';
+  const ok = canDepart(s);
+  if (!ok.ok) return ok.msg;
+  s.personalWeekly = { ...st, usedDay: day, last: undefined };
+  return new Expedition(partyChars(s), {
+    ...DEFAULT_SETTINGS, startFloor: st.floor, targetFloor: st.floor, auto: true, insured: true,
+    petMods: petPartyMods(s), pet: petStrike(s),
+    raid: { diff: 'normal', week: st.week, hpLeft: st.hp, maxHp: st.maxHp, personalDay: day },
+  }, rngOf(s));
+}
+
+export function settlePersonalWeekly(s: GameState, ex: Expedition) {
+  const st = s.personalWeekly, raid = ex.settings.raid;
+  if (!ex.finished || !raid?.personalDay || !st || raid.week !== st.week || raid.personalDay !== st.usedDay || st.last) return;
+  const damage = Math.min(st.hp, ex.raidDealt);
+  st.hp = ex.raidKilled ? 0 : Math.max(0, st.hp - damage);
+  const killed = st.hp === 0;
+  const coffins = killed ? 4 : 1;
+  st.last = { damage, coffins, killed };
+  s.lamp = (s.lamp ?? 0) + coffins;
 }
 
 export const gachaState = (s: GameState) => (s.gacha ??= { lv: 1, exp: 0, total: 0 });

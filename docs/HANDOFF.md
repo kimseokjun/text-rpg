@@ -4,7 +4,8 @@
 
 ## 2026-12-14 · 시즌 2 난이도 단계 (지옥 → 악몽 → 종말) (Claude Code)
 
-- 기준 `origin/claude/season2` `c5b4f01`, 브랜치 `claude/s2-tiers-1797228870`. 배포 전, 사용자 확인 대기.
+- 기준 `origin/claude/season2` `c5b4f01`, 브랜치 `claude/s2-tiers-1797228870`.
+- 배포(사용자 요청): #135 → `claude/season2` (`d57a1af`, Codex #133과 `raid4battle.ts` 충돌 해결 — 기여도 `rep`와 `infF` 둘 다 유지), #136 → `main`: `20261214081645_s2_rank_tier.sql`(s2_ranks_v2 `tier`·`tier_floor`) + `20261214081646_notice_s2_tiers.sql`. Pages 성공, Supabase는 CLI rate limit로 실패 → 재실행 성공(두 migration 적용). 시즌 1 코드 변경 없음.
 - 사용자 결정(12-14): 단계마다 70층, 앞 단계 70층을 깨면 다음 단계가 열림. 곡선은 1등 계정 기준 시뮬로 고른 추천안 — 악몽 1.2→8배, 종말 8→50배. 표시는 「악몽 3층」.
 - 데이터 `src/data/tiers.ts`: 단계 정의·`tierMult`(층마다 같은 비율로 오름)·`tierLabel`·레이드용 한 줄 사다리(`ladderOf`/`fromLadder`, 지옥 1~80 · 악몽 81~150 · 종말 151~220)·`tierDef`(앞 지역 몹이 약해서 능력치를 66~70층 지역 평균에 맞춤).
 - 지옥은 지금 1~80층 그대로(코드·숫자 변경 없음). 악몽·종말 n층 몹 = n층 지역의 몹(모습·스킬) + 70층 능력치 × 단계 배율. 숫자 배율은 캐릭터와 같게(`pinf`) 맞춰 세기는 단계 배율로만 정해짐 (`Expedition.mon`, `ExpeditionSettings.tier`, `topFloor`).

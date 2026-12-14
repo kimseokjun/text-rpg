@@ -11,7 +11,10 @@ const chn = (n: string) => (S2TEST ? `s2-${n}` : n);
 const GLOBAL = S2TEST ? 's2-global' : 'global';
 const S2_OFF = '시즌 2 테스트에서는 쓸 수 없어요';
 
-export const sb: SupabaseClient | null = CLOUD ? createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } }) : null;
+export const sb: SupabaseClient | null = CLOUD ? createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true },
+  ...(S2TEST ? { global: { headers: { 'X-Client-Info': 'text-rpg-s2-stable-gold' } } } : {}),
+}) : null;
 export let session: Session | null = null;
 export let username = '';
 

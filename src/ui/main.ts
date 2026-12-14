@@ -414,7 +414,7 @@ const potionIcon = (id: string, size = 30) => itemSprite('potion', { size, color
 const starTag = (e: Equip) => (e.star ? `<b class="stars" aria-label="승급 ${e.star}">${'★'.repeat(e.star)}</b>` : '');
 function equipLine(e: Equip, opts: { pot?: boolean } = {}) {
   const b = EQUIP_BY_ID[e.baseId];
-  const pm = S ? G.priceMult(S) : 1, big = new Set(['hp', 'atk', 'mag', 'def', 'res']);
+  const pm = S ? G.combatMult(S) : 1, big = new Set(['hp', 'atk', 'mag', 'def', 'res']);
   const st = Object.entries(equipStats(e)).map(([k, v]) => `<span class="nw">${STAT_LABEL[k as StatKey]} +${fmt((v as number) * (big.has(k) ? pm : 1))}${k === 'crit' ? '%p' : ''}</span>`).join(', ');
   const opt = opts.pot === false ? '' : potSummary(e);
   return `<span class="eico r${e.rarity}e ${b.set ? 'setico' : ''}">${equipIcon(e)}</span><span class="iname r${e.rarity}">${esc(b.name)}${e.enhance ? ` +${e.enhance}` : ''}</span>${starTag(e)}${b.set ? ` <span class="settag">${esc(SET_BY_ID[b.set].name)} 세트</span>` : ''} <span class="small mute">${RARITY_NAME[e.rarity]}${b.jobs ? ` · ${b.jobs.map((j) => JOBS[j].name).join('/')}` : ''}</span><div class="istat">${st}${opt ? ` · ${opt}` : ''}</div>`;
@@ -1208,7 +1208,7 @@ const growIco = (k: GrowthKey) => `<span class="gico g-${k}"><img src="./sprites
 function viewTraining() {
   const s = S!;
   const want = growthStep || 1e9;
-  const pm = G.priceMult(s);
+  const pm = G.priceMult(s), statMult = G.combatMult(s);
   const bandLimit = growthBandLimit(s.growth);
   const pending = GROWTH.flatMap((g) => {
     const remaining = Math.min(g.max ?? bandLimit, bandLimit) - (s.growth?.[g.key] ?? 0);
@@ -1222,7 +1222,7 @@ function viewTraining() {
     const b = growthBuy(g, lv, want, s.gold, pm, bandLimit);
     const next = growthCost(g, lv, pm);
     const flat = g.key === 'atk' || g.key === 'hp' || g.key === 'def';
-    const val = (x: number) => { if (!flat) return `${(x * g.per).toFixed(g.per < 0.1 ? 2 : 1)}%`; const v = x * g.per * pm; return v < 100 && v % 1 ? v.toFixed(1) : fmt(v); };
+    const val = (x: number) => { if (!flat) return `${(x * g.per).toFixed(g.per < 0.1 ? 2 : 1)}%`; const v = x * g.per * statMult; return v < 100 && v % 1 ? v.toFixed(1) : fmt(v); };
     const step = Math.max(1, b.n);
     return `<div class="gcard ${maxed ? 'max' : b.n ? 'can' : ''}">
       <div class="gtop">${growIco(g.key)}<div class="gname"><b>${esc(g.name)}</b><small>Lv.${fmt(lv)}${g.max ? `/${g.max}` : ''}</small></div></div>
@@ -4419,7 +4419,7 @@ function viewLampModal() {
   const s = S!, e = s.lampPending;
   if (!e) return '';
   const c = G.lampCompare(s, e);
-  const pm = G.priceMult(s), big = new Set(['hp', 'atk', 'mag', 'def', 'res']);
+  const pm = G.combatMult(s), big = new Set(['hp', 'atk', 'mag', 'def', 'res']);
   const sv = (x: Equip | undefined) => { const o: Record<string, number> = {}; if (x) for (const [k, v] of Object.entries(equipStats(x))) o[k] = (v as number) * (big.has(k) ? pm : 1); return o; };
   const now = sv(c.cur), nw = sv(e);
   const keys = [...new Set([...Object.keys(nw), ...Object.keys(now)])];

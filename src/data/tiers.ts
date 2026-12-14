@@ -59,3 +59,6 @@ export function tierDef(def: MonsterDef, n: number): MonsterDef {
   const st = def.stats;
   return { ...def, stats: { ...st, hp: st.hp * r(z.hp, top.hp), atk: st.atk * kOff, mag: st.mag * kOff, def: st.def * r(z.def, top.def), res: st.res * r(z.res, top.res) } };
 }
+
+/** 높은 난이도와 사냥 층에서 얻는 시즌 2 골드 배율. */
+export const tierGoldMult = (tier: number, floor: number) => tier > 0 ? 1 + tier + Math.max(0, floor - 1) / 70 : 1;

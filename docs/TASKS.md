@@ -4,6 +4,7 @@
 
 | 작업 | 담당 | 범위 | 상태 | 브랜치 또는 PR |
 | --- | --- | --- | --- | --- |
+| 시즌 2 성장 골드 비용 개편 | Codex | 성장·강화 가격, 골드 수급·보유액 환산 | 검토 대기 | `codex/s2-growth-gold` |
 | 공동 개발 문서 설정 | Codex | `AGENTS.md`, `CLAUDE.md`, `docs/HANDOFF.md`, `docs/TASKS.md` | 완료 | `codex/ai-collaboration` (#1) |
 | 대기 브랜치 일괄 배포 (2D 전투 무대, 4인 레이드 심연, 프리셋 장비, 스킬 이펙트) | Claude Code | `src/ui/stage2d.ts`, `src/ui/skillfx.ts`, `src/ui/r4stage.ts`, `src/ui/main.ts`, `src/state/game.ts`, `src/data/raid4.ts`, `src/data/cosmetics.ts`, `src/data/achievements.ts`, `src/ui/style.css`, 공지 migration | 완료 | `claude/deploy-pending` (#2) |
 | Claude 작업 시작·재개 규칙 문서 (Codex 이미지 확인) | Claude Code | `docs/CLAUDE_RESUME.md`, `CLAUDE.md` | 완료 | `claude/resume-rules` (#3) |

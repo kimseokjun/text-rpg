@@ -2034,3 +2034,52 @@ body.shellon:not(.titleon) .bgmbox:focus-within input { pointer-events: auto; }
 .skill-card.r4b { border-color:#a85ad8; }
 .skill-card.r5b { border-color:#cb9846; }
 .skill-card.equipped { outline:1px solid var(--gold); outline-offset:-2px; }
+
+/* 사냥 바로가기는 전투 양쪽에 두고 빈 공간의 터치는 전투 화면에 전달한다. */
+.hunt-shortcuts {
+  position:absolute;
+  inset:calc(var(--hudh) + 50px) 8px auto;
+  display:flex;
+  justify-content:space-between;
+  pointer-events:none;
+  z-index:314;
+}
+.hunt-shortcuts > div {
+  display:grid;
+  align-content:start;
+  gap:8px;
+  max-height:max(44px, calc(var(--bh) - var(--home-guide-height) - var(--hudh) - 54px));
+  overflow-y:auto;
+  scrollbar-width:none;
+  pointer-events:auto;
+}
+.hunt-shortcut {
+  position:relative;
+  display:grid;
+  place-items:center;
+  gap:2px;
+  width:62px;
+  height:44px;
+  padding:3px;
+  border:1px solid #8a7055;
+  border-radius:4px;
+  background:#211724e8;
+  color:#fff0cf;
+  font:inherit;
+  font-size:10px;
+  white-space:nowrap;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+.hunt-shortcut .ui-ico { width:19px; height:19px; }
+.hunt-shortcut .sdot { position:absolute; top:3px; right:3px; width:8px; height:8px; background:#ef5e4a; border-radius:1px; }
+.shellon:has(.hunt-shortcuts) .equipment-alert {
+  top:104px;
+  right:auto;
+  left:50%;
+  transform:translateX(-50%);
+  max-width:min(154px, calc(100vw - 156px));
+}
+@media (max-height:540px) {
+  .hunt-shortcuts > div { gap:3px; }
+}

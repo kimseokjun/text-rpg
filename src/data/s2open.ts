@@ -8,7 +8,7 @@ export const S2_OPEN = {
   smith: false,   // 대장간(제련·제작). 칸 강화는 영웅 화면에서
   cards: false,   // 카드 보관함
   pets: false,    // 펫 우리
-  ach: false,     // 업적
+  ach: true,      // 업적
 } as const;
 export type S2Content = keyof typeof S2_OPEN;
 

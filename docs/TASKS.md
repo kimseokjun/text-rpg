@@ -62,3 +62,4 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 일일 보스 표기 정리 | Codex | 사냥 바로가기·던전·보스 전투 화면 | 검토 대기 | `codex/s2-daily-boss-label` |
 | 시즌 2 진행 초기화 | Codex | 세이브·랭킹·이전 저장본 차단 | 검토 대기 | `codex/s2-progress-reset` |
 | 시즌 2 공지 분리 | Codex | 공지 화면·관리·저장 | 검토 대기 | `codex/s2-notices` |
+| 시즌 2 뽑기 화면 | Codex | 사냥 바로가기·스킬 및 펫 소환 | 검토 대기 | `codex/s2-summon-hub` |

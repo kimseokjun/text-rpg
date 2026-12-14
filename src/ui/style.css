@@ -2083,3 +2083,22 @@ body.shellon:not(.titleon) .bgmbox:focus-within input { pointer-events: auto; }
 @media (max-height:540px) {
   .hunt-shortcuts > div { gap:3px; }
 }
+
+.summon-options { display:grid; gap:8px; }
+.summon-option {
+  display:grid;
+  grid-template-columns:32px minmax(0,1fr) auto;
+  align-items:center;
+  gap:10px;
+  min-height:58px;
+  margin:0;
+  padding:8px 12px;
+  color:var(--ui-text);
+  font:inherit;
+  text-align:left;
+}
+button.summon-option:not(:disabled) { cursor:pointer; }
+.summon-option b,.summon-option small { display:block; }
+.summon-option small { margin-top:3px; color:var(--ui-muted); }
+.summon-option .ui-ico { width:28px; height:28px; }
+.summon-option:disabled,.summon-locked { opacity:.7; }

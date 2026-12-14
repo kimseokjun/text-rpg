@@ -1,0 +1,1 @@
+insert into public.s2_notices (kind, title, body, pinned) values ('patch', '채팅 · 닫기 버튼 · 동행 펫', '채팅을 치는 중에 전투력이 바뀌거나 장비가 나와도 입력이 끊기지 않아요. 새 장비 비교 창은 채팅을 다 친 뒤에 떠요. 모든 창의 닫기 버튼을 오른쪽 위 ✕로 맞췄어요. 동행 중인 펫이 전투 화면에서 캐릭터 뒤를 따라다녀요.', false);

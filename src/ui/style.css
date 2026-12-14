@@ -2150,3 +2150,33 @@ button.summon-option:not(:disabled) { cursor:pointer; }
 /* 스킬 관리: 카드마다 설명, 고른 칸의 스킬 설명 */
 .skill-card .skdesc{display:block;font-size:11px;line-height:1.35;color:var(--muted,#c9b9a6);text-align:left;margin:2px 0}
 .skill-sel-desc{margin:8px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);line-height:1.45}
+
+.coop-modal .coop-fight { width:min(540px,100%); overflow:hidden; }
+.coop-fight-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
+.coop-fight-head h2 { margin:0; }
+.coop-arena { position:relative; isolation:isolate; height:clamp(210px,43dvh,320px); overflow:hidden; border:1px solid #80624c; background:#231623; }
+.coop-arena .s2bg { position:absolute; inset:0; width:100%; height:100%; }
+.coop-arena-hp { position:absolute; z-index:3; inset:8px 10px auto; display:grid; gap:3px; padding:6px 8px; background:#1c1421e8; color:#fff0cf; }
+.coop-arena-hp progress { width:100%; height:10px; accent-color:#d64b53; }
+.coop-fighter { position:absolute; bottom:15%; display:grid; justify-items:center; width:44%; color:#fff1d5; }
+.coop-player { left:2%; }
+.coop-enemy { right:2%; }
+.coop-fighter-art { position:relative; display:grid; place-items:end center; width:100%; height:clamp(78px,22dvh,150px); }
+.coop-fighter-art > img,.coop-fighter-art > canvas { max-width:100%; max-height:100%; object-fit:contain; image-rendering:pixelated; }
+.coop-player .coop-fighter-art > img,.coop-player .coop-fighter-art > canvas { max-height:84%; }
+.coop-enemy.defeated { opacity:.22; transform:translateY(15px) rotate(9deg); transition:transform .3s,opacity .3s; }
+.coop-fight-caption { position:absolute; inset:auto 8px 5px; text-align:center; font-weight:700; text-shadow:0 2px 3px #160b12,0 0 8px #160b12; }
+.coop-hit-number { position:absolute; top:-8px; color:#ffd17a; font-size:clamp(19px,5vw,30px); font-weight:800; text-shadow:0 2px 4px #000; animation:coop-hit-text .65s ease-out both; }
+.coop-fight-summary { display:grid; gap:4px; min-height:52px; padding-top:9px; text-align:center; }
+.coop-fight-summary strong { color:#ffdc94; }
+.coop-arena[data-phase=strike] .coop-player .coop-fighter-art { animation:coop-lunge .42s ease-out; }
+.coop-arena[data-phase=strike] .coop-enemy .coop-fighter-art { animation:coop-hit .43s .10s ease-out; }
+.coop-arena[data-phase=counter] .coop-enemy .coop-fighter-art { animation:coop-counter .46s ease-out; }
+.coop-arena[data-phase=counter] .coop-player .coop-fighter-art { animation:coop-hit .35s .1s ease-out; }
+@keyframes coop-lunge { 34% { transform:translateX(38%); filter:brightness(1.45); } }
+@keyframes coop-counter { 34% { transform:translateX(-32%) scale(1.06); filter:brightness(1.5); } }
+@keyframes coop-hit { 24% { transform:translateX(7%); filter:brightness(2.5) sepia(.4); } 50% { transform:translateX(-3%); } }
+@keyframes coop-hit-text { from { transform:translateY(4px) scale(.86); opacity:0; } 25% { opacity:1; } to { transform:translateY(-24px); opacity:1; } }
+@media (prefers-reduced-motion:reduce) { .coop-arena *, .coop-arena[data-phase] .coop-fighter-art { animation:none; transition:none; } }
+.coop-impact { position:absolute; top:38%; left:32%; width:48%; aspect-ratio:1; border:3px solid #ffc578; border-radius:50%; box-shadow:0 0 14px #ff914f; animation:coop-impact .44s ease-out both; pointer-events:none; }
+@keyframes coop-impact { from { transform:scale(.25); opacity:1; } to { transform:scale(1.2); opacity:0; } }

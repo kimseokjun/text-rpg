@@ -312,7 +312,18 @@ export const SKILLS: Record<string, SkillDef> = {
 Object.assign(SKILLS, S2_SKILLS);
 
 // ───────── 스킬 설명 (툴팁용, 효과 정의에서 자동 생성) ─────────
-const STAT_KO: Record<string, string> = { hp: 'HP', mp: 'MP', atk: '공격력', mag: '마력', def: '방어력', res: '마법저항', agi: '민첩', crit: '치명타율', dmgTaken: '받는 피해' };
+const STAT_KO: Record<string, string> = {
+  hp: 'HP', mp: 'MP', atk: '공격력', mag: '마력', def: '방어력', res: '마법저항', agi: '민첩', crit: '치명타율', dmgTaken: '받는 피해',
+  goldGain: '골드 획득', itemGain: '아이템 드롭', expGain: '경험치', healPower: '회복량', skillDmg: '스킬 피해', normalDmg: '일반 공격 피해',
+  physDmg: '물리 피해', mpCost: 'MP 소모', floorRegen: '층 클리어 회복', evade: '회피', critDmg: '치명타 피해', aggro: '피격 확률',
+  hireCost: '고용가', bossDmg: '보스·엘리트 피해', resPierce: '마법저항 무시', defPierce: '방어 무시', magTaken: '받는 마법 피해', raidDmg: '레이드 보스 피해',
+};
+/** 수치 하나: flat 치명타율·회피는 %p, critDmg flat은 배율(0.3 = +30%p) */
+const modVal = (m: { key: string; kind?: 'flat' | 'pct'; value: number }) => {
+  const flat = m.kind === 'flat';
+  const v = flat && m.key === 'critDmg' ? Math.round(m.value * 100) : m.value;
+  return `${STAT_KO[m.key] ?? m.key} ${v > 0 ? '+' : ''}${v}${flat ? '%p' : '%'}`;
+};
 const SCALE_KO = { atk: '공격력', mag: '마력', 'atk+mag': '공격력+마력' } as const;
 const STATUS_KO = { poison: '독', burn: '화상', stun: '기절', silence: '침묵' } as const;
 const pctText = (v: number) => `${Math.round(v * 100)}%`;
@@ -325,7 +336,7 @@ const statusText = (s: { type: keyof typeof STATUS_KO; turns: number; chance: nu
   s.type === 'stun' ? `${s.chance}% 확률로 기절 (다음 행동 1번 건너뜀)`
     : s.type === 'silence' ? `${s.chance}% 확률로 침묵 (다음 행동 ${s.turns}번 동안 스킬 못 씀)`
       : `${s.chance}% 확률로 ${STATUS_KO[s.type]} ${secText(s.turns)}`;
-const modText = (mods: { key: string; value: number }[]) => mods.map((m) => `${STAT_KO[m.key] ?? m.key} ${m.value > 0 ? '+' : ''}${m.value}%`).join(', ');
+const modText = (mods: { key: string; kind?: 'flat' | 'pct'; value: number }[]) => mods.map(modVal).join(', ');
 
 export function describeSkill(sk: SkillDef): string {
   const parts = sk.effects.map((e) => {
@@ -353,11 +364,12 @@ export function describeSkill(sk: SkillDef): string {
       }
       case 'debuff': {
         const who = e.target === 'all' ? '적 전체' : '적 하나';
-        const mods = e.mods.map((m) => `${STAT_KO[m.key] ?? m.key} ${m.value}%`).join(', ');
+        const mods = modText(e.mods);
         const st = e.status ? statusText(e.status) : '';
         return `${who}${mods ? ` ${secText(e.turns)}간 ${mods}` : ''}${mods && st ? ', ' : ' '}${st}${e.interrupt ? ` · 레이드 보스 시전 끊기 ${e.interrupt}` : ''}`.trim();
       }
       case 'taunt': return `${secText(e.turns)}간 적의 공격을 자신에게 끌어옴`;
+      case 'cleanse': return `상태이상이 가장 심한 아군 하나의 기절·침묵·독·화상·얼음 감옥을 풀고 최대 HP ${e.pctMaxHp}% 회복`;
       case 'summon': return `소환`;
     }
   });

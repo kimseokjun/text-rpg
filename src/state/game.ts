@@ -969,8 +969,9 @@ export function buyGrowth(s: GameState, key: GrowthKey, want: number): Result {
 
 // ───────── 시즌 2 스킬 레벨 ─────────
 export const SKILL_LV_MAX = 10;
-/** lv → lv+1에 드는 스킬 책 */
-export const skillLvCost = (lv: number) => lv;
+/** 같은 카드의 중복 소모량. 기존 책 강화와 전설은 현재 레벨만큼 소비한다. */
+export const skillLvCost = (lv: number, grade?: Grade) =>
+  grade && grade < 5 ? lv + Math.ceil(lv / grade) : lv;
 /** 누적 소환 횟수로 뽑기 레벨을 계산한다. 기존 세이브의 기록도 반영한다. */
 const SUMMON_LEVEL_START = [0, 10, 30, 60, 100, 150, 210, 280, 360, 450];
 export function summonLevel(s: GameState, kind: 'skill' | 'pet') {
@@ -1030,7 +1031,7 @@ export function skillCardReady(c: Character, id: string): boolean {
 export function canLevelSkill(s: GameState, c: Character, id: string): boolean {
   const lv = c.skillLv?.[id] ?? 1;
   const available = c.skillCopies ? (c.skillCopies[id] ?? 0) : (s.skillBooks ?? 0);
-  return lv < SKILL_LV_MAX && available >= skillLvCost(lv);
+  return lv < SKILL_LV_MAX && available >= skillLvCost(lv, c.skillCopies ? SKILL_CARD_BY_ID[id]?.grade : undefined);
 }
 
 function grantBooks(s: GameState, n: number) { if (n > 0) s.skillBooks = (s.skillBooks ?? 0) + n; return n; }
@@ -1040,7 +1041,7 @@ export function levelSkill(s: GameState, uid: string, skillId: string): Result {
   if (c.skillCopies ? !skillCardReady(c, skillId) : !unlockedSkills(c).includes(skillId)) return fail('아직 사용할 수 없는 스킬이에요');
   const lv = c.skillLv?.[skillId] ?? 1;
   if (lv >= SKILL_LV_MAX) return fail('이미 최대 레벨이에요');
-  const cost = skillLvCost(lv);
+  const cost = skillLvCost(lv, c.skillCopies ? SKILL_CARD_BY_ID[skillId]?.grade : undefined);
   if (!canLevelSkill(s, c, skillId)) return fail(c.skillCopies ? `중복 카드가 ${cost}장 필요해요` : `스킬 책이 ${cost}권 필요해요 (봉인된 서고와 보스 처치로 획득)`);
   if (c.skillCopies) c.skillCopies[skillId] -= cost;
   else s.skillBooks = (s.skillBooks ?? 0) - cost;

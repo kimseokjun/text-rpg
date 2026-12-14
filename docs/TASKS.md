@@ -66,3 +66,4 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 스킬 소환 도감 | Codex | 소환 화면·카드 목록 | 검토 대기 | `codex/s2-skill-dex` |
 | 시즌 2 뽑기 레벨 | Codex | 스킬·펫 소환 단계와 강화 시뮬레이션 | 검토 대기 | `codex/s2-summon-level` |
 | 시즌 2 초반 상위 등급 스킬 | Codex | 소환 카드 16종 및 사용 조건 | 검토 대기 | `codex/s2-tier-skill-expansion` |
+| 시즌 2 일반~영웅 강화 구간 | Codex | 스킬 32종 추가·등급별 중복 비용 | 검토 대기 | `codex/s2-skill-progression` |

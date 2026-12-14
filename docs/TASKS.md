@@ -84,3 +84,4 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 협동 월드보스 | Claude Code | `src/data/coopBoss.ts`, `src/net/cloud.ts`, `src/state/game.ts`, `src/ui/main.ts`, main의 `supabase/migrations/…_s2_coop_boss.sql` | 완료 | `claude/s2-coop-boss-1797226684` |
 | 시즌 2 4인 레이드 (층 기준 보스·시즌 2 재화) | Claude Code | `src/data/raid4.ts`, `src/core/raid4battle.ts`, `src/state/game.ts`, `src/ui/main.ts`, `src/data/s2open.ts`, `src/net/cloud.ts`, `src/cli/r4s2sim.ts`, `src/cli/r4s2tune.ts` | 완료 | `claude/s2-raid4-1797227230` |
 | 시즌 2 월드보스 전투 장면 | Codex | 협동 월드보스 도전 재생 및 결과 | 검토 대기 | `codex/s2-world-boss-replay` |
+| 시즌 2 멀티레이드 기여도 | Codex | 피해·보호막·회복 집계 및 결과 | 검토 대기 | `codex/s2-raid-contribution` |

@@ -1,6 +1,6 @@
 /** 4인 레이드 전투: 한 차례씩 진행 (방장 화면이 돌리고 결과를 방송) */
 import { MONSTERS } from '../data/monsters';
-import { R4, R4_BOSSES, R4_ROUNDS, type R4BossId, type R4Diff } from '../data/raid4';
+import { R4, R4_BOSSES, R4_ROUNDS, R4_S2, r4S2Hp, type R4BossId, type R4Diff } from '../data/raid4';
 import { addBuff, applyHpLoss, dealDamage, defRef, eff, endRound, fromCharacter, fromMonster, heal, nameUnique, pickFoe, skillInterrupt, snap, startRound, takeTurn, usableSkills, type BattleContext, type Combatant } from './combat';
 import { SKILLS } from '../data/skills';
 import { Rng } from './rng';
@@ -54,23 +54,35 @@ const PAT_NAME: Record<Pat, Record<R4BossId, string>> = {
 };
 export const BOSS_PAT = { smash: 2.4, breath: 0.85, blizzard: 0.8, blizzardStun: 12, drain: 2.0, drainHeal: 50, markPct: 60, cursePct: 5, adds: 2, bats: 3, addHpPct: 2.5, batHpPct: 1.4, prisonHpPct: 2.2, enragePct: 30, groggyDmg: 50 };
 
-export function makeR4Boss(diff: R4Diff, tune = R4_TUNE, bossId: R4BossId = 'abaddon'): Combatant {
+export function makeR4Boss(diff: R4Diff, tune = R4_TUNE, bossId: R4BossId = 'abaddon', floor?: number): Combatant {
   const def = R4_BOSSES[bossId];
-  const k = Math.pow(R4[diff].power / R4_BASE_POWER, R4_K_EXP);
-  const b = fromMonster(MONSTERS.abyssKing, BOSS_FLOOR);
-  const base = { ...b.base };
-  // 공격 기준 능력치를 보스에 맞게 (아바돈 = 마력, 나머지 = 공격력)
-  const strong = Math.max(base.atk, base.mag);
-  const bossHp = { abaddon: 1, frost: 1, blood: 1.08 }[bossId];
-  b.base = { ...base, hp: base.hp * k * tune.hp * bossHp, atk: strong * k * tune.dmg, mag: strong * k * tune.dmg, def: base.def * k, res: base.res * k };
-  b.maxHp = b.hp = Math.round(b.base.hp);
+  let b: Combatant;
+  if (floor) {
+    // 시즌 2: 그 층 보스 능력치(숫자 배율 포함) × 난이도 배율
+    const m = R4_S2[diff] ?? R4_S2.normal;
+    b = fromMonster(MONSTERS.abyssKing, floor);
+    const base = { ...b.base };
+    const strong = Math.max(base.atk, base.mag);
+    const bossHp = { abaddon: 1, frost: 1, blood: 1.08 }[bossId];
+    b.base = { ...base, hp: base.hp * r4S2Hp(floor) * m.hp * bossHp, atk: strong * m.dmg, mag: strong * m.dmg };
+    b.maxHp = b.hp = Math.round(b.base.hp);
+  } else {
+    const k = Math.pow(R4[diff].power / R4_BASE_POWER, R4_K_EXP);
+    b = fromMonster(MONSTERS.abyssKing, BOSS_FLOOR, undefined, 1);
+    const base = { ...b.base };
+    // 공격 기준 능력치를 보스에 맞게 (아바돈 = 마력, 나머지 = 공격력)
+    const strong = Math.max(base.atk, base.mag);
+    const bossHp = { abaddon: 1, frost: 1, blood: 1.08 }[bossId];
+    b.base = { ...base, hp: base.hp * k * tune.hp * bossHp, atk: strong * k * tune.dmg, mag: strong * k * tune.dmg, def: base.def * k, res: base.res * k };
+    b.maxHp = b.hp = Math.round(b.base.hp);
+    // 방어 비율 계산 기준 레벨도 같이 올려 파티 방어력이 커진 만큼 피해가 줄지 않게
+    b.lvl = Math.max(1, Math.round(1 + (defRef(b.lvl ?? 70) * k - 7) / 1.84));
+    b.dmgComp = 1;
+  }
   b.attackScale = def.attackScale;
   b.name = def.name;
   b.mdef = { ...MONSTERS.abyssKing, id: def.sprite, name: def.name, tags: ['boss', 'raid', ...def.tags] as typeof MONSTERS.abyssKing.tags };
   b.tags = new Set(['boss', 'raid', ...def.tags]);
-  // 방어 비율 계산 기준 레벨도 같이 올려 파티 방어력이 커진 만큼 피해가 줄지 않게
-  b.lvl = Math.round(1 + (defRef(b.lvl ?? 70) * k - 7) / 1.84);
-  b.dmgComp = 1;
   // 누적 광폭 대신 페이즈·광폭화 기믹으로
   b.passives.delete('rampage');
   return b;
@@ -105,11 +117,12 @@ export class Raid4Battle {
   /** 시뮬레이션: 회피 타임에 맞는 평균 횟수 */
   simDodgeHits = 1;
 
-  constructor(members: R4Member[], readonly diff: R4Diff, seed: number, tune = R4_TUNE, readonly bossId: R4BossId = 'abaddon') {
+  /** floor: 시즌 2 레이드 층 (보스 세기·숫자 배율 기준). 없으면 예전 고정 난이도 */
+  constructor(members: R4Member[], readonly diff: R4Diff, seed: number, tune = R4_TUNE, readonly bossId: R4BossId = 'abaddon', readonly floor?: number) {
     const shared = partyMods(members.map((m) => m.char));
     const party = members.map((m) => {
-      // 레이드는 숫자 배율 없이 (보스가 고정 층 기준)
-      const c = fromCharacter({ ...m.char, inf: 1 }, [...shared, ...m.mods]);
+      // 시즌 2 층 레이드는 각자 숫자 배율 그대로, 예전 고정 난이도는 배율 없이
+      const c = fromCharacter(floor ? m.char : { ...m.char, inf: 1 }, [...shared, ...m.mods]);
       c.id = `${m.owner.slice(0, 8)}_${c.id}`;
       this.owners[c.id] = { owner: m.owner, ownerName: m.ownerName };
       return c;
@@ -117,7 +130,7 @@ export class Raid4Battle {
     // 이름이 겹치면 주인 이름을 붙임 (기록·체력바가 이름 기준)
     const seen = new Set<string>();
     for (const c of party) { if (seen.has(c.name)) c.name = `${c.name}(${this.owners[c.id].ownerName})`; seen.add(c.name); }
-    this.boss = makeR4Boss(diff, tune, bossId);
+    this.boss = makeR4Boss(diff, tune, bossId, floor);
     this.ctx = { rng: new Rng(seed), log: [], party, enemies: [this.boss], round: 0, hasBoss: true, floor: BOSS_FLOOR, maxRounds: R4_ROUNDS, partyHealMult: R4_PRESSURE.heal };
     const def = R4_BOSSES[bossId];
     this.ctx.log.push({ t: 'wave', floor: 0, wave: 1, enemies: [snap(this.boss)], elite: false, boss: true });

@@ -10,7 +10,7 @@ import { enhance as doEnhance, enhanceCost, hire as doHire, refreshSlotCost, rol
 import { GRADE_NAME, RARITY_NAME, TARGET_NAME, type Grade, type Character, type Equip, type Modifier, type EquipSlot, EQUIP_SLOTS, wornSlots, type JobId, type BaseJob, type Rarity, type Row, type TargetPref } from '../core/types';
 import { EQUIP_BASES, EQUIP_BY_ID, OPTION_POOL, OPTION_SLOTS, POTIONS, MAX_POTIONS, RARITY_MULT, TIER_INFO, refineGoldCost, refineStoneCost, rollOption, rollLine, rollLines, convertCritLines, POT_NAME, POT_UP, POT_PITY, addRuneCost } from '../data/items';
 import { MAX_FLOOR, MONSTERS, floorName, regionOf, zoneOf } from '../data/monsters';
-import { R4, abyssLevel, r4Reward, r4Slot, r4Today, type R4BossId, type R4Diff } from '../data/raid4';
+import { R4, abyssLevel, r4Gold, r4S2Reward, r4Slot, r4Today, type R4BossId, type R4Diff } from '../data/raid4';
 import { GEM_EXCHANGES, SUPPLY_QUEST_GROUPS, REPEAT_QUESTS, supplyRewardText, type QuestSupplies, type SupplyQuest, type SupplyQuestKind } from '../data/questRewards';
 import { CHESTS, MISSIONS, dRewardText, type DReward } from '../data/missions';
 import { CRAFT_COST, MYTH_CRAFT_COST, MYTH_SET, RAID_CRAFT_COST, RAID_SET } from '../data/sets';
@@ -1749,6 +1749,8 @@ export const r4Claimed = (s: GameState, diff: R4Diff) => s.r4?.date === r4Today(
 /** 심연 열린 단계 (헬을 한 번 잡으면 1단계, 깬 단계 +1까지) */
 export const r4SlotOf = r4Slot;
 export const abyssOpen = (s: GameState) => ((s.cnt?.r4win_hell ?? 0) > 0 || (s.r4Abyss ?? 0) > 0 ? Math.min(10, (s.r4Abyss ?? 0) + 1) : 0);
+/** 레이드 보상 글: 골드는 만·억·조로 */
+export const r4RewardText = (r: QuestSupplies) => [r.gold ? `골드 ${r4Gold(r.gold)}` : '', supplyRewardText({ ...r, gold: undefined })].filter(Boolean).join(' · ') || '없음';
 export function claimR4(s: GameState, diff: R4Diff, frac: number, win: boolean, boss?: R4BossId): string[] {
   // 처치 꾸미기는 보상 횟수와 상관없이 처음 잡았을 때 지급 (심연은 헬 꾸미기까지)
   const cos = win && boss ? raidCosmetics(boss, diff).filter((c) => !cosOwned(s, c.id)) : [];
@@ -1767,14 +1769,10 @@ export function claimR4(s: GameState, diff: R4Diff, frac: number, win: boolean, 
   if (s.r4?.date !== r4Today()) s.r4 = { date: r4Today(), done: [] };
   if (!s.r4!.done.includes(r4Slot(diff))) s.r4!.done.push(r4Slot(diff));
 
-  const r = r4Reward(diff, frac, win);
-  s.mythEss = (s.mythEss ?? 0) + r.ess; s.cores += r.cores; s.runes = (s.runes ?? 0) + r.runes; s.gold += r.gold;
-  const lines = [`${win ? '처치 보상' : `도전 보상 (${Math.round(frac * 100)}%)`}: 신화의 정수 ${r.ess} · 군단장의 핵 ${r.cores} · 고대 룬석 ${r.runes} · ${r.gold.toLocaleString('ko-KR')}G`];
-  if (win && rngOf(s).chance(R4[diff].mythChance)) {
-    const e = rollSetEquip(rngOf(s), MYTH_SET);
-    s.inventory.push(e);
-    lines.push(`✨ 신화 장비 「${EQUIP_BY_ID[e.baseId].name}」 획득!`);
-  }
+  // 시즌 2 재화: 골드는 내 골드 배율(도전 층)만큼
+  const r = r4S2Reward(diff, frac, win, priceMult(s));
+  grantSupplies(s, r);
+  const lines = [`${win ? '처치 보상' : `도전 보상 (${Math.round(frac * 100)}%)`}: ${r4RewardText(r)}`];
   news(s, `4인 레이드 ${R4[diff].name} ${win ? '처치!' : '도전'} — ${lines[0]}`);
   return [...firstLine, ...lines, ...cosLine];
 }

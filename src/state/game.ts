@@ -12,7 +12,7 @@ import { EQUIP_BASES, EQUIP_BY_ID, OPTION_POOL, OPTION_SLOTS, POTIONS, MAX_POTIO
 import { MAX_FLOOR, MONSTERS, floorName, regionOf, zoneOf } from '../data/monsters';
 import { TIERS, TIER_REWARD, TIER_UNLOCK, ladderOf, tierFloors, tierLabel, tierOk, type TierId } from '../data/tiers';
 import { R4, abyssLevel, r4Gold, r4S2Reward, r4Slot, r4Today, type R4BossId, type R4Diff } from '../data/raid4';
-import { GEM_EXCHANGES, SUPPLY_QUEST_GROUPS, REPEAT_QUESTS, supplyRewardText, type QuestSupplies, type SupplyQuest, type SupplyQuestKind } from '../data/questRewards';
+import { GEM_DRAW_PRICE, SUPPLY_QUEST_GROUPS, REPEAT_QUESTS, supplyRewardText, type QuestSupplies, type SupplyQuest, type SupplyQuestKind } from '../data/questRewards';
 import { CHESTS, MISSIONS, dRewardText, type DReward } from '../data/missions';
 import { CRAFT_COST, MYTH_CRAFT_COST, MYTH_SET, RAID_CRAFT_COST, RAID_SET } from '../data/sets';
 import { DAILY_BY_ID, DAILY_LIMIT, DAILY_STAGES, dailyAvailable, dailyReward, kstDate, type DailyDef } from '../data/daily';
@@ -25,9 +25,9 @@ import { charPower, partyPower } from '../core/power';
 import { JOBS, jobAtLevel, s2JobOf } from '../data/jobs';
 import { LEGEND_DRAW_LIMIT, SKILL_CARD_BY_ID, SKILL_CARD_ODDS, SKILL_CARDS, SKILL_GRADES, skillCardOpen } from '../data/skillCards';
 import { S2_SKILLS, SKILL_PRESETS } from '../data/s2skills';
-import { relicMult, sfMult, upgradeMult } from '../data/costs';
+import { sfMult, upgradeMult } from '../data/costs';
 import { GROWTH_BY_KEY, GROWTH_SCALE, growthBandLimit, growthBuy, growthMods, growthDone, type GrowthKey } from '../data/growth';
-import { RELIC_BY_ID, RELIC_DRAW_GOLD, RELIC_MAX_LV, RELIC_REFUND, relicMods, rollRelic } from '../data/relics';
+import { RELIC_BY_ID, RELIC_GIFT, RELIC_MAX_LV, RELIC_REFUND_GEMS, relicMods, rollRelic } from '../data/relics';
 import { SKILLS } from '../data/skills';
 import { AWAKEN_COST, CARD_BY_ID, CARD_SETS, DECK_SIZE, cardValue, MAX_AWAKEN, cardMods, openPack, type OwnedCard } from '../data/cards';
 import { MERC_BY_ID } from '../data/mercenaries';
@@ -98,6 +98,10 @@ export interface GameState {
   mythEss?: number;
   /** 시즌 2 유물: id → 레벨 */
   relics?: Record<string, number>;
+  /** 유물 뽑기권 */
+  relicTickets?: number;
+  /** 유물이 열릴 때 주는 뽑기권을 받았는지 */
+  relicGift?: boolean;
   /** 4인 레이드: 날짜(KST)별 난이도 보상 수령 */
   r4?: { date: string; done: string[]; bonus?: number };
   /** 4인 레이드 심연: 깬 가장 높은 단계 */
@@ -381,7 +385,9 @@ export function dailyState(s: GameState) {
   return s.daily;
 }
 export const dailyLeft = (s: GameState, id: string) => DAILY_LIMIT - (dailyState(s).used[id] ?? 0);
-export const dailyOpen = (s: GameState, d: DailyDef) => dailyAvailable(d, S2_OPEN.dungeon) && s.maxFloor >= d.unlockFloor;
+export const dailyOpen = (s: GameState, d: DailyDef) => dailyAvailable(d, S2_OPEN.dungeon) && s.maxFloor >= d.unlockFloor && (!d.needRelics || relicsOpen(s));
+/** 목록에 보이는 일일 던전 (유물의 성소는 유물이 열려야 보임) */
+export const dailyListed = (s: GameState, d: DailyDef) => dailyAvailable(d, S2_OPEN.dungeon) && (!d.needRelics || relicsOpen(s));
 export const stageOpen = (s: GameState, d: DailyDef, k: number) => Number.isInteger(k) && k >= 1 && k <= DAILY_STAGES && dailyOpen(s, d) && (k === 1 || (s.daily.cleared[d.id] ?? 0) >= k - 1);
 export const bump = (s: GameState, k: string, n = 1) => {
   s.cnt ??= {};
@@ -415,12 +421,13 @@ export function sweepDaily(s: GameState, id: string, stage: number): Result {
   s.gold += Math.round(r.gold * goldMult); s.stones += r.stones; s.blessings += r.blessings; s.refineStones += r.refineStones; s.shards += r.shards; s.cores += r.cores; s.runes = (s.runes ?? 0) + r.runes;
   grantBooks(s, r.books);
   if (r.coffins) s.lamp = (s.lamp ?? 0) + r.coffins;
+  if (r.relics) s.relicTickets = (s.relicTickets ?? 0) + r.relics;
   const ups: string[] = [];
   if (r.exp) {
     const party = partyChars(s), each = r.exp / Math.max(1, party.length);
     for (const c of party) { const lv = c.level; gainExp(c, each); syncSkillSlots(c); if (c.level > lv) ups.push(`${c.name} Lv.${c.level}`); }
   }
-  const parts = [r.books && `스킬 책 ${r.books}권`, r.coffins && `석관 ${r.coffins}개`, r.gold && `골드 ${r.gold.toLocaleString('ko-KR')}`, r.exp && `경험치 ${r.exp.toLocaleString('ko-KR')}`, r.stones && `강화석 ${r.stones}`, r.blessings && `축복 ${r.blessings}`, r.refineStones && `제련석 ${r.refineStones}`, r.cores && `핵 ${r.cores}`, r.runes && `고대 룬석 ${r.runes}`].filter(Boolean);
+  const parts = [r.books && `스킬 책 ${r.books}권`, r.coffins && `석관 ${r.coffins}개`, r.relics && `유물 뽑기권 ${r.relics}장`, r.gold && `골드 ${r.gold.toLocaleString('ko-KR')}`, r.exp && `경험치 ${r.exp.toLocaleString('ko-KR')}`, r.stones && `강화석 ${r.stones}`, r.blessings && `축복 ${r.blessings}`, r.refineStones && `제련석 ${r.refineStones}`, r.cores && `핵 ${r.cores}`, r.runes && `고대 룬석 ${r.runes}`].filter(Boolean);
   bump(s, 'dailyClear');
   news(s, `${d.name} ${stage}단계 소탕: ${parts.join(', ')}`);
   bump(s, 'daily');
@@ -533,26 +540,51 @@ export const petPartyMods = (s: GameState) => [...petMods(activePet(s)), ...card
 /** 성장 스탯 6종을 모두 최대로 올리면 열림 */
 export const relicsOpen = (s: GameState) => growthDone(s.growth);
 /** 고정 비용: 가진 유물 레벨 합으로만 정해짐 (누구나 같은 값) */
-export const relicDrawCost = (s: GameState, n = 1) => Math.round(RELIC_DRAW_GOLD * relicMult(Object.values(s.relics ?? {}).reduce((a, v) => a + (v || 0), 0))) * n;
+/** 유물이 처음 열리면 뽑기권을 한 번 준다 */
+export function ensureRelicGift(s: GameState) {
+  if (!relicsOpen(s) || s.relicGift) return;
+  s.relicGift = true;
+  s.relicTickets = (s.relicTickets ?? 0) + RELIC_GIFT;
+}
+
+// ───────── 뽑기권이 모자랄 때 다이아로 채우기 (스킬·펫·유물 공통, 한 장에 다이아 100) ─────────
+export type TicketKind = 'skill' | 'pet' | 'relic';
+export const TICKET_NAME: Record<TicketKind, string> = { skill: '스킬 소환권', pet: '펫 소환권', relic: '유물 뽑기권' };
+export const ticketHave = (s: GameState, k: TicketKind) => (k === 'skill' ? s.skillBooks : k === 'pet' ? s.petTickets : s.relicTickets) ?? 0;
+function setTickets(s: GameState, k: TicketKind, v: number) { if (k === 'skill') s.skillBooks = v; else if (k === 'pet') s.petTickets = v; else s.relicTickets = v; }
+/** n회 뽑을 때 모자란 장수와 그만큼의 다이아 */
+export function ticketShort(s: GameState, k: TicketKind, n: number) {
+  const short = Math.max(0, n - ticketHave(s, k));
+  return { short, gems: short * GEM_DRAW_PRICE, ok: short * GEM_DRAW_PRICE <= (s.gems ?? 0) };
+}
+/** 뽑기권 n장을 쓴다. 모자라면 useGems일 때만 다이아로 채운다. 실패하면 이유 문구 */
+function spendTickets(s: GameState, k: TicketKind, n: number, useGems: boolean): string | null {
+  const t = ticketShort(s, k, n);
+  if (t.short && !useGems) return `${TICKET_NAME[k]}이 ${t.short}장 부족해요`;
+  if (!t.ok) return `다이아가 부족해요 (${t.gems} 필요)`;
+  s.gems = (s.gems ?? 0) - t.gems;
+  setTickets(s, k, ticketHave(s, k) + t.short - n);
+  return null;
+}
+
 export interface RelicPull { id: string; lv: number; isNew: boolean; refund: number }
-export function drawRelics(s: GameState, n: number): Result & { pulls?: RelicPull[] } {
+export function drawRelics(s: GameState, n: number, useGems = false): Result & { pulls?: RelicPull[] } {
   if (!relicsOpen(s)) return fail('성장 스탯 6종을 모두 최대로 올리면 열려요');
   n = n === 10 ? 10 : 1;
-  const cost = relicDrawCost(s, n);
-  if (s.gold < cost) return fail('골드가 부족합니다');
-  s.gold -= cost;
+  const err = spendTickets(s, 'relic', n, useGems);
+  if (err) return fail(err);
   const own = (s.relics ??= {});
   const rng = rngOf(s);
   const pulls: RelicPull[] = [];
   for (let i = 0; i < n; i++) {
     const r = rollRelic(rng);
     const cur = own[r.id] ?? 0;
-    if (cur >= RELIC_MAX_LV) { const g = Math.round(relicDrawCost(s) * RELIC_REFUND); s.gold += g; pulls.push({ id: r.id, lv: cur, isNew: false, refund: g }); continue; }
+    if (cur >= RELIC_MAX_LV) { s.gems = (s.gems ?? 0) + RELIC_REFUND_GEMS; pulls.push({ id: r.id, lv: cur, isNew: false, refund: RELIC_REFUND_GEMS }); continue; }
     own[r.id] = cur + 1;
     pulls.push({ id: r.id, lv: cur + 1, isNew: cur === 0, refund: 0 });
   }
   const best = pulls.reduce((a, p) => (RELIC_BY_ID[p.id].grade > RELIC_BY_ID[a.id].grade ? p : a));
-  return { ok: true, pulls, msg: n === 1 ? `${RELIC_BY_ID[best.id].name} ${best.isNew ? '획득!' : best.refund ? '(최대 레벨 · 골드 일부 반환)' : `Lv.${best.lv}`}` : `유물 10회 뽑기 · 최고 ${RELIC_BY_ID[best.id].name}` };
+  return { ok: true, pulls, msg: n === 1 ? `${RELIC_BY_ID[best.id].name} ${best.isNew ? '획득!' : best.refund ? `(최대 레벨 · 다이아 ${RELIC_REFUND_GEMS} 반환)` : `Lv.${best.lv}`}` : `유물 10회 뽑기 · 최고 ${RELIC_BY_ID[best.id].name}` };
 }
 /** 펫 효과까지 넣은 파티 전투력 */
 /** 시즌 2 펫 전투 보조: 데려간 펫이 라운드마다 주인 공격력의 일부로 공격 */
@@ -610,12 +642,13 @@ export function sellPetsUpTo(s: GameState, grade: Grade): Result {
   return { ok: true, msg: `${list.length}마리를 보냈어요 · +${fmtG(gold)}G` };
 }
 export let lastHatch: { kind: string; grade: Grade }[] = [];
-export function buyEggs(s: GameState, n: number, useTickets = false): Result {
+export function buyEggs(s: GameState, n: number, useTickets = false, useGems = false): Result {
   if (n !== 1 && n !== 10) return fail('소환 횟수를 확인해 주세요');
   const cost = EGG_PRICE * n;
   if (useTickets) {
-    if (!supplyQuestsUnlocked(s) || (s.petTickets ?? 0) < n) return fail('펫 소환권이 부족해요');
-    s.petTickets = (s.petTickets ?? 0) - n;
+    if (!supplyQuestsUnlocked(s)) return fail('초반 가이드를 먼저 완료해 주세요');
+    const err = spendTickets(s, 'pet', n, useGems);
+    if (err) return fail(err);
   } else {
     if (s.gold < cost) return fail('골드가 부족합니다');
     s.gold -= cost;
@@ -1023,6 +1056,7 @@ export function buyGrowth(s: GameState, key: GrowthKey, want: number): Result {
   s.gold -= cost;
   s.growth = { ...s.growth, [key]: lv + n };
   bump(s, 'growth', n);
+  ensureRelicGift(s);
   return { ok: true, msg: `${g.name} Lv.${lv + n} (+${n})` };
 }
 
@@ -1048,14 +1082,14 @@ export function skillDrawPool(c: Character) {
 }
 
 export interface SkillPull { id: string; copies: number; learned: boolean; stones: number }
-export function drawSkills(s: GameState, uid: string, count: number): Result & { pulls?: SkillPull[] } {
+export function drawSkills(s: GameState, uid: string, count: number, useGems = false): Result & { pulls?: SkillPull[] } {
   const c = byUid(s, uid);
   if (!c?.skillCopies) return fail('스킬 소환을 사용할 수 없어요');
   if (count !== 1 && count !== 10) return fail('소환 횟수를 확인해 주세요');
-  if ((s.skillBooks ?? 0) < count) return fail(`스킬 책이 ${count}권 필요해요`);
+  const err = spendTickets(s, 'skill', count, useGems);
+  if (err) return fail(err);
   const pool = skillDrawPool(c), owned = c.skillCopies, rng = rngOf(s);
   const pulls = new Map<string, SkillPull>();
-  s.skillBooks = (s.skillBooks ?? 0) - count;
   for (let i = 0; i < count; i++) {
     const misses: number = c.skillLegendMisses ?? 0;
     const legendaryDue = misses >= LEGEND_DRAW_LIMIT - 1;
@@ -1328,6 +1362,7 @@ export interface ExpeditionSummary {
   /** 시즌 2 스킬 책 (보스 처치마다 1권) */
   books?: number;
   coffins?: number;
+  relics?: number;
   /** 시즌 2: 이번에 처음 깬 층들의 돌파 보상 합계 */
   floorReward?: QuestSupplies;
 }
@@ -1432,6 +1467,7 @@ export function finishExpedition(s: GameState, ex: Expedition): ExpeditionSummar
   const dailyBonus = dly && rewardDef && won ? dailyReward(rewardDef, dly.stage, 0) : undefined;
   const coffins = dailyBonus?.coffins ?? 0;
   if (coffins) s.lamp = (s.lamp ?? 0) + coffins;
+  if (dailyBonus?.relics) s.relicTickets = (s.relicTickets ?? 0) + dailyBonus.relics;
   if (dly && won) {
     bump(s, 'dailyClear');
     const st = dailyState(s);
@@ -1495,7 +1531,7 @@ export function finishExpedition(s: GameState, ex: Expedition): ExpeditionSummar
     insured: !!ex.settings.insured,
     floor: ex.floor, repeat: ex.repeating, runs: ex.floorsCleared, gold: ex.loot.gold, exp: ex.loot.exp,
     stones: ex.loot.stones, blessings: ex.loot.blessings, refineStones: ex.loot.refineStones, runes: ex.loot.runes ?? 0, ess: ex.loot.ess ?? 0, cardPacks: ex.settings.multi ? 0 : ex.loot.cardPacks ?? 0, goblins: ex.goblins, shards: ex.loot.shards, cores: ex.loot.cores, equips: ex.loot.equips, levelUps,
-    bosses: ex.bossesKilled, newMaxFloor: newMax, floorReward, books: grantBooks(s, ex.bossesKilled.length + (dailyBonus?.books ?? 0)), coffins,
+    bosses: ex.bossesKilled, newMaxFloor: newMax, floorReward, books: grantBooks(s, ex.bossesKilled.length + (dailyBonus?.books ?? 0)), coffins, relics: dailyBonus?.relics || undefined,
   };
 }
 
@@ -1555,6 +1591,7 @@ export function migrate(raw: any, skillDraw = false): GameState | null {
   if (s.growth) for (const k of Object.keys(s.growth) as GrowthKey[]) { const g = GROWTH_BY_KEY[k]; if (g?.max !== undefined && (s.growth[k] ?? 0) > g.max) s.growth[k] = g.max; }
   syncInf(s);
   for (const c of s.roster) syncSkillSlots(c); // 시즌 2: 스킬 칸 4 → 6
+  ensureRelicGift(s); // 이미 유물이 열린 세이브도 뽑기권 10장
   return s;
 }
 
@@ -1733,16 +1770,6 @@ export function claimSupplyQuest(s: GameState, kind: SupplyQuestKind, id: string
   } else state[kind].claimed.push(id);
   grantSupplies(s, quest.reward);
   return { ok: true, msg: `퀘스트 보상 · ${supplyRewardText(quest.reward)}` };
-}
-
-export function exchangeGems(s: GameState, id: string): Result {
-  if (!supplyQuestsUnlocked(s)) return fail('초반 가이드를 먼저 완료해 주세요');
-  const trade = GEM_EXCHANGES.find((choice) => choice.id === id);
-  if (!trade) return fail('교환할 보상을 확인해 주세요');
-  if ((s.gems ?? 0) < trade.price) return fail('다이아가 부족해요');
-  s.gems = (s.gems ?? 0) - trade.price;
-  grantSupplies(s, trade.reward);
-  return { ok: true, msg: `다이아 교환 · ${supplyRewardText(trade.reward)}` };
 }
 
 /** 전직할 수 있는 단원 */

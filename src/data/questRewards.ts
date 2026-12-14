@@ -31,12 +31,8 @@ export const WEEKLY_QUESTS: SupplyQuest[] = [
   { id: 'dungeons', title: '일일 던전 클리어 또는 소탕', key: 'dailyClear', need: 12, reward: { skillBooks: 10, petTickets: 2 } },
 ];
 
+/** 뽑기권이 모자랄 때 한 장을 채우는 다이아 (스킬·펫·유물 공통) */
 export const GEM_DRAW_PRICE = 100;
-export const GEM_EXCHANGES = [
-  { id: 'skill', name: '스킬 소환권', price: GEM_DRAW_PRICE, reward: { skillBooks: 1 } },
-  { id: 'coffin', name: '석관', price: GEM_DRAW_PRICE, reward: { coffins: 1 } },
-  { id: 'pet', name: '펫 소환권', price: GEM_DRAW_PRICE, reward: { petTickets: 1 } },
-] as const;
 
 export type SupplyQuestKind = 'repeat' | 'daily' | 'weekly';
 export const SUPPLY_QUEST_GROUPS = {

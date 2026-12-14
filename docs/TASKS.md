@@ -4,6 +4,7 @@
 
 | 작업 | 담당 | 범위 | 상태 | 브랜치 또는 PR |
 | --- | --- | --- | --- | --- |
+| 시즌 2 유물 뽑기권·다이아 채우기 | Claude Code | 유물 뽑기권·유물의 성소·뽑기 다이아 확인·다이아 교환 삭제·상단 다이아 | 진행 중 (배포 대기) | `claude/s2-relic-tickets-1797235083` |
 | 시즌 2 사냥 지도 | Codex | 난이도 순서·해금 조건·현재 위치·지역 경로 | 검토 대기 | `codex/s2-hunt-map` |
 | 공동 개발 문서 설정 | Codex | `AGENTS.md`, `CLAUDE.md`, `docs/HANDOFF.md`, `docs/TASKS.md` | 완료 | `codex/ai-collaboration` (#1) |
 | 대기 브랜치 일괄 배포 (2D 전투 무대, 4인 레이드 심연, 프리셋 장비, 스킬 이펙트) | Claude Code | `src/ui/stage2d.ts`, `src/ui/skillfx.ts`, `src/ui/r4stage.ts`, `src/ui/main.ts`, `src/state/game.ts`, `src/data/raid4.ts`, `src/data/cosmetics.ts`, `src/data/achievements.ts`, `src/ui/style.css`, 공지 migration | 완료 | `claude/deploy-pending` (#2) |

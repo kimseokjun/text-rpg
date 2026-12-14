@@ -30,10 +30,11 @@ export const RELICS: RelicDef[] = [
 export const RELIC_BY_ID = Object.fromEntries(RELICS.map((r) => [r.id, r])) as Record<string, RelicDef>;
 export const RELIC_MAX_LV = 10;
 export const RELIC_ODDS: Record<Grade, number> = { 1: 45, 2: 30, 3: 17, 4: 7, 5: 1 };
-/** 1회 뽑기 골드 = 숫자 배율 × 5만 */
-export const RELIC_DRAW_GOLD = 50000;
-/** Lv.10 유물이 또 나오면 돌려주는 골드 비율 */
-export const RELIC_REFUND = 0.3;
+/** 유물 뽑기: 유물 뽑기권 1장에 1회 (골드 아님) */
+/** Lv.10 유물이 또 나오면 돌려주는 다이아 */
+export const RELIC_REFUND_GEMS = 30;
+/** 유물이 처음 열릴 때 한 번 주는 유물 뽑기권 */
+export const RELIC_GIFT = 10;
 
 const fmtNum = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1).replace(/\.0$/, ''));
 /** 레벨에 따른 효과 */

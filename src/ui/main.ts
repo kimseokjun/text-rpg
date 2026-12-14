@@ -111,7 +111,8 @@ let notices: Cloud.Notice[] = [];
 let noticeTab: 'all' | 'patch' | 'plan' | 'notice' = 'all';
 let noticeEdit: Partial<Cloud.Notice> | null = null;
 const NOTICE_KIND: Record<string, string> = { patch: '패치', plan: '예정', notice: '공지' };
-const noticeRead = () => { try { return Number(localStorage.getItem('text-rpg-notice-read') ?? 0); } catch { return 0; } };
+const NOTICE_READ_KEY = Cloud.S2TEST ? 'text-rpg-s2-notice-read' : 'text-rpg-notice-read';
+const noticeRead = () => { try { return Number(localStorage.getItem(NOTICE_READ_KEY) ?? 0); } catch { return 0; } };
 async function loadNoticesNow() { notices = await Cloud.loadNotices(); if (screen === 'town' || screen === 'notice') render(); }
 function noticeStrip() {
   if (!CLOUD || !notices.length) return '';
@@ -122,8 +123,7 @@ function noticeStrip() {
 }
 function viewNotice() {
   const maxId = Math.max(0, ...notices.map((n) => n.id));
-  if (maxId > noticeRead()) { try { localStorage.setItem('text-rpg-notice-read', String(maxId)); } catch { /* 무시 */ } }
-  if (!notices.length) setTimeout(loadNoticesNow, 0);
+  if (maxId > noticeRead()) { try { localStorage.setItem(NOTICE_READ_KEY, String(maxId)); } catch { /* 무시 */ } }
   const list = notices.filter((n) => noticeTab === 'all' || n.kind === noticeTab);
   const ed = noticeEdit;
   const form = Cloud.isAdmin ? (ed ? `<form class="panel grid nform" data-form="notice">
@@ -134,7 +134,7 @@ function viewNotice() {
       <div class="row" style="gap:8px"><button class="btn sm" type="submit">${ed.id ? '수정' : '올리기'}</button><button class="btn ghost sm" type="button" data-a="noticeCancel">취소</button></div></form>`
     : `<button class="btn sm" data-a="noticeNew" style="margin:8px 0">+ 공지 쓰기</button>`) : '';
   return `<div class="wrap">${backBtn()}
-    <h2>공지사항</h2>
+    <h2>${Cloud.S2TEST ? '시즌 2 공지사항' : '공지사항'}</h2>
     <div class="tabs" role="group" aria-label="공지 종류">${([['all', '전체'], ['patch', '패치 노트'], ['plan', '업데이트 예정'], ['notice', '공지']] as const).map(([k, n]) => `<button class="${noticeTab === k ? 'on' : ''}" data-a="noticeTab" data-v="${k}">${n}</button>`).join('')}</div>
     ${form}
     <div class="nlist">${list.map((n) => `<article class="notice nk-${n.kind}"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span class="tag ${n.kind}">${NOTICE_KIND[n.kind]}</span>${n.pinned ? '<span class="small">📌</span>' : ''}<h3 style="margin:0;flex:1">${esc(n.title)}</h3><span class="small mute">${new Date(Date.parse(n.created_at) + 9 * 3600_000).toISOString().slice(5, 16).replace('T', ' ')}</span></div>
@@ -4157,6 +4157,7 @@ app.addEventListener('click', (ev) => {
       screen = d.to as Screen; modal = null; boardConfirm = null;
       if (screen === 'gate') gateRegion = null;
       if (screen === 'weekly') void loadWeekly();
+      if (screen === 'notice') void loadNoticesNow();
       if (screen === 'duel') { duelLast = null; loadDuelLog(); }
       if (screen === 'rank' && Cloud.S2TEST) void loadHourlyHall(true);
       render(); window.scrollTo(0, 0); break;

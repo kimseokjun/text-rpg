@@ -16,7 +16,7 @@ import { GRADE_NAME, RARITY_NAME, TARGET_NAME, type Grade, type Row, type Target
 import { raidWeek, MILESTONE_SCALES, RAID_DIFF, RAID_DIFFS, RAID_DIFF_NAME, RAID_LIMIT, RAID_ROUNDS, nextResetText, raidForm, raidMaxHp, type RaidDiff } from '../data/raid';
 import { DAILIES, DAILY_BY_ID, DAILY_LIMIT, DAILY_STAGES, type DailyLoot, dailyAvailable, dailyReward, kstDate } from '../data/daily';
 import { CRAFT_COST, MYTH_CRAFT_COST, MYTH_SET, RAID_CRAFT_COST, RAID_SET, SETS, SET_BASES, SET_BY_ID, SET_DROP_CHANCE, SET_RARITY } from '../data/sets';
-import { RELICS, RELIC_BY_ID, RELIC_MAX_LV, RELIC_ODDS, RELIC_REFUND, relicEffectText } from '../data/relics';
+import { RELICS, RELIC_BY_ID, RELIC_MAX_LV, RELIC_ODDS, RELIC_REFUND_GEMS, relicEffectText } from '../data/relics';
 import { PET_KINDS, EGG_ODDS, EGG_PRICE, PET_BY_ID, PET_GRADE_NAME, PET_GRADE_PCT, PET_MAX_STARS, PET_EVO_GOLD, petName, petEffectText, petSellPrice, type Pet } from '../data/pets';
 import { EQUIP_BASES, EQUIP_BY_ID, MAX_POTIONS, OPTION_SLOTS, POTIONS, REFINE_CHANCE, tierOfFloor, POT_NAME, POT_UP, POT_PITY, POT_POOLS, potSlot, potValue, ENHANCE_MAX, enhancePity, type PotSlot } from '../data/items';
 import { ADVANCE_AT, JOBS, advanceOptions, jobAtLevel } from '../data/jobs';
@@ -38,7 +38,7 @@ import { mountPlaza, EMOTES, type PlazaRun } from './plaza';
 import { computeBalance } from './balanceStats';
 import { stageBg, stageShell, unitBox, fxBasic, type BasicFx, fxSkill, statusMp, spriteImg, monsterPixel, playMonsterPixel, monSpriteH, JOB_SPRITE_H, formation, enemyFormation, RT_POS, dailyEnemyFormation, SUMMON_POS, fxCaption, fxLunge, fxNumber, fxBossBar, statusPanel, statusHp, type StageTheme } from './stage2d';
 import { COSMETICS, COS_BY_ID, COS_KIND_KO, FREE_HEADS, MERC_KINDS, OUTFIT_COLORS, TRIM_COLORS, type AvatarState, type CosKind } from '../data/cosmetics';
-import { GEM_EXCHANGES, supplyRewardText, type SupplyQuestKind } from '../data/questRewards';
+import { supplyRewardText, type SupplyQuestKind } from '../data/questRewards';
 import { COOP_DAILY, COOP_HIT_COFFINS, COOP_NAME, COOP_SPRITE, COOP_TIERS, coopTier } from '../data/coopBoss';
 import { CHESTS, dRewardText } from '../data/missions';
 import { ACHS, ACH_CAT, ACH_MAX_PTS, ACH_MS, ACH_REWARD, TITLES, TITLE_BY_ID, achPoints, achRewardText, achReady, unlockedTitles, type AchCat } from '../data/achievements';
@@ -285,7 +285,7 @@ async function submitFriend() {
 let curAction = '';
 let confirmDel = '';
 const LOG_ACTIONS = new Set(['cardOpen', 'cardAwaken', 'autoRefresh', 'autoEnh', 'hire', 'upgradeGuild', 'advance', 'enhance', 'buyEquip', 'buyDeal', 'train', 'reroll', 'refine', 'craft', 'buyEgg', 'petSellLow', 'claimQuest', 'dailySweep', 'buyStones', 'buyPack']);
-const S2_LOG_ACTIONS = new Set(['advance', 'enhance', 'autoEnh', 'upgrade', 'growBuy', 'skillLv', 'skillLevelAll', 'skillEquip', 'buyEgg', 'petUse', 'petEvolve', 'petSell', 'autoEquip', 'dailySweep', 'supplyClaim', 'supplyExchange', 'idleClaim']);
+const S2_LOG_ACTIONS = new Set(['advance', 'enhance', 'autoEnh', 'upgrade', 'growBuy', 'skillLv', 'skillLevelAll', 'skillEquip', 'buyEgg', 'petUse', 'petEvolve', 'petSell', 'autoEquip', 'dailySweep', 'supplyClaim', 'idleClaim', 'relicDraw']);
 function commit(r?: G.Result) {
   if (CLOUD && r?.ok && (LOG_ACTIONS.has(curAction) || (Cloud.S2TEST && S2_LOG_ACTIONS.has(curAction)))) {
     const detail = Cloud.S2TEST && curAction === 'claimQuest' ? `가이드 ${S?.s2GuideIdx ?? 0}/${S ? G.questProgress(S, true).total : 0} · ${r.msg ?? ''}` : r.msg ?? '';
@@ -338,7 +338,7 @@ function topbar() {
   const me = G.hero(S);
   if (me) return `<header class="top hud" aria-label="영웅과 보유 재화">
     <button class="hme" data-a="go" data-to="hero" aria-label="내 캐릭터">${avatar(me, 34)}<span class="hmt"><b>${esc(me.name)}</b><small>Lv.${me.level} ${esc(JOBS[me.jobId].name)}</small><small class="cp">${uiIco('power', 's')}${fmt(G.statePower(S))}</small><i class="hxp"><i style="width:${pctW(me.exp, expToNext(me.level))}"></i></i></span>${canAdvance(me) ? '<em class="sdot"></em>' : ''}</button>
-    <div class="hres"><span class="g" title="골드" aria-label="골드">${uiIco('gold')}<b id="hgold">${fmt(S.gold + liveGold)}</b></span><span title="스킬 책">${uiIco('book')}<b>${fmt(S.skillBooks ?? 0)}</b></span></div>
+    <div class="hres"><span class="g" title="골드" aria-label="골드">${uiIco('gold')}<b id="hgold">${fmt(S.gold + liveGold)}</b></span><span title="다이아" aria-label="다이아">${uiIco('stone', 'gemi')}<b>${fmt(S.gems ?? 0)}</b></span></div>
     <button class="hmenu" data-a="go" data-to="${screen === 'more' ? 'town' : 'more'}" aria-label="메뉴" aria-expanded="${screen === 'more'}">${uiIco('menu')}${G.achReadyCount(S) || mailbox.length ? '<em class="sdot"></em>' : ''}</button>
   </header>`;
   return `<header class="top"><div class="wrap">
@@ -569,7 +569,7 @@ function questPanel() {
   return `<div class="quest slim ${Cloud.S2TEST ? 's2-guide' : ''} ${ok ? 'ready' : ''}" title="${esc(q.hint ?? '')}"><span class="small mute">목표 ${qp.n}/${qp.total}</span><b>${ok ? '✔ ' : ''}${esc(q.title)}</b><span class="small mute qrw">${esc(rewardText(G.questReward(s, q.reward, Cloud.S2TEST)))}</span>
     ${ok ? `<button class="btn sm guide-action" data-a="claimQuest">보상 받기</button>` : q.route ? `<button class="btn sm ghost guide-action" data-a="guideRoute" data-v="${q.route}">이동</button>` : ''}</div>`;
 }
-let supplyTab: SupplyQuestKind | 'exchange' = 'repeat';
+let supplyTab: SupplyQuestKind = 'repeat';
 
 function viewSupplyQuests() {
   const s = S!;
@@ -583,12 +583,9 @@ function viewSupplyQuests() {
   const daily = G.supplyQuestList(s, 'daily');
   const weekly = G.supplyQuestList(s, 'weekly');
   const repeat = G.supplyQuestList(s, 'repeat');
-  const tabs = [['repeat', '반복', repeat], ['daily', '일일', daily], ['weekly', '주간', weekly], ['exchange', '다이아 교환', []]] as const;
+  const tabs = [['repeat', '반복', repeat], ['daily', '일일', daily], ['weekly', '주간', weekly]] as const;
   const entries = tabs.find(([key]) => key === supplyTab)?.[2] ?? [];
-  const body = supplyTab === 'exchange' ? GEM_EXCHANGES.map((trade) => `<article class="panel supply-quest">
-      <div><b>${trade.name}</b><p class="small mute">${esc(supplyRewardText(trade.reward))}</p></div>
-      <button class="btn sm" data-a="supplyExchange" data-id="${trade.id}" ${gem < trade.price ? 'disabled' : ''}>다이아 ${trade.price}</button></article>`).join('')
-    : entries.map((q) => `<article class="panel supply-quest">
+  const body = entries.map((q) => `<article class="panel supply-quest">
       <div><b>${esc(q.title)}</b>
         <div class="supply-progress"><progress max="${q.need}" value="${q.done}" aria-label="${esc(q.title)} 진행도"></progress><span>${q.done}/${q.need}</span></div>
         <div class="small mute">${esc(supplyRewardText(q.reward))}</div></div>
@@ -596,10 +593,8 @@ function viewSupplyQuests() {
   return `<div class="wrap supply-board">${backBtn()}<div class="supply-head"><h2>퀘스트</h2><b>다이아 ${fmt(gem)}</b></div>
     <div class="tabs supply-tabs" role="group" aria-label="퀘스트 종류">${tabs.map(([key, name, list]) => `<button class="${supplyTab === key ? 'on' : ''}" data-a="supplyTab" data-v="${key}" aria-pressed="${supplyTab === key}">${name}${list.some((item) => item.ready) ? '<span class="supply-dot" aria-label="받을 보상 있음"></span>' : ''}</button>`).join('')}</div>
     <p class="small mute">${supplyTab === 'repeat' ? '몬스터 잡기 → 스킬 뽑기 → 펫 뽑기 순서로 반복해요. 초과한 횟수는 다음 순환에 이어서 계산해요.'
-      : supplyTab === 'daily' ? '매일 오전 4시 초기화 (한국 시간)' : supplyTab === 'weekly' ? '매주 월요일 오전 4시 초기화 (한국 시간)'
-      : '스킬 소환권은 스킬 책과 같은 재화예요.'}</p>
+      : supplyTab === 'daily' ? '매일 오전 4시 초기화 (한국 시간)' : '매주 월요일 오전 4시 초기화 (한국 시간)'}</p>
     <div class="supply-list">${body}</div>
-    ${supplyTab === 'exchange' ? '<div class="row supply-links"><button class="btn ghost sm" data-a="go" data-to="skillSummon">스킬 소환</button><button class="btn ghost sm" data-a="go" data-to="pets">펫 우리</button></div>' : ''}
     ${supplyTab === 'repeat' && !repeat[0]?.ready && repeat[0]?.key === 'skillDraw'
       ? '<div class="row supply-links"><button class="btn sm" data-a="go" data-to="skillSummon">스킬 뽑기</button></div>' : ''}
     ${supplyTab === 'repeat' && !repeat[0]?.ready && repeat[0]?.key === 'petDraw'
@@ -641,7 +636,7 @@ function viewTown() {
     ['training', '성장', `골드로 스탯 올리기 · 공격 Lv.${fmt(s.growth?.atk ?? 0)}`],
     ['smith', '대장간', `강화·제련·제작 · 강화석 ${s.stones} · 제련석 ${s.refineStones} · 룬석 ${s.runes ?? 0}`],
     ['cards', '카드 보관함', `신비 카드 ${Object.keys(s.cards ?? {}).length}/${CARDS.length}${s.cardPacks ? ` · 팩 ${s.cardPacks}개` : ''}`],
-    ...(Cloud.S2TEST && G.supplyQuestsUnlocked(s) ? [['quests', '퀘스트', '반복 · 일일 · 주간 · 다이아 교환'] as [string,string,string]] : []),
+    ...(Cloud.S2TEST && G.supplyQuestsUnlocked(s) ? [['quests', '퀘스트', '반복 · 일일 · 주간'] as [string,string,string]] : []),
     ['pets', '펫 우리', G.activePet(s) ? `${PET_BY_ID[G.activePet(s)!.kind].name} 동행 · ${s.pets.length}마리` : Cloud.S2TEST ? `펫 소환권 ${fmt(s.petTickets ?? 0)}장` : `펫 알 ${fmt(EGG_PRICE)}G`],
     // 시즌 2: 마을 광장 없음
     ...(!Cloud.S2TEST ? [['avatar', '꾸미기', '내 모습 꾸미기 · 망토·오라·날개'] as [string, string, string]] : []),
@@ -1098,9 +1093,7 @@ function viewPets() {
     ${hero}
     <div class="panel petshop">
       ${Cloud.S2TEST ? `<div class="row supply-links">${itemSprite('egg', { size: 32 })}<b>펫 소환권 ${fmt(s.petTickets ?? 0)}장</b>
-        <button class="btn sm" data-a="buyEgg" data-n="1" ${(s.petTickets ?? 0) < 1 ? 'disabled' : ''}>1회 소환</button>
-        <button class="btn ghost sm" data-a="buyEgg" data-n="10" ${(s.petTickets ?? 0) < 10 ? 'disabled' : ''}>10회 소환</button>
-        <button class="btn ghost sm" data-a="supplyExchangeOpen">다이아 교환</button></div>`
+        ${drawBtns(s, 'pet', (n) => `data-a="buyEgg" data-n="${n}"`, '소환')}</div>${gemAskRow(s, 'pet', (n) => `data-a="buyEgg" data-n="${n}"`)}`
       : `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${itemSprite('egg', { size: 40 })}<b style="flex:1">펫 알 ${fmt(EGG_PRICE)}G</b>
         <button class="btn" data-a="buyEgg" data-n="1" ${s.gold < EGG_PRICE ? 'disabled' : ''}>1개</button>
         <button class="btn ghost" data-a="buyEgg" data-n="10" ${s.gold < EGG_PRICE * 10 ? 'disabled' : ''}>10개 · ${fmt(EGG_PRICE * 10)}G</button></div>`}
@@ -1325,7 +1318,7 @@ function runLabel(f: number) {
 const dailyStage: Record<string, number> = {};
 const REWARD_ICON: Record<string, () => string> = {
   gold: () => itemSprite('gold', { size: 40 }), refine: () => itemSprite('refine', { size: 40 }), stone: () => itemSprite('stone', { size: 40 }),
-  books: () => uiIco('book'), coffins: () => uiIco('coffin'),
+  books: () => uiIco('book'), coffins: () => uiIco('coffin'), relic: () => uiIco('coffin'),
   exp: () => itemSprite('scroll', { size: 40 }), legion: () => equipSprite('accessory', 8, { size: 40, set: 'demon' }),
 };
 let raidDiff: RaidDiff = 'normal';
@@ -2726,12 +2719,12 @@ let selectedDailyId: string | null = null;
 
 const DAILY_REWARD_NAME = {
   books: '스킬 책', coffins: '석관', gold: '골드', refine: '제련석',
-  stone: '강화석', exp: '경험치', legion: '군단장의 핵',
+  stone: '강화석', exp: '경험치', legion: '군단장의 핵', relic: '유물 뽑기권',
 };
 
 function dailyLootText(r: DailyLoot) {
   return [
-    r.books && `스킬 책 ${r.books}권`, r.coffins && `석관 ${r.coffins}개`, r.gold && `골드 ${fmt(r.gold)}`,
+    r.books && `스킬 책 ${r.books}권`, r.coffins && `석관 ${r.coffins}개`, r.relics && `유물 뽑기권 ${r.relics}장`, r.gold && `골드 ${fmt(r.gold)}`,
     r.exp && `경험치 ${fmt(r.exp)}`, r.stones && `강화석 ${r.stones}`, r.blessings && `축복 ${r.blessings}`,
     r.refineStones && `제련석 ${r.refineStones}`, r.cores && `군단장의 핵 ${r.cores}`,
     r.shards && `파편 ${r.shards}`, r.runes && `고대 룬석 ${r.runes}`,
@@ -2739,7 +2732,7 @@ function dailyLootText(r: DailyLoot) {
 }
 
 function viewDungeonHub(s: G.GameState) {
-  const cards = DAILIES.filter((d) => dailyAvailable(d, S2_OPEN.dungeon)).map((d) => {
+  const cards = DAILIES.filter((d) => G.dailyListed(s, d)).map((d) => {
     const open = G.dailyOpen(s, d);
     const left = open ? G.dailyLeft(s, d.id) : 0;
     return `<article class="dungeon-card dungeon-${d.id}${open ? '' : ' locked'}">
@@ -2771,10 +2764,10 @@ function viewDungeonHub(s: G.GameState) {
 
 function viewDaily() {
   const s = S!;
-  const selected = selectedDailyId ? DAILIES.find((d) => d.id === selectedDailyId && dailyAvailable(d, S2_OPEN.dungeon) && G.dailyOpen(s, d)) : undefined;
+  const selected = selectedDailyId ? DAILIES.find((d) => d.id === selectedDailyId && G.dailyListed(s, d) && G.dailyOpen(s, d)) : undefined;
   if (Cloud.S2TEST && !selected) return viewDungeonHub(s);
   const power = G.statePower(s);
-  const entries = selected ? [selected] : DAILIES.filter((d) => dailyAvailable(d, S2_OPEN.dungeon));
+  const entries = selected ? [selected] : DAILIES.filter((d) => G.dailyListed(s, d));
   const cards = entries.map((d) => {
     const open = G.dailyOpen(s, d);
     if (!open) return `<div class="panel daily locked"><div class="row" style="gap:10px">${REWARD_ICON[d.reward]()}<div><h3 style="margin:0">${esc(d.name)}</h3><p class="small mute" style="margin:2px 0 0">${d.unlockFloor >= 50 ? '마왕숲 50층 클리어' : `마왕숲 ${d.unlockFloor}층 클리어`} 후 개방</p></div></div></div>`;
@@ -3739,7 +3732,7 @@ function viewResultModal() {
   const got: [string, string][] = ([
     ['골드', r.gold ? `+${fmt(r.gold)}` : ''], ['경험치', r.exp ? `+${fmt(r.exp)}` : ''], ['스킬 책', r.books ? `+${r.books}` : ''],
     ['강화석', r.stones ? `+${r.stones}` : ''], ['축복 주문서', r.blessings ? `+${r.blessings}` : ''], ['제련석', r.refineStones ? `+${r.refineStones}` : ''],
-    ['석관', r.coffins ? `+${r.coffins}` : ''], ['군단장의 핵', r.cores ? `+${r.cores}` : ''], ['고대 룬석', r.runes ? `+${r.runes}` : ''],
+    ['석관', r.coffins ? `+${r.coffins}` : ''], ['유물 뽑기권', r.relics ? `+${r.relics}` : ''], ['군단장의 핵', r.cores ? `+${r.cores}` : ''], ['고대 룬석', r.runes ? `+${r.runes}` : ''],
     ['신화의 정수', r.ess ? `+${r.ess}` : ''], ['장비', r.equips.length ? `${r.equips.length}개` : ''],
   ] as [string, string][]).filter(([, v]) => v);
   const top = r.equips.filter((e) => e.rarity >= 4).sort((a, b) => b.rarity - a.rarity).slice(0, 3);
@@ -3774,6 +3767,7 @@ function viewResult() {
       <div><span class="small mute">제련석</span><b>+${r.refineStones ?? 0}</b></div>
       ${r.books ? `<div><span class="small mute">스킬 책</span><b>+${r.books}</b></div>` : ''}
       ${r.coffins ? `<div><span class="small mute">석관</span><b>+${r.coffins}</b></div>` : ''}
+      ${r.relics ? `<div><span class="small mute">유물 뽑기권</span><b>+${r.relics}</b></div>` : ''}
       ${r.cores ? `<div><span class="small mute">군단장의 핵</span><b>+${r.cores}</b></div>` : ''}
       ${r.runes ? `<div><span class="small mute">고대 룬석</span><b>+${r.runes}</b></div>` : ''}
       ${r.ess ? `<div><span class="small mute">신화의 정수</span><b style="color:#c8a8ff">+${r.ess}</b></div>` : ''}
@@ -3899,17 +3893,40 @@ function viewSummonHub(s: G.GameState) {
         ${itemSprite('egg', { size: 28 })}<span><b>펫 뽑기 · Lv.${G.summonLevel(s, 'pet').level}</b><small>${petUnlocked ? `펫 소환권 ${fmt(s.petTickets ?? 0)}장` : '초반 가이드 완료 후 개방'}</small></span><span aria-hidden="true">${petUnlocked ? '›' : ''}</span>
       </button>
       <button class="panel summon-option ${G.relicsOpen(s) ? '' : 'summon-locked'}" data-a="go" data-to="relics" ${G.relicsOpen(s) ? '' : 'disabled'}>
-        ${uiIco('coffin')}<span><b>유물 뽑기</b><small>${G.relicsOpen(s) ? `보유 ${Object.keys(s.relics ?? {}).length}/${RELICS.length}종` : '성장 스탯 6종 Lv.600 달성 시 개방'}</small></span><span aria-hidden="true">${G.relicsOpen(s) ? '›' : ''}</span>
+        ${uiIco('coffin')}<span><b>유물 뽑기</b><small>${G.relicsOpen(s) ? `유물 뽑기권 ${fmt(G.ticketHave(s, 'relic'))}장 · 보유 ${Object.keys(s.relics ?? {}).length}/${RELICS.length}종` : '성장 스탯 6종 Lv.600 달성 시 개방'}</small></span><span aria-hidden="true">${G.relicsOpen(s) ? '›' : ''}</span>
       </button>
     </div>
   </div>`;
+}
+
+/** 뽑기권이 모자라면 다이아로 채울지 묻는 중인 뽑기 */
+let gemAsk: { kind: G.TicketKind; n: number } | null = null;
+/** 1회·10회 뽑기 버튼. 뽑기권 + 다이아로 채울 수 있으면 누를 수 있다. */
+function drawBtns(s: G.GameState, kind: G.TicketKind, attrs: (n: number) => string, verb: string) {
+  return [1, 10].map((n) => {
+    const t = G.ticketShort(s, kind, n);
+    return `<button class="btn sm" ${attrs(n)} ${t.ok ? '' : 'disabled'}>${n}회 ${verb} <small>${t.short ? `${n - t.short}장 + 다이아 ${fmt(t.gems)}` : `${n}장`}</small></button>`;
+  }).join('');
+}
+function gemAskRow(s: G.GameState, kind: G.TicketKind, attrs: (n: number) => string) {
+  if (!gemAsk || gemAsk.kind !== kind) return '';
+  const t = G.ticketShort(s, kind, gemAsk.n);
+  if (!t.short) return '';
+  return `<div class="row gem-ask" role="alert" style="gap:6px;flex-wrap:wrap;align-items:center"><span class="small">${G.TICKET_NAME[kind]}이 ${t.short}장 모자라요. 다이아 ${fmt(t.gems)}으로 채워서 뽑을까요?</span><button class="btn sm" ${attrs(gemAsk.n)} data-gems="1" ${t.ok ? '' : 'disabled'}>다이아 ${fmt(t.gems)} 쓰고 뽑기</button><button class="btn ghost sm" data-a="gemAskNo">취소</button></div>`;
+}
+/** 모자라면 먼저 묻고 true. 확인(data-gems)이면 false로 넘어가 다이아로 채운다. */
+function askGems(s: G.GameState, kind: G.TicketKind, n: number, confirmed: boolean) {
+  const t = G.ticketShort(s, kind, n);
+  if (!t.short || confirmed) { gemAsk = null; return false; }
+  gemAsk = { kind, n };
+  render();
+  return true;
 }
 
 let relicPulls: G.RelicPull[] = [];
 function viewRelics(s: G.GameState) {
   const open = G.relicsOpen(s);
   const own = s.relics ?? {};
-  const one = G.relicDrawCost(s), ten = G.relicDrawCost(s, 10);
   const total = RELICS.reduce((a, r) => a + (own[r.id] ?? 0), 0);
   const cards = RELICS.map((r) => {
     const lv = own[r.id] ?? 0;
@@ -3917,11 +3934,11 @@ function viewRelics(s: G.GameState) {
       <div class="small mute">${PET_GRADE_NAME[r.grade]} · ${esc(r.desc)}</div><div class="small">${relicEffectText(r, Math.max(1, lv))}${lv ? '' : ' (Lv.1)'}</div></div>`;
   }).join('');
   return `<div class="wrap"><div class="row" style="gap:6px"><button class="btn ghost sm" data-a="go" data-to="summon">← 뽑기</button></div><section class="panel" aria-label="유물">
-    <div class="skill-altar-head"><h3>유물</h3><span class="tag">${uiIco('gold', 's')} ${fmt(s.gold)}</span></div>
-    ${open ? `<p class="small mute">가진 유물은 모두 출전 파티 전원에게 효과를 줘요. 같은 유물이 또 나오면 레벨이 올라요 (최대 Lv.${RELIC_MAX_LV}). 최대 레벨 유물이 또 나오면 뽑기 골드의 ${Math.round(RELIC_REFUND * 100)}%를 돌려받아요.</p>
-    <div class="skill-draw-actions"><button class="btn sm" data-a="relicDraw" data-v="1" ${s.gold >= one ? '' : 'disabled'}>1회 뽑기 <small>${fmt(one)}G</small></button><button class="btn sm" data-a="relicDraw" data-v="10" ${s.gold >= ten ? '' : 'disabled'}>10회 뽑기 <small>${fmt(ten)}G</small></button></div>
+    <div class="skill-altar-head"><h3>유물</h3><span class="tag">유물 뽑기권 ${fmt(G.ticketHave(s, 'relic'))}장 · 다이아 ${fmt(s.gems ?? 0)}</span></div>
+    ${open ? `<p class="small mute">유물 뽑기권 1장에 1번 뽑아요. 뽑기권은 일일 던전 「유물의 성소」에서 얻어요. 가진 유물은 모두 출전 파티 전원에게 효과를 줘요. 같은 유물이 또 나오면 레벨이 올라요 (최대 Lv.${RELIC_MAX_LV}). 최대 레벨 유물이 또 나오면 다이아 ${RELIC_REFUND_GEMS}을 돌려받아요.</p>
+    <div class="skill-draw-actions">${drawBtns(s, 'relic', (n) => `data-a="relicDraw" data-v="${n}"`, '뽑기')}</div>${gemAskRow(s, 'relic', (n) => `data-a="relicDraw" data-v="${n}"`)}
     <details><summary class="small mute">뽑기 확률</summary><p class="small mute">${([1, 2, 3, 4, 5] as const).map((g) => `${PET_GRADE_NAME[g]} ${RELIC_ODDS[g]}%`).join(' · ')}. 같은 등급 안에서는 똑같은 확률이에요.</p></details>
-    ${relicPulls.length ? `<div class="skill-pulls" role="status" aria-label="뽑기 결과">${relicPulls.map((p) => { const r = RELIC_BY_ID[p.id]; return `<span class="r${r.grade}b"><b class="g${r.grade}">${esc(r.name)}</b><small>${p.refund ? `최대 · +${fmt(p.refund)}G` : p.isNew ? '신규' : `Lv.${p.lv}`}</small></span>`; }).join('')}</div>` : ''}`
+    ${relicPulls.length ? `<div class="skill-pulls" role="status" aria-label="뽑기 결과">${relicPulls.map((p) => { const r = RELIC_BY_ID[p.id]; return `<span class="r${r.grade}b"><b class="g${r.grade}">${esc(r.name)}</b><small>${p.refund ? `최대 · 다이아 +${fmt(p.refund)}` : p.isNew ? '신규' : `Lv.${p.lv}`}</small></span>`; }).join('')}</div>` : ''}`
     : `<p class="small mute">성장 스탯 6종을 모두 Lv.${GROWTH_MAX}까지 올리면 열려요.</p>`}
     <div class="row"><b class="small">도감 ${Object.keys(own).length}/${RELICS.length}종 · 레벨 합 ${total}</b></div>
     <div class="relic-grid">${cards}</div>
@@ -3937,12 +3954,11 @@ function viewSkillSummon(s: G.GameState, c: Character) {
   const untilLegend = LEGEND_DRAW_LIMIT - (c.skillLegendMisses ?? 0);
   const books = s.skillBooks ?? 0;
   return `<div class="wrap"><div class="row" style="gap:6px"><button class="btn ghost sm" data-a="go" data-to="summon">← 뽑기</button><button class="btn ghost sm" data-a="go" data-to="skills">스킬 관리</button></div><section class="panel skill-altar" aria-label="스킬 소환">
-    <div class="skill-altar-head"><h3>스킬 소환</h3><span class="tag">${uiIco('book', 's')} ${fmt(books)}권</span></div>
+    <div class="skill-altar-head"><h3>스킬 소환</h3><span class="tag">${uiIco('book', 's')} ${fmt(books)}권 · 다이아 ${fmt(s.gems ?? 0)}</span></div>
     <div class="skill-altar-head"><span class="small mute">소환 가능 ${pool.length}종</span><button class="btn ghost sm" data-a="go" data-to="skillCodex">스킬 도감</button></div>
     ${summonLevelMeter(s, 'skill')}
     ${legendMeter(untilLegend)}
-    <div class="skill-draw-actions">${[1, 10].map((n) => `<button class="btn sm" data-a="skillDraw" data-uid="${uid}" data-v="${n}" ${books >= n ? '' : 'disabled'}>${n}회 소환 <small>${n}권</small></button>`).join('')}</div>
-    ${G.supplyQuestsUnlocked(s) ? '<button class="linkb small" data-a="supplyExchangeOpen">다이아 교환</button>' : ''}
+    <div class="skill-draw-actions">${drawBtns(s, 'skill', (n) => `data-a="skillDraw" data-uid="${uid}" data-v="${n}"`, '소환')}</div>${gemAskRow(s, 'skill', (n) => `data-a="skillDraw" data-uid="${uid}" data-v="${n}"`)}
     <p class="small mute">현재 전직 차수와 레벨에서 바로 사용할 수 있는 액티브·패시브를 소환해요.${fresh ? ` 새 카드 보호 ${untilNew}회 남음.` : ''}</p>
     <details><summary class="small mute">소환 확률과 확정 규칙</summary><p class="small mute">${SKILL_GRADES.map((grade) => `${PET_GRADE_NAME[grade]} ${SKILL_CARD_ODDS[grade]}%`).join(' · ')}. 전설이 나오면 전설 천장이 초기화돼요. 전설 확정이 우선하며, 새 카드 확정에서는 미보유 등급의 가중치를 다시 계산해요. 뽑힌 등급을 모두 최대 강화했다면 강화석으로 받아요.</p></details>
     ${skillPulls.length ? `<div class="skill-pulls" role="status" aria-label="소환 결과">${skillPulls.map((pull) => {
@@ -4692,14 +4708,17 @@ app.addEventListener('click', (ev) => {
     case 'advance': commit(G.advance(s!, d.uid!, d.job as any)); break;
     case 'showUnownedSkills': showUnownedSkills = !showUnownedSkills; rr(); break;
     case 'skillCollectionKind': if (d.v === 'active' || d.v === 'passive') { skillCollectionKind = d.v; rr(); } break;
+    case 'gemAskNo': gemAsk = null; render(); break;
     case 'relicDraw': {
-      const result = G.drawRelics(s!, Number(d.v));
+      if (askGems(s!, 'relic', Number(d.v), d.gems === '1')) break;
+      const result = G.drawRelics(s!, Number(d.v), d.gems === '1');
       if (result.pulls) relicPulls = result.pulls;
       commit(result);
       break;
     }
     case 'skillDraw': {
-      const result = G.drawSkills(s!, d.uid!, Number(d.v));
+      if (askGems(s!, 'skill', Number(d.v), d.gems === '1')) break;
+      const result = G.drawSkills(s!, d.uid!, Number(d.v), d.gems === '1');
       if (result.pulls) {
         skillPulls = result.pulls;
         if (Cloud.S2TEST) Cloud.logEvent('skillDraw', `${d.v}회 · 누적 ${s?.cnt?.skillDraw ?? 0}회 · 신규 ${result.pulls.filter((p) => p.learned).length}종`);
@@ -4744,7 +4763,11 @@ app.addEventListener('click', (ev) => {
     case 'craft': commit(G.craftSet(s!, d.id!)); break;
     case 'forgeSet': forgeSet = d.v!; render(); break;
     case 'forgeJob': forgeJob = d.v as BaseJob; render(); break;
-    case 'buyEgg': commit(G.buyEggs(s!, Number(d.n ?? 1), Cloud.S2TEST)); break;
+    case 'buyEgg': {
+      if (Cloud.S2TEST && askGems(s!, 'pet', Number(d.n ?? 1), d.gems === '1')) break;
+      commit(G.buyEggs(s!, Number(d.n ?? 1), Cloud.S2TEST, d.gems === '1'));
+      break;
+    }
     case 'fbCat': fbCat = d.v as Cloud.FeedbackCat; render(); break;
     case 'balCopy': { const t = adBal?.text ?? ''; void navigator.clipboard?.writeText(t).then(() => say('밸런스 통계를 복사했어요'), () => { window.prompt('복사해서 붙여넣으세요', t); }); break; }
     case 'fbCopy': { const t = fbCopyText(adFb.filter((f) => f.status === 'new')); void navigator.clipboard?.writeText(t).then(() => say('새 요청을 복사했어요'), () => { window.prompt('복사해서 붙여넣으세요', t); }); break; }
@@ -4906,13 +4929,11 @@ app.addEventListener('click', (ev) => {
     case 'cardOpen': curAction = 'cardOpen'; commit(G.openCardPacks(s!, Number(d.v))); break;
     case 'claimQuest': commit(G.claimQuest(s!, Cloud.S2TEST)); break;
     case 'supplyTab':
-      if (d.v === 'repeat' || d.v === 'daily' || d.v === 'weekly' || d.v === 'exchange') { supplyTab = d.v; render(); }
+      if (d.v === 'repeat' || d.v === 'daily' || d.v === 'weekly') { supplyTab = d.v; render(); }
       break;
     case 'supplyClaim':
       if (d.v === 'repeat' || d.v === 'daily' || d.v === 'weekly') commit(G.claimSupplyQuest(s!, d.v, d.id ?? ''));
       break;
-    case 'supplyExchangeOpen': supplyTab = 'exchange'; screen = 'quests'; render(); break;
-    case 'supplyExchange': commit(G.exchangeGems(s!, d.id ?? '')); break;
     case 'guideRoute': {
       const route = G.currentQuest(s!, Cloud.S2TEST)?.route;
       if (!route || route !== d.v) break;

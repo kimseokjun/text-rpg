@@ -43,6 +43,3 @@ export const upgradeMult = (t: number) => costAt(10 * t);
 /** 스타포스 별 → 기준 층 (80층부터 4층씩. 골드는 80층에서 멈추므로 별 하나에 ×약 5) */
 export const SF_REF: Record<number, number> = { 6: 80, 7: 84, 8: 88, 9: 92, 10: 96 };
 export const sfMult = (star: number) => costAt(SF_REF[star] ?? 96);
-
-/** 유물 뽑기: 가진 유물 레벨 합 → 기준 층 80 + 합/10 (15종 × 10레벨 = 150 → 95층) */
-export const relicMult = (totalLv: number) => costAt(80 + Math.floor(totalLv / 10));

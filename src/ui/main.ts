@@ -22,7 +22,7 @@ import { EQUIP_BASES, EQUIP_BY_ID, MAX_POTIONS, OPTION_SLOTS, POTIONS, REFINE_CH
 import { ADVANCE_AT, JOBS, advanceOptions, jobAtLevel } from '../data/jobs';
 import { MERCENARIES, MERC_BY_ID } from '../data/mercenaries';
 import { floorLevel, rewardScale } from '../data/monsters';
-import { LADDER_TOP, TIERS, fromLadder, tierLabel } from '../data/tiers';
+import { LADDER_TOP, TIERS, TIER_STAT_FLOOR, TIER_UNLOCK, fromLadder, tierLabel } from '../data/tiers';
 import { MAX_FLOOR, MONSTERS, PART1_FLOOR, REGIONS, ZONES, floorName, floorTip, localFloor, regionOf, zoneOf } from '../data/monsters';
 import { BLESS_CHANCE, DROP_CHANCE, MAX_REPEAT, STONE_CHANCE, rarityWeights } from '../core/dungeon';
 import { SKILLS, describeSkill } from '../data/skills';
@@ -62,7 +62,7 @@ type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'dail
 
 let S: G.GameState | null = null;
 let screen: Screen = 'title';
-let modal: { kind: 'char'; uid: string } | { kind: 'save' } | { kind: 'idle' } | { kind: 'lamp' } | { kind: 'odds' } | { kind: 'lampAuto' } | { kind: 'result' } | { kind: 'coopBattle' } | null = null;
+let modal: { kind: 'char'; uid: string } | { kind: 'save' } | { kind: 'idle' } | { kind: 'lamp' } | { kind: 'odds' } | { kind: 'lampAuto' } | { kind: 'result' } | { kind: 'coopBattle' } | { kind: 'huntMap' } | null = null;
 let toastMsg: { text: string; bad: boolean; equipment: boolean } | null = null;
 let toastTimer = 0;
 let lastSave: G.GameState | null = null;
@@ -3670,6 +3670,8 @@ function bankHunt(ex: Expedition, clear: boolean) {
   saveGame(s); achCheck();
   softRender();
 }
+const huntLocation = (tier: number, floor: number) => `${tierLabel(tier, floor)} · ${regionOf(floor).name}`;
+
 /** 위 조작줄 (실시간 사냥) */
 let rtKey = '';
 function rtDctl(ex: Expedition) {
@@ -3678,21 +3680,20 @@ function rtDctl(ex: Expedition) {
   const h = G.huntState(S);
   const farm = !!ex.settings.huntFarm;
   const tier = ex.settings.tier ?? 0;
-  const floor = tier ? tierLabel(tier, ex.floor) : floorName(ex.floor);
+  const floor = huntLocation(tier, ex.floor);
   const remaining = Math.max(0, Math.ceil(rt.until - rt.t));
-  // 난이도 단계 버튼: 악몽이 열리면 보인다 (누르면 다음 열린 단계로)
-  const tierBtn = G.tierOpen(S, 1) ? `<button class="bossbtn tierbtn" data-a="tierNext" title="난이도 단계 바꾸기"><i>${esc(TIERS[tier].name)}</i><small>단계</small></button>` : '';
+  const mapBtn = '<button class="bossbtn tierbtn" data-a="huntMap" aria-label="사냥 지도 열기"><i>지도</i><small>난이도</small></button>';
   const state = rt.phase === 'dead' ? '부활 중' : farm ? '자동 사냥 · 반복'
     : rt.phase === 'boss' ? `보스 전투 · ${remaining}초` : `자동 사냥 · ${rt.kills}/${RT.kills}`;
   const pct = farm || rt.phase === 'dead' ? 0 : rt.phase === 'boss'
     ? Math.max(0, (rt.until - rt.t) / RT.bossTime) * 100 : (rt.kills / RT.kills) * 100;
-  const key = `${floor}|${state}|${Math.round(pct)}|${h.autoBoss}|${tierBtn}`;
+  const key = `${floor}|${state}|${Math.round(pct)}|${h.autoBoss}|${mapBtn}`;
   if (key === rtKey && el.childElementCount) return;
   rtKey = key;
   el.classList.add('hunt', 'rtc');
   el.innerHTML = `<div class="stmid"><b>${esc(floor)}</b><small>${state}</small>
     ${farm || rt.phase === 'dead' ? '' : `<span class="rtbar ${rt.phase === 'boss' ? 'boss' : ''}"><i style="width:${Math.min(100, pct)}%"></i></span>`}</div>
-    <button class="bossbtn ${h.autoBoss ? 'on' : ''}" data-a="huntAutoBoss" aria-pressed="${h.autoBoss}" title="보스 자동 도전 ${h.autoBoss ? '켜짐' : '꺼짐'}"><i>보스</i><small>${h.autoBoss ? '자동' : '끔'}</small></button>${tierBtn}`;
+    <button class="bossbtn ${h.autoBoss ? 'on' : ''}" data-a="huntAutoBoss" aria-pressed="${h.autoBoss}" title="보스 자동 도전 ${h.autoBoss ? '켜짐' : '꺼짐'}"><i>보스</i><small>${h.autoBoss ? '자동' : '끔'}</small></button>${mapBtn}`;
 }
 
 function endRun() {
@@ -4186,7 +4187,45 @@ function renderBattle() {
 }
 function viewIdle() {
   const s = S!;
-  return `<div class="wrap">${stageShell(s.maxFloor < 5 ? 'crypt' : 'forest')}<div class="idlebox"><button class="btn huntbtn" data-a="huntStart"><b>사냥 시작</b><span>${G.curTier(s) ? `${esc(tierLabel(G.curTier(s), G.huntNext(s)))}부터` : s.maxFloor ? `${esc(floorName(Math.min(MAX_FLOOR, s.maxFloor + 1)))}부터` : '1층부터'}</span></button></div></div>`;
+  return `<div class="wrap">${stageShell(s.maxFloor < 5 ? 'crypt' : 'forest')}<div class="idlebox hunt-idle">
+    <button class="btn huntbtn" data-a="huntStart"><b>사냥 시작</b><span>${esc(huntLocation(G.curTier(s), G.huntStartFloor(s)))}</span></button>
+    <button class="btn" data-a="huntMap">사냥 지도</button>
+  </div></div>`;
+}
+
+function viewHuntMap() {
+  const s = S!;
+  const hunt = EX?.settings.hunt ? EX : null;
+  const tier = hunt?.settings.tier ?? G.curTier(s);
+  const floor = hunt?.floor ?? G.huntStartFloor(s);
+  const difficulties = TIERS.map((d, t) => {
+    const selected = t === tier;
+    const open = G.tierOpen(s, t);
+    const best = G.tierBest(s, t);
+    const progress = open ? (best ? `${best}층 돌파` : '돌파 기록 없음') : `${TIERS[t - 1].name} ${TIER_UNLOCK}층 돌파 시 개방`;
+    return `<li><button class="btn hunt-map-tier" data-a="huntTier" data-v="${t}"
+      ${selected ? 'aria-current="true"' : ''} ${selected || !open ? 'disabled' : ''}>
+      <span><b>${t + 1}. ${esc(d.name)}</b><small>${esc(progress)}</small></span>
+      <span>${selected ? '현재 단계' : open ? '이동' : '잠김'}</span>
+    </button></li>`;
+  }).join('');
+  const regions = REGIONS.map((region) => {
+    if (!region.floors) return '';
+    const [first, last] = region.floors;
+    const end = Math.min(last, TIERS[tier].floors);
+    const here = floor >= first && floor <= end;
+    return `<li ${here ? 'aria-current="location"' : ''}>
+      <b>${esc(region.name)}</b><span>${first > end ? '지옥 전용' : `${first}–${end}층`}${here ? ' · 내 위치' : ''}</span>
+    </li>`;
+  }).join('');
+  return `<div class="modal" data-a="closeModal"><section class="mbox hunt-map" role="dialog" aria-modal="true" aria-labelledby="hunt-map-title" data-stop="1">
+    <div class="row"><h2 id="hunt-map-title">사냥 지도</h2><button class="btn" data-a="closeModal">닫기</button></div>
+    <div class="hunt-map-location"><small>${hunt ? '현재 사냥 중' : '사냥 시작 위치'}</small>
+      <strong>${esc(huntLocation(tier, floor))}</strong><span>${esc(zoneOf(floor).name.replace(/^마왕(성|방) · /, ''))} · 지역 ${localFloor(floor)}층</span></div>
+    <h3>난이도 · 쉬운 순</h3><ol class="hunt-map-tiers">${difficulties}</ol>
+    <p class="small mute">악몽·종말은 같은 지역을 1층부터 다시 올라요. 몬스터는 지옥 ${TIER_STAT_FLOOR}층 수준을 기준으로 더 강해져요.</p>
+    <h3>${esc(TIERS[tier].name)} 지역 경로</h3><ol class="hunt-map-regions">${regions}</ol>
+  </section></div>`;
 }
 /** 사냥이 켜져 있고 다른 전투가 없으면 다시 사냥을 이어간다 */
 let resumeT = 0;
@@ -4597,7 +4636,7 @@ function renderModal() {
   lastModalKey = modal ? JSON.stringify(modal) : '';
   renderEquipmentAlert();
   if (!modal) return;
-  app.insertAdjacentHTML('beforeend', modal.kind === 'char' ? viewCharModal(modal.uid) : modal.kind === 'idle' ? viewIdleModal() : modal.kind === 'lamp' ? viewLampModal() : modal.kind === 'odds' ? viewOddsModal() : modal.kind === 'lampAuto' ? viewLampAutoModal() : modal.kind === 'result' ? viewResultModal() : modal.kind === 'coopBattle' && coopScene ? viewCoopBattle(coopScene) : viewSaveModal());
+  app.insertAdjacentHTML('beforeend', modal.kind === 'char' ? viewCharModal(modal.uid) : modal.kind === 'idle' ? viewIdleModal() : modal.kind === 'lamp' ? viewLampModal() : modal.kind === 'huntMap' ? viewHuntMap() : modal.kind === 'odds' ? viewOddsModal() : modal.kind === 'lampAuto' ? viewLampAutoModal() : modal.kind === 'result' ? viewResultModal() : modal.kind === 'coopBattle' && coopScene ? viewCoopBattle(coopScene) : viewSaveModal());
   if (sameModal && boxY != null) { const b = document.querySelector('.mbox'); if (b) b.scrollTop = boxY; }
 }
 let lastModalKey = '';
@@ -4969,14 +5008,26 @@ app.addEventListener('click', (ev) => {
       else renderDctl();
       break;
     }
-    case 'tierNext': {
-      const cur = G.curTier(s!);
-      const next = [1, 2, 3].map((k) => (cur + k) % TIERS.length).find((t) => G.tierOpen(s!, t)) ?? 0;
-      const r = G.setTier(s!, next);
+    case 'huntMap': modal = { kind: 'huntMap' }; render(); break;
+    case 'huntTier': {
+      const next = Number(d.v);
+      if (!s || next === G.curTier(s)) break;
+      const r = G.setTier(s, next);
       if (!r.ok) { toast(r.msg, true); break; }
-      if (EX?.settings.hunt) { playToken++; EX.finish('manual'); const ex = EX; G.finishExpedition(s!, ex); liveGold = 0; EX = null; startHuntRun(); }
-      else { saveGame(s!); render(); }
-      floorPop(`${TIERS[next].name} 단계`, `${tierLabel(next, G.huntNext(s!))}부터 · ${next ? `보상 ${['', '2', '3'][next]}배` : '처음 단계'}`);
+      modal = null;
+      if (EX?.settings.hunt) {
+        playToken++;
+        EX.finish('manual');
+        G.finishExpedition(s, EX);
+        liveGold = 0;
+        EX = null;
+        startHuntRun();
+      } else {
+        bgEx = undefined;
+        saveGame(s);
+        render();
+      }
+      floorPop(`${TIERS[next].name} 단계`, `${huntLocation(next, G.huntStartFloor(s))}부터`);
       break;
     }
     case 'huntBoss': if (EX?.settings.hunt) { if (Cloud.S2TEST) Cloud.logEvent('huntBoss', `${EX.floor}층`); playToken++; EX.finish('manual'); const ex = EX; G.finishExpedition(s!, ex); liveGold = 0; EX = null; startHuntRun(true); } break;

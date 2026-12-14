@@ -910,3 +910,10 @@
 - 층 돌파 알림은 토스트 대신 전투 화면 위쪽에 3초 떠올랐다 사라지는 `.s2floorpop`(터치 통과)으로 보여 준다.
 - 스킬 관리: 액티브 카드에도 설명(`describeSkill`)을 바로 표시하고, 장착 칸을 고르면 그 칸 스킬의 설명을 칸 아래에 보여 준다.
 - 검증: typecheck, smoke(exit 0), build, `VITE_S2=1` build, `git diff --check` 통과. 새 게임에서 5층 돌파를 흉내 내 보상 지급(골드·석관 10·소환권 5·펫 소환권 1)과 재돌파 시 미지급을 확인. 화면은 직접 못 봄.
+
+## 시즌 2 협동 월드보스 (Claude Code, 미배포)
+
+- 서버: `supabase/migrations/20261214081640_s2_coop_boss.sql` — `s2_coop_private`(bosses·hits·claims)와 `public.s2_coop_boss(action, p_week)` RPC(status·strike·claim). 주 = 월요일 오전 4시(KST) 기준, 하루 3회, 피해 = 100 × log10(전투력+10)² × 0.9~1.1 (전투력은 `s2_saves_v2.power`). 첫 주 체력 300,000, 지난주 3일 안 처치 ×1.5 · 5일 안 ×1.2 · 그 뒤 ×1 · 미처치 ×0.7(최소 100,000). 처치된 주만 보상 받기(한 번).
+- 게임: `src/data/coopBoss.ts`(보상 구간: 1위 / 기여 20% / 5% / 참여), 사냥 바로가기 「월드보스」 → `coop` 화면. 도전마다 석관 1, 보상은 `G.receiveCoopReward`로 세이브에 넣는다.
+- 배포 시 주의: 시즌 2 migration은 main에만 있다(season2 브랜치의 migrations 폴더는 뒤처짐). migration 파일은 main 쪽 PR에 공지와 함께 넣고 그때 마지막 순번 다음으로 이름을 맞춘다. 서버 RPC 없이 게임만 나가면 화면에 「월드보스에 연결할 수 없어요」가 뜨므로 둘을 같이 배포한다.
+- 검증: typecheck, smoke(exit 0), build, `VITE_S2=1` build, `git diff --check` 통과. 로컬 PostgreSQL 16에 auth 스텁을 두고 migration 적용 → 도전 3회 후 4회째 거부, 처치 시 killed_at·처치 후 도전 거부, 보상 1회만(두 번째 거부)·미로그인 거부·테이블 직접 조회 거부, 다음 주 체력 300,000 → 450,000 확인. 화면은 직접 못 봄.

@@ -36,6 +36,7 @@ import { computeBalance } from './balanceStats';
 import { stageBg, stageShell, unitBox, fxBasic, type BasicFx, fxSkill, statusMp, spriteImg, monsterPixel, playMonsterPixel, monSpriteH, JOB_SPRITE_H, formation, enemyFormation, RT_POS, dailyEnemyFormation, SUMMON_POS, fxCaption, fxLunge, fxNumber, fxBossBar, statusPanel, statusHp, type StageTheme } from './stage2d';
 import { COSMETICS, COS_BY_ID, COS_KIND_KO, FREE_HEADS, MERC_KINDS, OUTFIT_COLORS, TRIM_COLORS, type AvatarState, type CosKind } from '../data/cosmetics';
 import { GEM_EXCHANGES, supplyRewardText, type SupplyQuestKind } from '../data/questRewards';
+import { COOP_DAILY, COOP_HIT_COFFINS, COOP_NAME, COOP_SPRITE, COOP_TIERS, coopTier } from '../data/coopBoss';
 import { CHESTS, dRewardText } from '../data/missions';
 import { ACHS, ACH_CAT, ACH_MAX_PTS, ACH_MS, ACH_REWARD, TITLES, TITLE_BY_ID, achPoints, achReady, unlockedTitles, type AchCat } from '../data/achievements';
 import { R4, R4_BOSSES, R4_DIFFS, ABYSS_DIFFS, R4_MAX, R4_ROUNDS, R4_TURN_SEC, r4BossOfWeek, r4NextBoss, r4Reward, type R4BossId, type R4Diff } from '../data/raid4';
@@ -54,7 +55,7 @@ import { PX_OPTIONS, type Layer } from './pxAvatar';
 import { charSprite, avatarSprite, AVATAR_HAIRS, AVATAR_PARTS, AVATAR_SKINS, PART_KO } from './pixel';
 import { equipKind, equipSprite, itemSprite, monsterSprite, petSprite } from './sprites';
 
-type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'weekly' | 'quests' | 'multi' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun' | 'feedback' | 'more' | 'hero' | 'skills' | 'summon' | 'skillSummon' | 'skillCodex' | 'events' | 'giftMail';
+type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'weekly' | 'quests' | 'multi' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun' | 'feedback' | 'more' | 'hero' | 'skills' | 'summon' | 'skillSummon' | 'skillCodex' | 'events' | 'giftMail' | 'coop';
 
 let S: G.GameState | null = null;
 let screen: Screen = 'title';
@@ -2039,6 +2040,75 @@ async function wbTicket() {
   commit({ ok: true, msg: '🐉 월드보스 도전권 사용! 도전 +1' });
   loadWB(true);
 }
+// ───────── 시즌 2 협동 월드보스 ─────────
+let coop: Cloud.CoopBoss | null = null, coopBusy = false, coopAt = 0, coopErr = '';
+let coopLast: { dealt: number; killedNow: boolean } | null = null;
+let coopGot: { week: string; label: string; text: string } | null = null;
+async function loadCoop() {
+  if (coopBusy) return;
+  coopBusy = true;
+  const r = await Cloud.coopBoss('status');
+  coopBusy = false; coopAt = Date.now();
+  coopErr = r.error ?? '';
+  if (r.boss) coop = r.boss;
+  if (screen === 'coop') render();
+}
+async function coopStrike() {
+  const s = S;
+  if (!s || coopBusy) return;
+  coopBusy = true; render();
+  // 서버가 저장된 전투력으로 피해를 계산하므로 먼저 저장
+  if (!(await saveGameNow(s))) { coopBusy = false; toast('서버 저장에 실패했어요. 잠시 후 다시 시도하세요', true); render(); return; }
+  const r = await Cloud.coopBoss('strike');
+  coopBusy = false; coopAt = Date.now();
+  if (r.error || !r.boss) { toast(r.error ?? '도전하지 못했어요', true); await loadCoop(); return; }
+  coop = r.boss; coopLast = { dealt: r.boss.dealt, killedNow: r.boss.killedNow };
+  s.lamp = (s.lamp ?? 0) + COOP_HIT_COFFINS;
+  saveGame(s);
+  Cloud.logEvent('coopBoss', `피해 ${r.boss.dealt}${r.boss.killedNow ? ' · 막타' : ''} · 남은 체력 ${r.boss.hp}`);
+  render();
+}
+async function coopClaim(week: string) {
+  const s = S;
+  if (!s || coopBusy) return;
+  coopBusy = true; render();
+  const r = await Cloud.coopBoss('claim', week);
+  coopBusy = false;
+  if (r.error || !r.claim) { toast(r.error ?? '보상을 받지 못했어요', true); await loadCoop(); return; }
+  const tier = coopTier(r.claim.rank, r.claim.myDamage, r.claim.total);
+  G.receiveCoopReward(s, tier.reward);
+  await saveGameNow(s);
+  coopGot = { week, label: tier.label, text: supplyRewardText(tier.reward) };
+  Cloud.logEvent('coopBoss', `보상 ${week} · ${tier.label}`);
+  await loadCoop();
+}
+function viewCoop() {
+  if (!coop && !coopBusy && !coopErr) setTimeout(() => loadCoop(), 0);
+  else if (Date.now() - coopAt > 15000 && !coopBusy) setTimeout(() => loadCoop(), 0);
+  const b = coop;
+  const left = b ? Math.max(0, b.limit - b.used) : 0;
+  const dead = !!b && b.hp <= 0;
+  const share = b && b.total ? Math.round((b.myDamage / b.total) * 1000) / 10 : 0;
+  const leaders = (b?.leaders ?? []).map((r, i) => `<li class="${r.is_me ? 'me' : ''}"><span class="rk ${i < 3 ? `top${i + 1}` : ''}">${i + 1}</span><b>${esc(r.name)}</b><span class="small mute">${r.hits}회</span><span class="rv">${fmt(r.damage)}</span></li>`).join('');
+  const claims = (b?.claimable ?? []).map((w) => `<div class="quest ready"><div class="row" style="justify-content:space-between;gap:10px;align-items:center"><b>${w === b!.week ? '이번 주' : '지난주'} 월드보스 처치 보상</b><button class="btn sm" data-a="coopClaim" data-v="${esc(w)}" ${coopBusy ? 'disabled' : ''}>보상 받기</button></div></div>`).join('');
+  const tiers = COOP_TIERS.map((t) => `<li><b>${esc(t.label)}</b> <span class="small mute">${esc(supplyRewardText(t.reward))}</span></li>`).join('');
+  return `<div class="wrap">${backBtn()}<h2>협동 월드보스</h2>
+    ${claims}
+    ${coopGot ? `<div class="panel raidres"><b>보상을 받았어요 · ${esc(coopGot.label)}</b><p class="small">${esc(coopGot.text)}</p></div>` : ''}
+    <div class="panel raidboss"><div class="raidpic">${spriteImg(`mon/${COOP_SPRITE}`, 96) ?? monsterSprite(COOP_SPRITE, { size: 72, boss: true, tags: ['demon'] })}</div>
+      <div class="weekly-info"><h3>${COOP_NAME}</h3>
+      ${b ? `<progress max="${b.maxHp}" value="${b.hp}" aria-label="월드보스 남은 체력"></progress>
+      <p class="small">${dead ? '이번 주 처치 완료!' : `남은 체력 ${fmt(b.hp)} / ${fmt(b.maxHp)}`}</p>` : `<p class="small mute">${coopErr ? esc(coopErr) : '불러오는 중…'}</p>`}
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-a="coopStrike" ${b && left && !dead && !coopBusy ? '' : 'disabled'}>${coopBusy ? '잠시만요…' : dead ? '처치 완료' : `도전 (오늘 ${left}/${b?.limit ?? COOP_DAILY})`}</button><button class="btn ghost sm" data-a="coopRefresh" ${coopBusy ? 'disabled' : ''}>새로고침</button></div></div>
+    </div>
+    ${coopLast ? `<div class="panel raidres"><b>${coopLast.killedNow ? '막타! 월드보스를 쓰러뜨렸어요' : '도전 완료'}</b><p class="small">피해 ${fmt(coopLast.dealt)} · 석관 +${COOP_HIT_COFFINS}개</p></div>` : ''}
+    <div class="panel"><h3 style="margin-top:0">기여 순위 <span class="small mute">내 기여 ${b?.myDamage ? `${fmt(b.myDamage)} · ${share}%` : '없음'}</span></h3>
+      <ol class="ranklist">${leaders || '<p class="mute">아직 아무도 도전하지 않았어요.</p>'}</ol></div>
+    <div class="panel"><h3 style="margin-top:0">처치 보상 <span class="small mute">기여 비율 기준</span></h3><ul class="small" style="margin:0;padding-left:18px">${tiers}</ul></div>
+    <p class="small mute">모든 모험가가 체력 하나를 같이 깎아요. 하루 ${COOP_DAILY}번 도전할 수 있고, 피해는 서버에 저장된 전투력으로 계산해요. 도전할 때마다 석관 ${COOP_HIT_COFFINS}개, 보스가 쓰러지면 참여한 모두가 기여 비율에 따라 보상을 받아요.</p>
+    <p class="small mute">도전 횟수는 매일 오전 4시, 보스는 매주 월요일 오전 4시 초기화 (한국 시간)</p>
+  </div>`;
+}
 async function wbAttack() {
   if (wbBusy) return;
   wbBusy = true; render();
@@ -2284,7 +2354,7 @@ function fbCopyText(list: Cloud.Feedback[]) {
 }
 
 // ───────── 관리자 대시보드 ─────────
-const KIND_NAME: Record<string, string> = { huntProgress: '사냥 층 돌파', huntFarm: '반복 사냥', huntLevel: '캐릭터 레벨업', huntStart: '사냥 시작', huntBoss: '층 보스 도전', weeklyBoss: '일일 보스 결과', characterCreated: '캐릭터 생성', giftClaim: '운영자 선물 수령', petEvolve: '펫 진화', petSell: '펫 정리', idleClaim: '방치 보상', supplyExchange: '다이아 교환', coffinOpen: '석관 개봉', gearEquip: '장비 장착', autoEquip: '자동 장착', growBuy: '골드 성장', skillDraw: '스킬 소환', skillLv: '스킬 강화', skillLevelAll: '일괄 스킬 강화', skillEquip: '스킬 장착', petUse: '펫 동행', supplyClaim: '보급 퀘스트 보상', upgrade: '장비 승급', mail: '우편 보내기', raid4: '4인 레이드', cardOpen: '카드 팩', cardAwaken: '카드 각성', autoRefresh: '자동 교체', autoEnh: '자동 강화', login: '접속', signup: '회원가입', run: '던전', tower: '무한 탑', raid: '레이드', daily: '일일 던전', worldboss: '월드보스', multi: '멀티 던전', hire: '용병 고용', upgradeGuild: '길드 강화', advance: '전직', enhance: '강화', buyEquip: '장비 구매', buyDeal: '상점 구매', train: '훈련', reroll: '특성 재설정', refine: '제련', craft: '세트 제작', buyEgg: '펫 알', petSellLow: '펫 정리', claimQuest: '목표 보상', dailySweep: '소탕', buyStones: '강화석 구매', buyPack: '카드 팩 구매', admin_gift: '관리자 지급', duel: '친구 결투' };
+const KIND_NAME: Record<string, string> = { huntProgress: '사냥 층 돌파', huntFarm: '반복 사냥', huntLevel: '캐릭터 레벨업', huntStart: '사냥 시작', huntBoss: '층 보스 도전', weeklyBoss: '일일 보스 결과', characterCreated: '캐릭터 생성', giftClaim: '운영자 선물 수령', petEvolve: '펫 진화', petSell: '펫 정리', idleClaim: '방치 보상', supplyExchange: '다이아 교환', coffinOpen: '석관 개봉', gearEquip: '장비 장착', autoEquip: '자동 장착', growBuy: '골드 성장', skillDraw: '스킬 소환', skillLv: '스킬 강화', skillLevelAll: '일괄 스킬 강화', skillEquip: '스킬 장착', petUse: '펫 동행', supplyClaim: '보급 퀘스트 보상', coopBoss: '협동 월드보스', upgrade: '장비 승급', mail: '우편 보내기', raid4: '4인 레이드', cardOpen: '카드 팩', cardAwaken: '카드 각성', autoRefresh: '자동 교체', autoEnh: '자동 강화', login: '접속', signup: '회원가입', run: '던전', tower: '무한 탑', raid: '레이드', daily: '일일 던전', worldboss: '월드보스', multi: '멀티 던전', hire: '용병 고용', upgradeGuild: '길드 강화', advance: '전직', enhance: '강화', buyEquip: '장비 구매', buyDeal: '상점 구매', train: '훈련', reroll: '특성 재설정', refine: '제련', craft: '세트 제작', buyEgg: '펫 알', petSellLow: '펫 정리', claimQuest: '목표 보상', dailySweep: '소탕', buyStones: '강화석 구매', buyPack: '카드 팩 구매', admin_gift: '관리자 지급', duel: '친구 결투' };
 let adTab: 'over' | 'users' | 'log' | 'chat' | 'fb' | 'bal' = 'over';
 let adBal: ReturnType<typeof computeBalance> | null = null;
 const BAL_DAYS = 14;
@@ -4165,7 +4235,7 @@ function huntShortcuts(s: G.GameState) {
       ${icon.startsWith('<') ? `<span class="hs-pic" aria-hidden="true">${icon}</span>` : uiIco(icon)}<span>${shortLabel}</span>${reward ? '<i class="sdot" aria-hidden="true"></i>' : ''}</button>`;
   return `<nav class="hunt-shortcuts" aria-label="사냥 바로가기">
     <div>${button('quests', '퀘스트', 'quest', ready)}${button('ach', '업적', 'hero', G.achReadyCount(s) > 0)}${petsReachable(s) ? (() => { const p = G.activePet(s); return button('pets', '펫 우리', p ? petSprite(p.kind, p.grade, { size: 20 }) : itemSprite('egg', { size: 20 }), false, '펫'); })() : ''}${button('notice', '공지', 'book')}${button('giftMail', '우편함', 'menu', giftMailOwner === Cloud.session?.user.id && giftMail.length > 0)}</div>
-    <div>${button('rank', '명예의 전당', 'growth', false, '명예 전당')}${button('weekly', '일일 보스', 'power')}${button('summon', '뽑기', 'coffin')}${button('events', '이벤트', 'quest')}</div>
+    <div>${button('rank', '명예의 전당', 'growth', false, '명예 전당')}${button('weekly', '일일 보스', 'power')}${button('coop', '협동 월드보스', 'dungeon', (coop?.claimable.length ?? 0) > 0, '월드보스')}${button('summon', '뽑기', 'coffin')}${button('events', '이벤트', 'quest')}</div>
   </nav>`;
 }
 function homeBits() {
@@ -4317,7 +4387,7 @@ function renderNow() {
   const body = home ? homeBits()
     : !screenOpen(screen) && !petQuestsOpen ? viewClosed(screen)
     : screen === 'events' ? viewEvents() : screen === 'giftMail' ? viewGiftMail() : screen === 'summon' ? viewSummonHub(S) : screen === 'skillCodex' && me ? viewSkillCodex(me) : screen === 'skillSummon' && me ? viewSkillSummon(S, me) : screen === 'quests' ? viewSupplyQuests() : screen === 'more' ? viewTown() : screen === 'hero' && me ? viewCharModal(me.uid, 'hero') : screen === 'skills' && me ? viewCharModal(me.uid, 'skills') : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
-    : screen === 'shop' ? viewShop() : screen === 'storage' ? viewStorage() : screen === 'training' ? viewTraining() : screen === 'gate' ? viewGate() : screen === 'tower' ? viewTower() : screen === 'admin' ? viewAdmin() : screen === 'notice' ? viewNotice() : screen === 'cards' ? viewCards() : screen === 'rank' ? viewRank() : screen === 'weekly' ? viewWeekly() : screen === 'world' ? viewWorld() : screen === 'multi' ? viewMulti() : screen === 'carddun' ? viewCardDun() : screen === 'duel' ? viewDuel() : screen === 'profile' ? viewProfile() : screen === 'raid4' ? viewRaid4() : screen === 'feedback' ? viewFeedback() : viewResult();
+    : screen === 'shop' ? viewShop() : screen === 'storage' ? viewStorage() : screen === 'training' ? viewTraining() : screen === 'gate' ? viewGate() : screen === 'tower' ? viewTower() : screen === 'admin' ? viewAdmin() : screen === 'notice' ? viewNotice() : screen === 'cards' ? viewCards() : screen === 'rank' ? viewRank() : screen === 'weekly' ? viewWeekly() : screen === 'coop' ? viewCoop() : screen === 'world' ? viewWorld() : screen === 'multi' ? viewMulti() : screen === 'carddun' ? viewCardDun() : screen === 'duel' ? viewDuel() : screen === 'profile' ? viewProfile() : screen === 'raid4' ? viewRaid4() : screen === 'feedback' ? viewFeedback() : viewResult();
     const sh = document.getElementById('shell')!;
     sh.classList.toggle('open', !home); sh.classList.toggle('full', FULL.has(screen));
     document.getElementById('fgw')!.innerHTML = topbar() + (home ? body : `<section class="sheet" id="sheet">${body}</section>`) + tabbar();
@@ -4535,6 +4605,9 @@ app.addEventListener('click', (ev) => {
     case 'friendRemove': Cloud.removeFriend(Number(d.v)).then(async () => { friends = await Cloud.loadFriends(); renderChat(); }); break;
     case 'weeklyStrike': if (Cloud.S2TEST) startPersonalWeeklyRun(); break;
     case 'wbAttack': wbAttack(); break;
+    case 'coopStrike': void coopStrike(); break;
+    case 'coopClaim': void coopClaim(d.v!); break;
+    case 'coopRefresh': coopGot = null; coopLast = null; void loadCoop(); break;
     case 'wbRefresh': loadWB(true); break;
     case 'wbClaim': wbClaim(Number(d.v)); break;
     case 'mMax': mMax = Number(d.v); render(); break;

@@ -190,6 +190,8 @@ export function gachaWeights(lv: number): number[] {
   return GACHA_ODDS[Math.max(0, Math.min(GACHA_ODDS.length - 1, lv - 1))];
 }
 /** 서버 누적 지급량에서 저장된 지급량을 빼서 실패한 저장을 다시 받을 수 있게 한다. */
+/** 시즌 2 협동 월드보스 보상 받기 (서버가 한 번만 내준 것을 세이브에 넣는다) */
+export function receiveCoopReward(s: GameState, r: QuestSupplies) { grantSupplies(s, r); }
 export function receiveWeeklyCoffins(s: GameState, cumulative: number): number {
   const previous = s.weeklyCoffinsEarned ?? 0;
   if (!Number.isSafeInteger(cumulative) || cumulative <= previous) return 0;

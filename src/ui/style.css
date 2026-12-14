@@ -2181,3 +2181,10 @@ button.summon-option:not(:disabled) { cursor:pointer; }
 @media (prefers-reduced-motion:reduce) { .coop-arena *, .coop-arena[data-phase] .coop-fighter-art { animation:none; transition:none; } }
 .coop-impact { position:absolute; top:38%; left:32%; width:48%; aspect-ratio:1; border:3px solid #ffc578; border-radius:50%; box-shadow:0 0 14px #ff914f; animation:coop-impact .44s ease-out both; pointer-events:none; }
 @keyframes coop-impact { from { transform:scale(.25); opacity:1; } to { transform:scale(1.2); opacity:0; } }
+
+.r4-contributions { margin:12px 0 4px; text-align:left; }
+.r4-contributions h3 { margin:0 0 5px; }
+.r4-contributions table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:clamp(10px,3vw,13px); }
+.r4-contributions th,.r4-contributions td { padding:6px 3px; border-bottom:1px solid var(--line); text-align:right; overflow-wrap:anywhere; }
+.r4-contributions th:first-child { text-align:left; width:31%; }
+.r4-contributions .me th { color:var(--gold); }

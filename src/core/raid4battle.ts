@@ -5,8 +5,17 @@ import { R4, R4_BOSSES, R4_ROUNDS, R4_S2, r4S2Hp, type R4BossId, type R4Diff } f
 import { addBuff, applyHpLoss, dealDamage, defRef, eff, endRound, fromCharacter, fromMonster, heal, nameUnique, pickFoe, skillInterrupt, snap, startRound, takeTurn, usableSkills, type BattleContext, type Combatant } from './combat';
 import { SKILLS } from '../data/skills';
 import { Rng } from './rng';
+import { newReport } from './report';
 import { partyMods } from './stats';
 import type { BattleEvent, Character, Modifier, RaidFx } from './types';
+
+export interface R4Contribution {
+  owner: string;
+  name: string;
+  damage: number;
+  healed: number;
+  absorbed: number;
+}
 
 export interface R4Member { owner: string; ownerName: string; char: Character; mods: Modifier[] }
 /** 보스 기준: 1인 전투력 BASE_POWER 파티를 상대로 맞춘 능력치를 난이도 배율(k)로 키움 */
@@ -135,11 +144,19 @@ export class Raid4Battle {
     const seen = new Set<string>();
     for (const c of party) { if (seen.has(c.name)) c.name = `${c.name}(${this.owners[c.id].ownerName})`; seen.add(c.name); }
     this.boss = makeR4Boss(diff, tune, bossId, floor, infF);
-    this.ctx = { rng: new Rng(seed), log: [], party, enemies: [this.boss], round: 0, hasBoss: true, floor: BOSS_FLOOR, maxRounds: R4_ROUNDS, partyHealMult: R4_PRESSURE.heal };
+    this.ctx = { rng: new Rng(seed), log: [], party, enemies: [this.boss], round: 0, hasBoss: true, floor: BOSS_FLOOR, maxRounds: R4_ROUNDS, rep: newReport(party), partyHealMult: R4_PRESSURE.heal };
     const def = R4_BOSSES[bossId];
     this.ctx.log.push({ t: 'wave', floor: 0, wave: 1, enemies: [snap(this.boss)], elite: false, boss: true });
     void def;
     this.nextRound();
+  }
+
+  contributions(): R4Contribution[] {
+    return this.ctx.rep!.members.map((member) => ({
+      owner: this.owners[member.id].owner, name: member.name,
+      damage: Math.round(member.dealt), healed: Math.round(member.healed),
+      absorbed: Math.round(member.absorbedForParty),
+    })).sort((a, b) => b.damage - a.damage);
   }
 
   get def() { return R4_BOSSES[this.bossId]; }

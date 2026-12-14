@@ -89,7 +89,7 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 레벨 100 제한 해제 (전직 단계 상한 유지) | Claude Code | `src/core/character.ts`, `src/core/power.ts`, `src/core/stats.ts`, `src/state/game.ts`, `src/ui/main.ts` | 완료 | `claude/s2-levelcap-1797229796` (#138), main #139 |
 | 시즌 2 성장 스탯 최대 Lv.600 | Claude Code | `src/data/growth.ts`, `src/state/game.ts`, `src/ui/main.ts` | 완료 (#143, #144) | `claude/s2-growth-cap-1797230806` |
 | 시즌 2 퀘스트 보상 고정값 + 골드 비용 초반 할인 | Claude Code | `src/data/questRewards.ts`, `src/state/game.ts`, `src/ui/main.ts`, `AGENTS.md` | 완료 (#145 → season2, #146 공지 20261214081649) | `claude/s2-quest-fixed-1797232011` |
-| 시즌 2 골드 비용 고정 곡선 (누구나 같은 값) | Claude Code | `src/data/costs.ts`, `src/data/growth.ts`, `src/data/items.ts`, `src/state/game.ts`, `src/ui/main.ts`, `AGENTS.md` | 검토 대기 (사용자 확인 후 배포) | `claude/s2-fixed-costs-1797234227` |
+| 시즌 2 골드 비용 고정 곡선 (누구나 같은 값) | Claude Code | `src/data/costs.ts`, `src/data/growth.ts`, `src/data/items.ts`, `src/state/game.ts`, `src/ui/main.ts`, `AGENTS.md` | 완료 (#152 → season2, #153 공지 20261214081652) | `claude/s2-fixed-costs-1797234227` |
 | 시즌 2 보상에서 시즌 1 아이템 빼기 | Claude Code | `src/data/achievements.ts`, `src/state/game.ts`, `src/ui/main.ts`, `src/core/dungeon.ts`, `src/data/daily.ts` | 완료 (배포) | `claude/s2-no-s1-rewards-1797233598` |
 | 시즌 2 강화 +20 · 스타포스 6~10성 · 유물 | Claude Code | `src/data/items.ts`, `src/data/relics.ts`, `src/core/stats.ts`, `src/core/town.ts`, `src/data/daily.ts`, `src/state/game.ts`, `src/ui/main.ts` | 완료 (#143, #144) | `claude/s2-growth-cap-1797230806` |
 | 시즌 2 월드보스 전투 장면 | Codex | 협동 월드보스 도전 재생 및 결과 | 검토 대기 | `codex/s2-world-boss-replay` |

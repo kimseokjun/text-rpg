@@ -11,7 +11,7 @@
   - 강화석 상점(시즌 2에서 닫힘)은 숫자 배율 없이 시즌 1 값.
 - 사냥·방치 골드 배율은 지옥 80층에서 멈춘다(`GOLD_INF_CAP = inf(80)`, `src/core/dungeon.ts` collect·`idleRate`). 악몽·종말도 80층과 같은 골드. 사용자 승인("응 둘 다 해").
 - 시뮬(지금 층에 머물 때 다음 100레벨 구간): 김석준 13분→10분, 000000 4시간→5.4시간. 80층 이상(분당 약 250조): 강화 +20 한 번 15분, 스타포스 ★9 15분·★10 85분, 유물 1회 12초~10분.
-- 검증: typecheck, smoke, build, VITE_S2 build, git diff --check. 배포 안 함(사용자 확인 대기).
+- 검증: typecheck, smoke, build, VITE_S2 build, git diff --check. 배포: #152 → season2 (4ffdf45), #153 공지 20261214081652, 두 배포 success. 보유 골드 회수 안 함.
 
 ## 2026-12-14 · 시즌 2 사냥 지도 (Codex)
 

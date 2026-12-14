@@ -13,7 +13,7 @@
 - 데이터·밸런스는 바꾸지 않았다. 일일 보스·탑·4인 레이드는 엔진이 아직 턴제라 손대지 않았지만 같은 스킬 설명을 써서 거기선 초 표기가 실제와 조금 다를 수 있다. 시즌 1(main)은 그대로.
 - 검증: `npm run typecheck`, `npm run smoke`, `npm run build`(기존 청크 크기 경고), `git diff --check` 통과. 쿨타임 있는 스킬 108개 설명을 뽑아 「턴」과 영어 키가 0개인 것을 확인했다.
 - 같이 고침: 설명에 영어 키(`skillDmg`·`healPower`·`evade` 등)가 나오던 것을 `STAT_KO`에 모든 `ExtraKey` 한글 이름을 넣어 해결. flat 치명타율·회피는 「%p」로 표시. `cleanse` 효과(은빛 사면·정화의 불길·정결의 문장) 설명이 비어 있던 것을 「상태이상이 가장 심한 아군 하나의 … 풀고 최대 HP N% 회복」으로 채웠다. 디버프 수치도 버프와 같은 형식(양수면 +)으로 맞췄다.
-- 게임에 보이는 변경이라 배포할 때 `public.s2_notices` 공지 migration이 필요하다. 배포는 모아서 하기로 해 이번엔 넣지 않았다.
+- 배포: #95를 `claude/season2`에 병합한 뒤, 공지 migration `20261214081626_notice_s2_skill_text.sql`(`public.s2_notices`)만 담은 #96을 main에 병합해 배포했다. Pages·Supabase 두 배포 모두 success, Pages 로그에서 /s2/가 `75727a0`(#95 병합)으로 빌드된 것을 확인했다. 이 환경에서는 github.io에 접속할 수 없어 화면은 직접 보지 못했다.
 
 ## 2026-12-14 · 직업별 소환 카드 추가 확장
 

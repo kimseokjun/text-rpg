@@ -1514,6 +1514,8 @@ export function migrate(raw: any, skillDraw = false): GameState | null {
     if (s.growth) for (const k of Object.keys(s.growth) as GrowthKey[]) { const g = GROWTH_BY_KEY[k]; s.growth[k] = Math.min(g?.max ?? Infinity, (s.growth[k] ?? 0) * GROWTH_SCALE); }
     s.growthV2 = true;
   }
+  // 성장 3차: 최대 Lv.600 (넘는 값은 600으로)
+  if (s.growth) for (const k of Object.keys(s.growth) as GrowthKey[]) { const g = GROWTH_BY_KEY[k]; if (g?.max !== undefined && (s.growth[k] ?? 0) > g.max) s.growth[k] = g.max; }
   syncInf(s);
   for (const c of s.roster) syncSkillSlots(c); // 시즌 2: 스킬 칸 4 → 6
   return s;

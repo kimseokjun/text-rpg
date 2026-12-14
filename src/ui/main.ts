@@ -5,7 +5,7 @@ import { activeSkillSlots, canAdvance, levelCap, skillSlotLimit, syncSkillSlots,
 import { S2_OPEN, screenOpen, contentOf, CONTENT_NAME } from '../data/s2open';
 import { LEGEND_DRAW_LIMIT, SKILL_CARD_BY_ID, SKILL_CARD_ODDS, SKILL_GRADES, passiveCardValue } from '../data/skillCards';
 import { S2_SKILLS, SKILL_KIND_NAME, SKILL_SLOTS, SKILL_SLOT_LEVELS, cdSec } from '../data/s2skills';
-import { GROWTH, growthBandLimit, growthBuy, growthCost, type GrowthKey } from '../data/growth';
+import { GROWTH, GROWTH_MAX, growthBandLimit, growthBuy, growthCost, growthDone, type GrowthKey } from '../data/growth';
 import { mitigation, rowOf, SKILL_LV_STEP } from '../core/combat';
 import { charPower, floorPower, hasHealer, noHealerFactor, partyPower, powerLevel } from '../core/power';
 import type { ExpeditionSettings, FloorResult } from '../core/dungeon';
@@ -1234,11 +1234,12 @@ function viewTraining() {
   return `<div class="wrap growwrap">${backBtn()}
     <div class="ghead"><h2>성장</h2><span class="ggold">${uiIco('gold')}<b>${fmt(s.gold)}</b></span></div>
     <div class="gstep" role="group" aria-label="한 번에 올릴 양">${([1, 10, 100, 0] as const).map((n) => `<button class="${growthStep === n ? 'on' : ''}" data-a="growStep" data-v="${n}" aria-pressed="${growthStep === n}">${n ? `×${n}` : '최대'}</button>`).join('')}</div>
-    <div class="panel growth-band"><div class="row"><b>Lv.${fmt(bandLimit)} 구간</b><span>${finished}/${GROWTH.length} 달성</span></div>
+    ${growthDone(s.growth) ? `<div class="panel growth-band"><div class="row"><b>성장 완료</b><span>${GROWTH.length}/${GROWTH.length}</span></div>
+      <div class="small mute">모든 성장 스탯이 최대 Lv.${GROWTH_MAX}이에요.</div></div>` : `<div class="panel growth-band"><div class="row"><b>Lv.${fmt(bandLimit)} 구간</b><span>${finished}/${GROWTH.length} 달성</span></div>
       <progress max="${GROWTH.length}" value="${finished}" aria-label="성장 구간 달성 스탯 수"></progress>
-      <div class="small mute">남은 레벨 · ${pending.join(' · ')}</div></div>
+      <div class="small mute">남은 레벨 · ${pending.join(' · ')} · 최대 Lv.${GROWTH_MAX}</div></div>`}
     <div class="gcards">${cards}</div>
-    <p class="small mute gtip">꾹 누르면 계속 올라가요 · 올린 스탯은 영원히 남아요</p>
+    <p class="small mute gtip">꾹 누르면 계속 올라가요 · 올린 스탯은 영원히 남아요 · 스탯마다 최대 Lv.${GROWTH_MAX}</p>
   </div>`;
 }
 

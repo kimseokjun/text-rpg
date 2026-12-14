@@ -8,6 +8,7 @@ import { newReport, type Report } from './report';
 import { GIMMICKS, towerBossMult, TOWER_ELITES, TOWER_LEVEL_FLOOR, TOWER_POOL, isTowerBoss, towerBoss, towerGimmick, towerTune } from '../data/tower';
 import { canUseNow, endRound, fromCharacter, fromMonster, nameUnique, runBattle, runBattleSteps, snap, takeTurn, type BattleContext, type Combatant } from './combat';
 import { Rng } from './rng';
+import { TURN_SEC } from '../data/s2skills';
 import { partyMods } from './stats';
 import type { BattleEvent, Character, Equip, Modifier, Rarity } from './types';
 
@@ -94,7 +95,7 @@ export interface FloorResult { floor: number; win: boolean; log: BattleEvent[]; 
 export const FLOOR_BOSS = { hp: 0.9, dmg: 1.1 };
 
 /** 시즌 2 실시간 사냥 설정 (초) */
-export const RT = { heroIv: 0.8, mobIv: 2.2, round: 1.5, maxMobs: 3, spawnIv: 0.8, kills: 20, bossTime: 30, respawn: 2.5, regen: 0.03, walk: 2 };
+export const RT = { heroIv: 0.8, mobIv: 2.2, round: TURN_SEC, maxMobs: 3, spawnIv: 0.8, kills: 20, bossTime: 30, respawn: 2.5, regen: 0.03, walk: 2 };
 /** 석관 얻기 (실시간 사냥): 몹은 확률, 보물 고블린·보스는 확정. 이벤트·던전 보상은 나중에 */
 export const COFFIN = { mobPct: 12, elitePct: 40, goblin: 5, boss: 3 };
 export interface RtState { t: number; ctx: BattleContext; next: Map<Combatant, number>; roundAt: number; spawnAt: number; kills: number; phase: 'mobs' | 'boss' | 'dead'; until: number; signal: 'clear' | 'fail' | null; cursor: number; gone: Map<Combatant, number>; lamp: number; incoming: Map<Combatant, number> }

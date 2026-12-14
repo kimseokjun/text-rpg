@@ -3537,7 +3537,7 @@ function viewSkillCollection(s: G.GameState, c: Character) {
     const { id, level, grade, kind } = card;
     const copies = owned[id];
     const lv = c.skillLv?.[id] ?? 1;
-    const cost = G.skillLvCost(lv);
+    const cost = G.skillLvCost(lv, grade);
     const active = equipped.has(id);
     const ready = G.skillCardReady(c, id);
     const effect = card.kind === 'passive' ? `${card.label} ${card.value > 0 ? '+' : ''}${Number(passiveCardValue(card.value, lv).toFixed(2))}%` : describeSkill(SKILLS[id]);
@@ -3606,7 +3606,7 @@ function viewSkillCodex(c: Character) {
   const owned = c.skillCopies ?? {};
   return `<div class="wrap"><div class="row" style="gap:6px"><button class="btn ghost sm" data-a="go" data-to="skillSummon">← 스킬 소환</button></div>
     <h2>스킬 도감 <span class="small mute">보유 ${pool.filter(({ id }) => owned[id] !== undefined).length}/${pool.length}종</span></h2>
-    <p class="small mute">강화에는 같은 카드가 현재 레벨만큼 필요해요. Lv.1 → 2는 1장, Lv.9 → 10은 9장이에요.</p>
+    <p class="small mute">강화에는 같은 카드가 필요해요. Lv.1 → 10 누적 비용은 ${SKILL_GRADES.map((grade) => `${PET_GRADE_NAME[grade]} ${Array.from({ length: G.SKILL_LV_MAX - 1 }, (_, i) => G.skillLvCost(i + 1, grade)).reduce((total, cost) => total + cost, 0)}장`).join(' · ')}이에요.</p>
     ${(['active', 'passive'] as const).map((kind) => {
       const cards = pool.filter((card) => card.kind === kind);
       return `<details class="panel" ${kind === 'active' ? 'open' : ''}>
@@ -3618,7 +3618,7 @@ function viewSkillCodex(c: Character) {
           return `<article class="skill-card r${card.grade}b">
             <div class="skill-card-art">${skillIcon(card.id)}<span class="small g${card.grade}">${PET_GRADE_NAME[card.grade]}</span></div>
             <b>${esc(card.name)}</b><small>${esc(effect)}</small>
-            <small class="mute">${copies === undefined ? '미보유' : lv >= G.SKILL_LV_MAX ? '최대 레벨' : `Lv.${lv} · 중복 ${fmt(copies)}/${G.skillLvCost(lv)}장`}</small>
+            <small class="mute">${copies === undefined ? '미보유' : lv >= G.SKILL_LV_MAX ? '최대 레벨' : `Lv.${lv} · 중복 ${fmt(copies)}/${G.skillLvCost(lv, card.grade)}장`}</small>
             <small class="mute">사용 조건 · ${card.tier > 1 ? `${card.tier}차 전직 · ` : ''}Lv.${card.level}</small>
           </article>`;
         }).join('')}</div>

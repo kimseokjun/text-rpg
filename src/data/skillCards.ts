@@ -59,6 +59,19 @@ const earlyPassives: Record<BaseJob, [string, Modifier['key'], number, string]> 
   priest: ['등불의 결의', 'healPower', 6, '치유 효과'],
 };
 
+const lowerGradeActives: Record<BaseJob, [string, string, string, string]> = {
+  warrior: ['w_haftStrike', 'w_ironStep', 'w_reapingTurn', 'w_shieldCounter'],
+  mage: ['m_iceChip', 'm_cinderMark', 'm_frostBurst', 'm_prismBurst'],
+  archer: ['a_reedFeint', 'a_barbedPin', 'a_threeFeathers', 'a_brushAmbush'],
+  priest: ['p_altarSpark', 'p_softPrayer', 'p_goldIncense', 'p_silverAbsolution'],
+};
+const lowerGradePassives: Record<BaseJob, Array<[string, Modifier['key'], number, string]>> = {
+  warrior: [['가죽 손잡이', 'atk', 1, '공격력'], ['곧은 자세', 'def', 2, '방어력'], ['후열 돌파', 'defPierce', 2, '방어 무시'], ['무게 중심', 'hp', 4, '최대 HP']],
+  mage: [['재의 기억', 'mag', 1, '마력'], ['투명 마력막', 'res', 2, '마법 저항'], ['서리결', 'skillDmg', 2, '스킬 피해'], ['결정의 공명', 'magTaken', -3, '받는 마법 피해']],
+  archer: [['화살 손질', 'normalDmg', 1, '일반 공격 피해'], ['좁은 보폭', 'agi', 2, '민첩'], ['예리한 추적', 'defPierce', 2, '방어 무시'], ['야간의 눈', 'bossDmg', 4, '보스 피해']],
+  priest: [['순례자의 숨결', 'hp', 1, '최대 HP'], ['은빛 초심', 'healPower', 2, '치유 효과'], ['긴 기도', 'res', 3, '마법 저항'], ['성소의 온기', 'dmgTaken', -3, '받는 피해']],
+};
+
 function buildCatalog(base: BaseJob): SkillCard[] {
   const original = lineUnlocks(base, 5).skills;
   const active: SkillCard[] = original.map(({ skillId: id, level }, i) => {
@@ -96,6 +109,13 @@ function buildCatalog(base: BaseJob): SkillCard[] {
   const [name, stat, value, label] = earlyPassives[base];
   passive.push({ id: `passive_${base}_early_heroic`, name, kind: 'passive', grade: 4,
     tier: 1, level: 1, icon: original[7].skillId, stat, value, label });
+  for (const [i, id] of lowerGradeActives[base].entries()) {
+    const grade = SKILL_GRADES[i];
+    const [name, stat, value, label] = lowerGradePassives[base][i];
+    active.push({ id, name: S2_SKILLS[id].name, kind: 'active', grade, tier: 1, level: 1, icon: original[i * 2].skillId });
+    passive.push({ id: `passive_${base}_early_expand_${grade}`, name, kind: 'passive', grade, tier: 1, level: 1,
+      icon: original[i * 2 + 1].skillId, stat, value, label });
+  }
   return [...active, ...passive].sort((a, b) => a.grade - b.grade);
 }
 

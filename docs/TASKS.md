@@ -57,3 +57,4 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 주간 보스 개인화 및 전투 화면 | Codex | 전투 엔진, 개인 주간 진행 저장, 던전 UI | 검토 대기 | `codex/s2-personal-boss` |
 | 시즌 2 재료 던전 개방과 스킬 소환 화면 분리 | Codex | 일일 던전·스킬·교환 UI | 검토 대기 | `codex/s2-dungeon-summon` |
 | 시즌 2 방치 보상 조정 | Codex | 방치 골드·경험치·강화석 | 검토 대기 | `codex/s2-offline-rewards` |
+| 시즌 2 모바일 사냥 HUD 겹침 | Codex | 목표 안내·스킬 줄·석관 배치 | 검토 대기 | `codex/s2-mobile-hud` |

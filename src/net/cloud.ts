@@ -557,7 +557,7 @@ export function setR4InviteHandler(h: typeof onR4Invite) { onR4Invite = h; }
 export function sendR4Invite(to: string, code: string, diff: string) {
   presCh?.send({ type: 'broadcast', event: 'r4invite', payload: { to, from: username, code, diff } });
 }
-export interface R4Presence { id: string; name: string; host: boolean; ready: boolean; diff?: string; pick?: { uid: string; name: string; jobId: string; level: number; power: number } }
+export interface R4Presence { id: string; name: string; host: boolean; ready: boolean; diff?: string; pick?: { uid: string; name: string; jobId: string; level: number; power: number; floor?: number } }
 export interface R4Channel { send: (event: string, payload: unknown) => void; track: (p: R4Presence) => void; leave: () => void; members: () => R4Presence[] }
 export function joinR4(code: string, onSync: (m: R4Presence[]) => void, onMsg: (event: string, payload: any) => void): R4Channel | null {
   if (!sb || !session) return null;

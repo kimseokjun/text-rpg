@@ -40,7 +40,7 @@ import { GEM_EXCHANGES, supplyRewardText, type SupplyQuestKind } from '../data/q
 import { COOP_DAILY, COOP_HIT_COFFINS, COOP_NAME, COOP_SPRITE, COOP_TIERS, coopTier } from '../data/coopBoss';
 import { CHESTS, dRewardText } from '../data/missions';
 import { ACHS, ACH_CAT, ACH_MAX_PTS, ACH_MS, ACH_REWARD, TITLES, TITLE_BY_ID, achPoints, achReady, unlockedTitles, type AchCat } from '../data/achievements';
-import { R4, R4_BOSSES, R4_DIFFS, ABYSS_DIFFS, R4_MAX, R4_ROUNDS, R4_TURN_SEC, r4BossOfWeek, r4NextBoss, r4Reward, type R4BossId, type R4Diff } from '../data/raid4';
+import { R4, R4_BOSSES, R4_DIFFS, ABYSS_DIFFS, R4_MAX, R4_ROUNDS, R4_TURN_SEC, R4_S2_NEED, R4_S2_UNLOCK, r4BossOfWeek, r4NextBoss, r4S2Floor, r4S2Reward, type R4BossId, type R4Diff } from '../data/raid4';
 import { startDodge, DODGE_SEC, type DodgeRun } from './dodge';
 import { Rng } from '../core/rng';
 import { CARDS, CARD_BY_ID, CARD_SETS, DECK_SIZE, MAX_AWAKEN, PACK_ODDS, SET_BY_ID as CARD_SET_BY_ID, cardEffectText, cardMods } from '../data/cards';
@@ -1159,17 +1159,8 @@ function ticketBtn(id: G.TicketId, label = '') {
 }
 let abyssPick = 0;
 /** 4인 레이드 로비: 헬 위의 심연 1~10단계 */
-function abyssCard(s: G.GameState) {
-  const open = G.abyssOpen(s);
-  if (!open) return `<div class="panel r4d abyss locked"><h3 style="margin:0">🌑 심연</h3><div class="small mute">헬을 한 번 잡으면 열려요. 1~10단계, 단계마다 권장 전투력 +30% · 보상·신화 확률 증가 · 5단계·10단계 칭호</div></div>`;
-  const lv = Math.min(open, abyssPick || open), d = ABYSS_DIFFS[lv - 1], r = r4Reward(d, 1, true);
-  return `<div class="panel r4d abyss"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><h3 style="margin:0">🌑 심연 <span class="small mute">최고 ${s.r4Abyss ?? 0}단계 돌파</span></h3>
-      <div class="abysslv" role="group" aria-label="심연 단계">${ABYSS_DIFFS.map((_, i) => `<button class="${i + 1 === lv ? 'on' : ''}" data-a="abyssPick" data-v="${i + 1}" ${i + 1 > open ? 'disabled' : ''} aria-label="${i + 1}단계">${i + 1 > open ? '🔒' : i + 1}</button>`).join('')}</div></div>
-    <div class="small">${R4[d].name} · 권장 전투력 <b class="cp">1인 ${fmt(R4[d].power)}</b></div>
-    <div class="small mute">처치: 정수 ${r.ess} · 핵 ${r.cores} · 룬석 ${r.runes} · ${fmt(r.gold)}G · 신화 장비 ${R4[d].mythChance}% · 심연 보상은 단계 상관없이 하루 1번</div>
-    <div class="small ${G.r4Claimed(s, d) ? 'mute' : ''}">${G.r4Claimed(s, d) ? '오늘 심연 보상 받음' : '오늘 보상 가능'}</div>
-    <button class="btn sm" data-a="r4Quick" data-v="${d}">⚡ 빠른 매칭</button><button class="btn ghost sm" data-a="r4Create" data-v="${d}">${R4[d].name} 방 만들기</button></div>`;
-}
+/** 시즌 2에는 심연 단계가 없어요 (레이드 층이 파티원 층을 따라감) */
+function abyssCard(_s: G.GameState) { return ''; }
 function viewShop() {
   const s = S!;
   const pots = G.potionsAvailable(s).map((p) => `<div class="item"><div><span class="eico">${potionIcon(p.id)}</span><span class="iname">${esc(p.name)}</span> <span class="small mute">보유 ${s.potions[p.id] ?? 0}</span><div class="istat">${MOD_LABEL[p.mod.key] ?? (p.mod.key === 'goldGain' ? '골드 획득' : p.mod.key)} +${p.mod.value}${p.mod.kind === 'pct' ? '%' : '%p'} · 이번 탐험 동안 파티 전체</div></div><div class="row buyn">${[1, 10, 100].map((n) => `<button class="btn sm ${n > 1 ? 'ghost' : ''}" data-a="buyPotion" data-id="${p.id}" data-n="${n}" ${s.gold < p.price * n ? 'disabled' : ''}>${n > 1 ? `+${n} · ` : ''}${fmt(p.price * n)}G</button>`).join('')}</div></div>`).join('');
@@ -1478,6 +1469,8 @@ interface R4Room {
   choice: { turn: string; owner: string; skills: { skillId: string; name: string; mp: number; ok: boolean; why?: string; interrupt?: number }[]; deadline: number } | null;
   result?: { win: boolean; frac: number; lines: string[]; pending?: boolean }; battle?: Raid4Battle; timer?: number; inBattle: string[]; sawHost?: boolean;
   boss: R4BossId;
+  /** 시즌 2: 이번 전투의 레이드 층 (방장이 시작할 때 정해 알림) */
+  floor?: number;
   /** 시즌 2: AI 동료 (빈자리) */
   ai?: R4Member[];
   /** 빠른 매칭으로 만든 방: 일정 시간 뒤 AI로 채워 자동 출발 */
@@ -1491,9 +1484,16 @@ const myId = () => Cloud.session?.user.id ?? '';
 function r4Track() {
   if (!r4) return;
   const c = r4.pick ? G.byUid(S!, r4.pick) : null;
-  r4.ch.track({ id: myId(), name: Cloud.username, host: r4.host, ready: r4.ready, diff: r4.host ? r4.diff : undefined, pick: c ? { uid: c.uid, name: c.name, jobId: c.jobId, level: c.level, power: charPower(c, G.petPartyMods(S!)) } : undefined });
+  r4.ch.track({ id: myId(), name: Cloud.username, host: r4.host, ready: r4.ready, diff: r4.host ? r4.diff : undefined, pick: c ? { uid: c.uid, name: c.name, jobId: c.jobId, level: c.level, power: charPower(c, G.petPartyMods(S!)), floor: c.inf ?? 1 } : undefined });
 }
+/** 시즌 2: 최고 층 R4_S2_UNLOCK을 깨야 4인 레이드가 열림 */
+const r4Locked = () => (S?.maxFloor ?? 0) < R4_S2_UNLOCK;
+/** 레이드 층: 파티원 도전 층 평균 (아직 캐릭터 정보가 없으면 내 도전 층) */
+const r4RoomFloor = (room: R4Room) => (room.phase === 'battle' && room.floor) || r4S2Floor(room.members.map((m) => m.pick?.floor ?? 0).filter((f) => f > 0).concat(room.members.some((m) => m.pick?.floor) ? [] : [G.maxStartFloor(S!)]));
+/** 내가 받을 보상 (골드는 내 골드 배율) */
+const r4MyReward = (d: R4Diff, frac = 1, win = true) => G.r4RewardText(r4S2Reward(d, frac, win, G.priceMult(S!)));
 function r4Open(code: string, host: boolean, diff: R4Diff = 'normal') {
+  if (r4Locked()) { toast(`4인 레이드는 ${R4_S2_UNLOCK}층을 깨면 열려요`, true); return; }
   if (r4) r4Leave();
   const ch = Cloud.joinR4(code, r4Sync, r4Msg);
   if (!ch) { toast('로그인이 필요해요', true); return; }
@@ -1643,7 +1643,7 @@ function r4Msg(ev: string, p: any) {
   if (ev === 'qc') { if (typeof p?.text === 'string' && R4_QC.includes(p.text)) r4ShowQc({ from: String(p.from ?? ''), name: String(p.name ?? '').slice(0, 20), text: p.text }); return; }
   if (ev === 'char' && r4.host) { r4.chars[p.owner] = p as R4Member; if (screen === 'raid4') render(); }
   else if (ev === 'diff' && !r4.host && R4[p.diff]) { r4.diff = p.diff; if (screen === 'raid4') render(); }
-  else if (ev === 'begin') { r4.phase = 'battle'; r4.log = []; r4.result = undefined; r4.inBattle = p.members; r4.diff = p.diff; if (R4_BOSSES[p.boss as R4BossId]) r4.boss = p.boss; screen = 'raid4'; render(); }
+  else if (ev === 'begin') { r4.phase = 'battle'; r4.log = []; r4.result = undefined; r4.inBattle = p.members; r4.diff = p.diff; if (R4_BOSSES[p.boss as R4BossId]) r4.boss = p.boss; r4.floor = Number.isFinite(p.floor) ? Math.max(1, Math.min(80, Math.round(p.floor))) : undefined; screen = 'raid4'; render(); }
   else if (ev === 'dodge') r4RunDodge(p);
   else if (ev === 'dpos') r4.dodge?.run?.ghost(String(p.from), p);
   else if (ev === 'dres' && r4.host) r4DodgeResult(String(p.from), Number(p.hits));
@@ -1663,12 +1663,17 @@ function r4Start() {
   r4SendChar();
   const missing = ids.filter((id) => !r4!.chars[id]);
   if (missing.length) { toast('파티원 정보를 받는 중이에요. 잠시 후 다시 눌러주세요', true); return; }
-  const mems = [...ids.map((id) => r4!.chars[id]), ...(r4.ai ?? []).slice(0, Math.max(0, 4 - ids.length))];
+  // 빈자리는 AI 동료로 (보스가 4명 기준이라 혼자·둘이서도 4명으로 싸움)
+  if (ids.length + (r4.ai?.length ?? 0) < 4) r4FillAi();
+  const humans = ids.map((id) => r4!.chars[id]);
+  const mems = [...humans, ...(r4.ai ?? []).slice(0, Math.max(0, 4 - ids.length))];
   r4.quick = undefined; lobby?.track(null);
   r4.boss = r4BossOfWeek();
-  r4.battle = new Raid4Battle(mems, r4.diff, (Date.now() % 1e9) | 0, undefined, r4.boss);
+  // 레이드 층 = 사람 파티원 도전 층 평균 (AI 동료는 방장과 같음)
+  r4.floor = r4S2Floor(humans.map((m) => m.char.inf ?? 1));
+  r4.battle = new Raid4Battle(mems, r4.diff, (Date.now() % 1e9) | 0, undefined, r4.boss, r4.floor);
   r4.phase = 'battle'; r4.log = []; r4.result = undefined; r4.inBattle = ids;
-  r4.ch.send('begin', { diff: r4.diff, members: ids, boss: r4.boss });
+  r4.ch.send('begin', { diff: r4.diff, members: ids, boss: r4.boss, floor: r4.floor });
   Cloud.logEvent('raid4', `${R4[r4.diff].name} 시작 · ${r4.members.map((m) => m.name).join(', ')}`);
   r4Pump();
 }
@@ -1783,21 +1788,24 @@ const unitIcon = (u: { jobId?: string; name: string; boss?: boolean; mid?: strin
   }
   return face(spriteImg(`mon/${u.mid ?? 'voidWraith'}`, Math.round(size * 1.8)), false) ?? monsterSprite(u.mid ?? 'voidWraith', { size, tags: ['demon'] });
 };
+/** 난이도 세기: 레이드 층 표준 캐릭터 대비 */
+const r4NeedText = (d: R4Diff) => (R4_S2_NEED[d] ?? 1) === 1 ? '그 층 표준 캐릭터 4명이면 잡는 세기' : `그 층 표준 캐릭터보다 <b>${R4_S2_NEED[d]}배</b> 센 4명이 필요한 세기`;
 function viewRaid4() {
   const s = S!;
   if (!CLOUD || !Cloud.session) return `<div class="wrap">${backBtn()}<h2>4인 레이드</h2><p class="mute">로그인해야 할 수 있어요.</p></div>`;
-  const essLine = `<span class="row" style="gap:6px">${equipSprite('ring', 8, { size: 30, set: 'myth' })}<span>신화의 정수 <b>${s.mythEss ?? 0}</b></span></span>`;
   if (!r4) {
+    const boss = R4_BOSSES[r4BossOfWeek()];
+    if (r4Locked()) return `<div class="wrap">${backBtn()}<h2>4인 레이드 · ${esc(boss.name)}</h2><div class="panel"><p>🔒 <b>${R4_S2_UNLOCK}층</b>을 깨면 열려요. 지금 최고 ${s.maxFloor}층이에요.</p><p class="small mute">최대 4명이 함께 싸우는 보스예요. 빈자리는 AI 동료가 채워서 혼자서도 할 수 있어요.</p></div></div>`;
+    const myFloor = G.maxStartFloor(s);
     return `<div class="wrap">${backBtn()}
-      <h2>4인 레이드 · ${esc(R4_BOSSES[r4BossOfWeek()].name)}</h2>
-      <p class="small mute">이번 주 보스예요 (매주 월요일 오전 4시 교체 · 다음 주: <b>${esc(R4_BOSSES[r4NextBoss()].name)}</b>). 최대 4명이 함께 싸우고, 빈자리는 AI 동료가 채워요. 전투는 <b>전원 자동</b>이에요 (각자 쿨타임마다 스킬). ${R4_ROUNDS}라운드 안에 쓰러뜨려야 해요. 방장 화면이 전투를 진행하니 방장은 끝까지 창을 켜 두세요.</p>
-      <div class="panel row" style="gap:16px;flex-wrap:wrap">${essLine}<span class="small mute">신화의 정수로 제작소에서 <b>신화 세트</b>를 만들어요</span></div>
-      ${s.r4?.date === G.r4TodayKey() && s.r4.done.length ? `<div class="row" style="justify-content:flex-end;margin-bottom:6px">${ticketBtn('r4', '도전권 +1')}</div>` : ''}
-      <div class="r4diffs">${R4_DIFFS.map((d) => { const r = r4Reward(d, 1, true); return `<div class="panel r4d ${d}"><h3 style="margin:0">${R4[d].name}</h3><div class="small">권장 전투력 <b class="cp">1인 ${fmt(R4[d].power)}</b></div>
-        <div class="small mute">처치: 정수 ${r.ess} · 핵 ${r.cores} · 룬석 ${r.runes} · ${fmt(r.gold)}G${R4[d].mythChance ? ` · 신화 장비 ${R4[d].mythChance}%` : ''}</div>
-        <div class="small ${G.r4Claimed(s, d) ? 'mute' : ''}">${G.r4Claimed(s, d) ? '오늘 보상 받음' : s.r4?.date === G.r4TodayKey() && s.r4.done.includes(G.r4SlotOf(d)) ? `도전권으로 한 번 더 가능 (${s.r4.bonus})` : '오늘 보상 가능'}</div>
-        <button class="btn sm" data-a="r4Quick" data-v="${d}">⚡ 빠른 매칭</button><button class="btn ghost sm" data-a="r4Create" data-v="${d}">${R4[d].name} 방 만들기</button></div>`; }).join('')}</div>
-      ${abyssCard(s)}
+      <h2>4인 레이드 · ${esc(boss.name)}</h2>
+      <p class="small mute">이번 주 보스예요 (매주 월요일 오전 4시 교체 · 다음 주: <b>${esc(R4_BOSSES[r4NextBoss()].name)}</b>). 최대 4명이 함께 싸우고, 빈자리는 AI 동료가 채워서 <b>혼자서도</b> 할 수 있어요. 전투는 <b>전원 자동</b>이에요 (각자 쿨타임마다 스킬). ${R4_ROUNDS}라운드 안에 쓰러뜨려야 해요. 방장 화면이 전투를 진행하니 방장은 끝까지 창을 켜 두세요.</p>
+      <div class="panel small">보스 세기는 <b>레이드 층</b>을 따라가요. 레이드 층 = 파티원 도전 층(최고 층+1) 평균 · 내 도전 층 <b>${myFloor}층</b></div>
+      <div class="r4diffs">${R4_DIFFS.map((d) => `<div class="panel r4d ${d}"><h3 style="margin:0">${R4[d].name}</h3><div class="small">${r4NeedText(d)}</div>
+        <div class="small mute">처치: ${esc(r4MyReward(d))}</div>
+        <div class="small ${G.r4Claimed(s, d) ? 'mute' : ''}">${G.r4Claimed(s, d) ? '오늘 보상 받음' : '오늘 보상 가능'}</div>
+        <button class="btn sm" data-a="r4Quick" data-v="${d}">⚡ 빠른 매칭</button><button class="btn ghost sm" data-a="r4Create" data-v="${d}">${R4[d].name} 방 만들기</button></div>`).join('')}</div>
+      <p class="small mute">보상은 난이도마다 하루 1번 (오전 4시 초기화). 골드는 내 도전 층 기준이에요. 실패해도 준 피해만큼 일부(최대 40%)를 받을 수 있어요.</p>
       <form class="panel row" data-form="r4join" style="gap:8px;flex-wrap:wrap"><b>코드로 참가</b><input id="r4code" maxlength="6" placeholder="방 코드 6자리" value="${esc(r4CodeDraft)}" autocomplete="off" style="width:140px;text-transform:uppercase"><button class="btn sm" type="submit">참가</button></form>
     </div>`;
   }
@@ -1811,10 +1819,11 @@ function viewRaid4() {
     const allReady = !!room.pick && room.members.every((m) => m.host || m.ready);
     return `<div class="wrap">${backBtn()}
       <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><h2 style="margin:0">4인 레이드 · ${esc(R4_BOSSES[room.boss].short)} · ${R4[room.diff].name}</h2><span class="row" style="gap:8px"><span>방 코드 <b class="r4code">${esc(room.code)}</b></span><button class="btn ghost sm" data-a="r4Leave">나가기</button></span></div>
-      ${room.result ? `<div class="panel dres ${room.result.win ? 'w' : 'l'}"><b>${room.result.win ? `🏆 ${esc(R4_BOSSES[room.boss].short)} 처치!` : `💀 실패 · ${Math.round(room.result.frac * 100)}% 피해`}</b>${room.result.lines.map((l) => `<div class="small">${esc(l)}</div>`).join('')}${room.result.pending ? (() => { const rw = r4Reward(room.diff, room.result!.frac, false); return `<div class="r4ask" role="alertdialog" aria-label="보상 받기 확인"><div class="small">이번 결과로 받을 수 있는 보상: <b>정수 ${rw.ess} · 핵 ${rw.cores} · 룬석 ${rw.runes} · ${fmt(rw.gold)}G</b> <span class="mute">(실패라 처치 보상의 ${Math.round(Math.min(1, room.result!.frac) * 40)}%)</span></div>
+      ${room.result ? `<div class="panel dres ${room.result.win ? 'w' : 'l'}"><b>${room.result.win ? `🏆 ${esc(R4_BOSSES[room.boss].short)} 처치!` : `💀 실패 · ${Math.round(room.result.frac * 100)}% 피해`}</b>${room.result.lines.map((l) => `<div class="small">${esc(l)}</div>`).join('')}${room.result.pending ? (() => { return `<div class="r4ask" role="alertdialog" aria-label="보상 받기 확인"><div class="small">이번 결과로 받을 수 있는 보상: <b>${esc(r4MyReward(room.diff, room.result!.frac, false))}</b> <span class="mute">(실패라 처치 보상의 ${Math.round(Math.min(1, room.result!.frac) * 40)}%)</span></div>
         <div class="small mute">받으면 오늘 ${esc(R4[room.diff].name)} 기회를 써요. 안 받으면 기회가 남아서 다시 도전할 수 있어요.</div>
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="btn sm" data-a="r4ClaimNow">보상 받기 (오늘 기회 사용)</button><button class="btn ghost sm" data-a="r4ClaimSkip">안 받고 다시 도전</button></div></div>`; })() : ''}</div>` : ''}
-      ${room.host ? `<div class="tabs" role="group" aria-label="난이도" style="margin:10px 0">${R4_DIFFS.map((d) => `<button class="${room.diff === d ? 'on' : ''}" data-a="r4Diff" data-v="${d}">${R4[d].name} · 1인 ${fmt(R4[d].power)}</button>`).join('')}${G.abyssOpen(s) ? `<label class="small" style="margin-left:6px">🌑 심연 <select data-change="r4Abyss"><option value="">-</option>${ABYSS_DIFFS.slice(0, G.abyssOpen(s)).map((d) => `<option value="${d}" ${room.diff === d ? 'selected' : ''}>${R4[d].name} · 1인 ${fmt(R4[d].power)}</option>`).join('')}</select></label>` : ''}</div>` : `<p class="small mute">난이도는 방장이 정해요 · 권장 1인 전투력 ${fmt(R4[room.diff].power)}</p>`}
+      ${room.host ? `<div class="tabs" role="group" aria-label="난이도" style="margin:10px 0">${R4_DIFFS.map((d) => `<button class="${room.diff === d ? 'on' : ''}" data-a="r4Diff" data-v="${d}">${R4[d].name}${(R4_S2_NEED[d] ?? 1) > 1 ? ` · 표준 ×${R4_S2_NEED[d]}` : ''}</button>`).join('')}</div>` : `<p class="small mute">난이도는 방장이 정해요</p>`}
+      <p class="small">레이드 층 <b>${r4RoomFloor(room)}층</b> · ${r4NeedText(room.diff)} <span class="mute">(파티원 도전 층 평균 · 처치하면 ${esc(r4MyReward(room.diff))})</span></p>
       <div class="r4slots">${slots}</div>
       ${room.ai?.length ? `<div class="r4ai small">🤖 AI 동료: ${room.ai.map((a) => esc(a.char.name)).join(', ')}</div>` : ''}
       ${room.host && room.phase === 'lobby' ? `<div class="row small" style="gap:8px;margin-top:6px;align-items:center;flex-wrap:wrap"><button class="btn ghost sm" data-a="r4Ai" ${room.members.length >= 4 ? 'disabled' : ''}>🤖 빈자리 AI로 채우기</button>${room.quick ? `<span class="mute">빠른 매칭 중 · ${Math.max(0, Math.ceil((room.quick - Date.now()) / 1000))}초 뒤 안 차면 AI로 채워 출발</span>` : ''}</div>` : ''}
@@ -4319,7 +4328,7 @@ function huntShortcuts(s: G.GameState) {
       ${icon.startsWith('<') ? `<span class="hs-pic" aria-hidden="true">${icon}</span>` : uiIco(icon)}<span>${shortLabel}</span>${reward ? '<i class="sdot" aria-hidden="true"></i>' : ''}</button>`;
   return `<nav class="hunt-shortcuts" aria-label="사냥 바로가기">
     <div>${button('quests', '퀘스트', 'quest', ready)}${button('ach', '업적', 'hero', G.achReadyCount(s) > 0)}${petsReachable(s) ? (() => { const p = G.activePet(s); return button('pets', '펫 우리', p ? petSprite(p.kind, p.grade, { size: 20 }) : itemSprite('egg', { size: 20 }), false, '펫'); })() : ''}${button('notice', '공지', 'book')}${button('giftMail', '우편함', 'menu', giftMailOwner === Cloud.session?.user.id && giftMail.length > 0)}</div>
-    <div>${button('rank', '명예의 전당', 'growth', false, '명예 전당')}${button('weekly', '일일 보스', 'power')}${button('coop', '협동 월드보스', 'dungeon', (coop?.claimable.length ?? 0) > 0, '월드보스')}${button('summon', '뽑기', 'coffin')}${button('events', '이벤트', 'quest')}</div>
+    <div>${button('rank', '명예의 전당', 'growth', false, '명예 전당')}${button('weekly', '일일 보스', 'power')}${button('coop', '협동 월드보스', 'dungeon', (coop?.claimable.length ?? 0) > 0, '월드보스')}${button('raid4', '4인 레이드', spriteImg(`mon/${R4_BOSSES[r4BossOfWeek()].sprite}`, 20) ?? 'dungeon', false, '레이드')}${button('summon', '뽑기', 'coffin')}${button('events', '이벤트', 'quest')}</div>
   </nav>`;
 }
 function homeBits() {

@@ -99,6 +99,34 @@ export async function saveCloud(state: unknown, day: number, power: number): Pro
   return !error;
 }
 
+export const S2_GIFT_FIELDS = [
+  ['gold', '골드'], ['stones', '강화석'], ['blessings', '축복 주문서'], ['gems', '다이아'],
+  ['skillBooks', '스킬 소환권'], ['petTickets', '펫 소환권'], ['lamp', '석관'],
+] as const;
+export type S2Gift = Partial<Record<typeof S2_GIFT_FIELDS[number][0], number>>;
+export interface S2GiftMail { id: number; note: string; gift: S2Gift; created_at: string }
+export async function loadS2GiftMail(): Promise<S2GiftMail[]> {
+  if (!sb || !session) return [];
+  const { data, error } = await sb.from('s2_gift_mail').select('id,note,gift,created_at')
+    .is('claimed_at', null).order('id', { ascending: false }).limit(50);
+  if (error) throw error;
+  return data as S2GiftMail[];
+}
+export async function sendS2Gift(user: string, note: string, gift: S2Gift): Promise<string | null> {
+  if (!sb || !session) return '로그인이 필요해요';
+  const { error } = await sb.rpc('s2_send_gift', { p_user: user, p_note: note, p_gift: gift });
+  return error?.message ?? null;
+}
+export async function claimS2Gift(id: number): Promise<{ gift?: S2Gift; error?: string }> {
+  const owner = session?.user.id;
+  if (!sb || !owner || s2Loaded?.owner !== owner) return { error: '캐릭터 저장을 먼저 확인해 주세요' };
+  const { data, error } = await sb.rpc('s2_claim_gift', { p_id: id, p_revision: s2Loaded.revision });
+  if (error) return { error: error.message };
+  if (session?.user.id !== owner) return { error: '계정이 변경됐어요' };
+  s2Loaded = { owner, revision: data.revision };
+  return { gift: data.gift };
+}
+
 /** 랭킹 */
 export interface RankRow { username: string; power: number; tower_best: number; raid_best: number; max_floor: number }
 export type RankKind = 'tower_best' | 'power' | 'raid_best';

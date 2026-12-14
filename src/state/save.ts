@@ -1,5 +1,5 @@
 import { migrate, statePower, type GameState } from './game';
-import { CLOUD, S2TEST, initSession, loadCloud, pushRank, saveCloud, session } from '../net/cloud';
+import { CLOUD, S2TEST, claimS2Gift, S2_GIFT_FIELDS, initSession, loadCloud, pushRank, saveCloud, session } from '../net/cloud';
 
 /**
  * 저장: 아티팩트 db(계정별 비공개 문서)가 있으면 거기에, 항상 localStorage에도.
@@ -92,6 +92,7 @@ export async function loadGame(): Promise<GameState | null> {
 }
 
 let cloudTimer = 0;
+let giftClaimActive = false;
 let cloudWrite = Promise.resolve(true);
 function queueCloudSave(s: GameState, json: string, owner: string, rank = false) {
   const power = statePower(s);
@@ -109,7 +110,7 @@ export let cloudStatus: 'idle' | 'saving' | 'saved' | 'error' = 'idle';
 export function saveGame(s: GameState) {
   const json = JSON.stringify(s);
   if (CLOUD) {
-    if (!session) return;
+    if (!session || giftClaimActive) return;
     const owner = session.user.id;
     try { localStorage.setItem(`${LS_KEY}-${owner}`, json); } catch { /* 무시 */ }
     clearTimeout(cloudTimer);
@@ -157,10 +158,33 @@ export async function wipeSave() {
 
 /** 바로 서버에 저장 (서버가 세이브를 읽어야 할 때) */
 export async function saveGameNow(s: GameState): Promise<boolean> {
-  if (!CLOUD || !session) return false;
+  if (!CLOUD || !session || giftClaimActive) return false;
   clearTimeout(cloudTimer);
   const owner = session.user.id;
   const json = JSON.stringify(s);
   try { localStorage.setItem(`${LS_KEY}-${owner}`, json); } catch { /* 무시 */ }
   return queueCloudSave(s, json, owner);
+}
+
+/** 수령 RPC의 저장 버전 갱신과 자동 저장이 서로 덮어쓰지 않게 한다. */
+export async function receiveS2Gift(s: GameState, id: number): Promise<string | null> {
+  if (giftClaimActive || !session) return '잠시 후 다시 시도해 주세요';
+  const owner = session.user.id;
+  const saved = saveGameNow(s);
+  giftClaimActive = true;
+  let applied = false;
+  try {
+    if (!await saved || session?.user.id !== owner) return '저장 상태를 확인할 수 없어요. 새로고침 후 다시 받아 주세요';
+    const result = await claimS2Gift(id);
+    if (!result.gift) return result.error ?? '받기에 실패했어요';
+    const gift = result.gift;
+    for (const [key] of S2_GIFT_FIELDS) s[key] = (s[key] ?? 0) + (gift[key] ?? 0);
+    applied = true;
+    return null;
+  } catch {
+    return '수령 결과를 확인할 수 없어요. 새로고침해 주세요';
+  } finally {
+    giftClaimActive = false;
+    if (applied && session?.user.id === owner) saveGame(s);
+  }
 }

@@ -45,7 +45,7 @@ import { CARDS, CARD_BY_ID, CARD_SETS, DECK_SIZE, MAX_AWAKEN, PACK_ODDS, SET_BY_
 import { CARD_IMAGES, cardHtml } from './cardart';
 import { TOWER_UNLOCK, isTowerBoss, towerBoss, towerGimmick, towerReward } from '../data/tower';
 import * as G from '../state/game';
-import { exportSave, importSave, initRemote, loadGame, remoteReady, saveGame, saveGameNow, wipeSave } from '../state/save';
+import { exportSave, importSave, initRemote, loadGame, remoteReady, receiveS2Gift, saveGame, saveGameNow, wipeSave } from '../state/save';
 import * as Cloud from '../net/cloud';
 import { CLOUD } from '../net/cloud';
 import { townScene } from './art';
@@ -54,7 +54,7 @@ import { PX_OPTIONS, type Layer } from './pxAvatar';
 import { charSprite, avatarSprite, AVATAR_HAIRS, AVATAR_PARTS, AVATAR_SKINS, PART_KO } from './pixel';
 import { equipKind, equipSprite, itemSprite, monsterSprite, petSprite } from './sprites';
 
-type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'weekly' | 'quests' | 'multi' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun' | 'feedback' | 'more' | 'hero' | 'skills' | 'summon' | 'skillSummon' | 'skillCodex';
+type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'weekly' | 'quests' | 'multi' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun' | 'feedback' | 'more' | 'hero' | 'skills' | 'summon' | 'skillSummon' | 'skillCodex' | 'events' | 'giftMail';
 
 let S: G.GameState | null = null;
 let screen: Screen = 'title';
@@ -153,6 +153,7 @@ async function startSocial() {
   touchTimer = window.setInterval(() => Cloud.touch(false), 180000);
   chatMsgs = await Cloud.loadChat();
   friends = await Cloud.loadFriends();
+  if (Cloud.S2TEST) void refreshGiftMail();
   loadMailbox().then(() => { if (mailbox.length) toast(`📮 우편함에 장비 ${mailbox.length}개가 와 있어요 (창고)`); });
   setTimeout(claimLeftovers, 1500);
   Cloud.subscribeChat((m) => {
@@ -2312,6 +2313,13 @@ const bars = (rows: { d: string; n: number }[]) => {
 };
 let adUTab: 'sum' | 'chars' | 'bag' | 'pets' | 'log' | 'manage' = 'sum';
 let adGs: { raw: unknown; gs: G.GameState | null } = { raw: null, gs: null };
+function viewAdminGift() {
+  return `<form class="adgift" data-form="s2gift">
+    <b class="small" style="flex-basis:100%">시즌 2 우편 선물</b>
+    <label class="small" style="flex-basis:100%">메시지 <input name="note" value="운영자 선물" required maxlength="120"></label>
+    ${Cloud.S2_GIFT_FIELDS.map(([key, label]) => `<label class="small">${label}<input type="number" min="0" max="999999999" step="1" name="${key}" value="0" inputmode="numeric"></label>`).join('')}
+    <button class="btn sm" type="submit">우편 보내기</button></form>`;
+}
 function adProfile(sel: Cloud.AdminUser) {
   if (adSave !== adGs.raw) { adGs = { raw: adSave, gs: adSave ? G.migrate(JSON.parse(JSON.stringify(adSave))) : null }; }
   const gs = adGs.gs;
@@ -2357,10 +2365,10 @@ function adProfile(sel: Cloud.AdminUser) {
     body = `<div class="adlog">${adSelEvents.map(evRow).join('') || '<p class="small mute">활동 기록 없음</p>'}</div>`;
   } else {
     body = `<div class="row" style="gap:6px;flex-wrap:wrap;margin:4px 0 10px"><button class="btn ghost sm" data-a="adMute" data-v="${sel.id}">${sel.muted ? '채팅 금지 해제' : '채팅 금지'}</button>${sel.id !== Cloud.session?.user.id ? `<button class="btn ghost sm" data-a="adAdmin" data-v="${sel.id}">${sel.is_admin ? '관리자 해제' : '관리자 지정'}</button>` : ''}</div>
-      <form class="adgift" data-form="adgift"><b class="small" style="flex-basis:100%">재료 지급</b>${[['gold', '골드'], ['stones', '강화석'], ['blessings', '축복'], ['refineStones', '제련석'], ['cores', '핵'], ['scales', '벨리알 파편'], ['runes', '고대 룬석'], ['mythEss', '신화의 정수'], ['cardPacks', '카드 팩']].map(([k, n]) => `<label class="small">${n}<input type="number" min="0" step="1" name="${k}" value="0" inputmode="numeric"></label>`).join('')}<button class="btn sm" type="submit">지급</button></form>
+      ${Cloud.S2TEST ? viewAdminGift() : `<form class="adgift" data-form="adgift"><b class="small" style="flex-basis:100%">재료 지급</b>${[['gold', '골드'], ['stones', '강화석'], ['blessings', '축복'], ['refineStones', '제련석'], ['cores', '핵'], ['scales', '벨리알 파편'], ['runes', '고대 룬석'], ['mythEss', '신화의 정수'], ['cardPacks', '카드 팩']].map(([k, n]) => `<label class="small">${n}<input type="number" min="0" step="1" name="${k}" value="0" inputmode="numeric"></label>`).join('')}<button class="btn sm" type="submit">지급</button></form>`}
       <form class="adgift" data-form="adreset"><b class="small" style="flex-basis:100%">도전 횟수 초기화 <span class="mute">(오늘 것만)</span></b>${[['daily', '일일 던전'], ['raid', '개인 레이드'], ['r4', '4인 레이드'], ['wb', '월드보스']].map(([k, n]) => `<label class="small"><input type="checkbox" name="${k}" checked> ${n}</label>`).join('')}<button class="btn sm" type="submit">초기화</button>
         <span class="small mute" style="flex-basis:100%">파티 던전·무한의 탑은 횟수 제한이 없어요. 월드보스는 입힌 피해·순위를 그대로 두고 횟수만 되돌려요.</span></form>
-      <p class="small mute" style="margin:6px 0 0">지급하면 그 계정 서버 세이브에 바로 더해져요. 접속 중이면 새로고침해야 보여요 (그 전에 저장되면 덮어써짐).</p>`;
+      <p class="small mute" style="margin:6px 0 0">${Cloud.S2TEST ? '유저가 우편함에서 받기를 누르면 재화가 반영돼요.' : '지급하면 그 계정 서버 세이브에 바로 더해져요. 접속 중이면 새로고침해야 보여요 (그 전에 저장되면 덮어써짐).'}</p>`;
   }
   return `<div class="panel addetail">${head}
     <div class="tabs" role="group" aria-label="회원 정보" style="margin:10px 0">${utabs.map(([k, n]) => `<button class="${adUTab === k ? 'on' : ''}" data-a="adUTab" data-v="${k}">${n}</button>`).join('')}</div>
@@ -4050,6 +4058,64 @@ function lampPanel() {
       <button class="lxp" data-a="lampOdds" title="석관 레벨별 등급 확률 보기">${g.lv < G.GACHA_MAX ? `<span>석관 Lv.${g.lv}</span><i><i style="width:${pctW(g.exp, need)}"></i></i><small>${g.exp}/${need} · 확률 ▸</small>` : '<span>최대 · 확률 ▸</span>'}</button>
     </div></section>`;
 }
+let giftMail: Cloud.S2GiftMail[] = [];
+let giftMailOwner: string | undefined;
+let giftMailLoading = false;
+let giftMailError = false;
+let giftMailBusy = false;
+
+async function refreshGiftMail() {
+  const owner = Cloud.session?.user.id;
+  if (!owner) return;
+  if (giftMailLoading && owner === giftMailOwner) return;
+  if (owner !== giftMailOwner) giftMail = [];
+  giftMailOwner = owner;
+  giftMailLoading = true;
+  giftMailError = false;
+  if (screen === 'giftMail') render();
+  try {
+    const rows = await Cloud.loadS2GiftMail();
+    if (Cloud.session?.user.id === owner) giftMail = rows;
+  } catch {
+    if (Cloud.session?.user.id === owner) giftMailError = true;
+  } finally {
+    if (giftMailOwner === owner) {
+      giftMailLoading = false;
+      if (screen === 'giftMail' || screen === 'town') render();
+    }
+  }
+}
+
+function viewGiftMail() {
+  const rows = giftMailOwner === Cloud.session?.user.id ? giftMail : [];
+  return `<div class="wrap">${backBtn()}<div class="row" style="justify-content:space-between"><h2>우편함</h2>
+    <button class="btn ghost sm" data-a="giftMailRefresh" ${giftMailLoading || giftMailBusy ? 'disabled' : ''}>새로고침</button></div>
+    ${giftMailError ? '<p class="mute">우편함을 불러오지 못했어요.</p>' : ''}
+    ${rows.map((mail) => `<article class="panel"><b>${esc(mail.note)}</b>
+      <p class="small mute">운영자 · ${ymd(mail.created_at)}</p>
+      <p>${Cloud.S2_GIFT_FIELDS.map(([key, label]) => mail.gift[key] ? `${label} ${fmt(mail.gift[key]!)}` : '').filter(Boolean).join(' · ')}</p>
+      <button class="btn sm" data-a="giftMailClaim" data-v="${mail.id}" ${giftMailBusy ? 'disabled' : ''}>받기</button>
+    </article>`).join('') || (!giftMailError ? `<p class="mute">${giftMailLoading ? '불러오는 중…' : '받을 우편이 없어요.'}</p>` : '')}
+  </div>`;
+}
+
+async function claimGiftMail(id: number) {
+  if (!S || giftMailBusy) return;
+  giftMailBusy = true;
+  render();
+  try {
+    const error = await receiveS2Gift(S, id);
+    toast(error ?? '운영자 선물을 받았어요', !!error);
+    await refreshGiftMail();
+  } finally {
+    giftMailBusy = false;
+    render();
+  }
+}
+
+function viewEvents() {
+  return `<div class="wrap">${backBtn()}<h2>이벤트</h2><div class="panel"><p class="mute">진행 중인 이벤트가 없어요.</p></div></div>`;
+}
 function huntShortcuts(s: G.GameState) {
   const ready = (['repeat', 'daily', 'weekly'] as const).some((kind) =>
     G.supplyQuestList(s, kind).some((quest) => quest.ready));
@@ -4057,8 +4123,8 @@ function huntShortcuts(s: G.GameState) {
     `<button class="hunt-shortcut" data-a="go" data-to="${to}" aria-label="${label}${reward ? ', 받을 보상 있음' : ''}">
       ${uiIco(icon)}<span>${shortLabel}</span>${reward ? '<i class="sdot" aria-hidden="true"></i>' : ''}</button>`;
   return `<nav class="hunt-shortcuts" aria-label="사냥 바로가기">
-    <div>${button('quests', '퀘스트', 'quest', ready)}${button('ach', '업적', 'hero', G.achReadyCount(s) > 0)}${button('notice', '공지', 'book')}</div>
-    <div>${button('rank', '명예의 전당', 'growth', false, '명예 전당')}${button('weekly', '일일 보스', 'power')}${button('summon', '뽑기', 'coffin')}</div>
+    <div>${button('quests', '퀘스트', 'quest', ready)}${button('ach', '업적', 'hero', G.achReadyCount(s) > 0)}${button('notice', '공지', 'book')}${button('giftMail', '우편함', 'menu', giftMailOwner === Cloud.session?.user.id && giftMail.length > 0)}</div>
+    <div>${button('rank', '명예의 전당', 'growth', false, '명예 전당')}${button('weekly', '일일 보스', 'power')}${button('summon', '뽑기', 'coffin')}${button('events', '이벤트', 'quest')}</div>
   </nav>`;
 }
 function homeBits() {
@@ -4202,7 +4268,7 @@ function renderNow() {
   const petQuestsOpen = screen === 'pets' && Cloud.S2TEST && G.supplyQuestsUnlocked(S);
   const body = home ? homeBits()
     : !screenOpen(screen) && !petQuestsOpen ? viewClosed(screen)
-    : screen === 'summon' ? viewSummonHub(S) : screen === 'skillCodex' && me ? viewSkillCodex(me) : screen === 'skillSummon' && me ? viewSkillSummon(S, me) : screen === 'quests' ? viewSupplyQuests() : screen === 'more' ? viewTown() : screen === 'hero' && me ? viewCharModal(me.uid, 'hero') : screen === 'skills' && me ? viewCharModal(me.uid, 'skills') : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
+    : screen === 'events' ? viewEvents() : screen === 'giftMail' ? viewGiftMail() : screen === 'summon' ? viewSummonHub(S) : screen === 'skillCodex' && me ? viewSkillCodex(me) : screen === 'skillSummon' && me ? viewSkillSummon(S, me) : screen === 'quests' ? viewSupplyQuests() : screen === 'more' ? viewTown() : screen === 'hero' && me ? viewCharModal(me.uid, 'hero') : screen === 'skills' && me ? viewCharModal(me.uid, 'skills') : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
     : screen === 'shop' ? viewShop() : screen === 'storage' ? viewStorage() : screen === 'training' ? viewTraining() : screen === 'gate' ? viewGate() : screen === 'tower' ? viewTower() : screen === 'admin' ? viewAdmin() : screen === 'notice' ? viewNotice() : screen === 'cards' ? viewCards() : screen === 'rank' ? viewRank() : screen === 'weekly' ? viewWeekly() : screen === 'world' ? viewWorld() : screen === 'multi' ? viewMulti() : screen === 'carddun' ? viewCardDun() : screen === 'duel' ? viewDuel() : screen === 'profile' ? viewProfile() : screen === 'raid4' ? viewRaid4() : screen === 'feedback' ? viewFeedback() : viewResult();
     const sh = document.getElementById('shell')!;
     sh.classList.toggle('open', !home); sh.classList.toggle('full', FULL.has(screen));
@@ -4302,6 +4368,7 @@ app.addEventListener('click', (ev) => {
       if (screen === 'gate') gateRegion = null;
       if (screen === 'weekly') void loadWeekly();
       if (screen === 'notice') void loadNoticesNow();
+      if (screen === 'giftMail') void refreshGiftMail();
       if (screen === 'duel') { duelLast = null; loadDuelLog(); }
       if (screen === 'rank' && Cloud.S2TEST) void loadHourlyHall(true);
       render(); window.scrollTo(0, 0); break;
@@ -4492,6 +4559,8 @@ app.addEventListener('click', (ev) => {
     case 'r4Invite': if (r4) { Cloud.sendR4Invite(d.v!, r4.code, r4.diff); toast('초대를 보냈어요'); } break;
     case 'r4InviteJoin': if (r4Invite) { const p = r4Invite; r4Invite = null; renderR4Invite(); r4Open(p.code, false, p.diff as R4Diff); } break;
     case 'r4InviteNo': r4Invite = null; renderR4Invite(); break;
+    case 'giftMailRefresh': void refreshGiftMail(); break;
+    case 'giftMailClaim': void claimGiftMail(Number(d.v)); break;
     case 'mailSend': sendMailItem(d.e!); break;
     case 'mailClaim': claimMails([Number(d.v)]); break;
     case 'mailClaimAll': claimMails(mailbox.map((m) => m.id)); break;
@@ -4653,6 +4722,22 @@ app.addEventListener('submit', (ev) => {
     const n = { id: noticeEdit?.id, kind: String(fd.get('kind')), title: String(fd.get('title') ?? '').trim(), body: String(fd.get('body') ?? ''), pinned: fd.get('pinned') === 'on' };
     if (!n.title) { toast('제목을 넣어주세요', true); return; }
     Cloud.saveNotice(n).then((e) => { if (e) toast(e, true); else { noticeEdit = null; toast(n.id ? '수정했어요' : '공지를 올렸어요'); loadNoticesNow(); } });
+  }
+  if (f.dataset.form === 's2gift' && adSel && Cloud.isAdmin) {
+    ev.preventDefault();
+    const button = f.querySelector<HTMLButtonElement>('button[type=submit]');
+    if (!button || button.disabled) return;
+    const recipient = adSel;
+    const fd = new FormData(f as HTMLFormElement);
+    const note = String(fd.get('note') ?? '').trim();
+    const gift = Object.fromEntries(Cloud.S2_GIFT_FIELDS.map(([k]) => [k, Number(fd.get(k))]).filter(([, value]) => Number(value) > 0));
+    if (!note || !Object.keys(gift).length) { toast('메시지와 보낼 수량을 넣어 주세요', true); return; }
+    button.disabled = true;
+    void Cloud.sendS2Gift(recipient, note, gift).then((error) => {
+      toast(error ?? '시즌 2 우편을 보냈어요', !!error);
+      if (!error) (f as HTMLFormElement).reset();
+      if (!error && recipient === Cloud.session?.user.id) void refreshGiftMail();
+    }).catch(() => toast('우편 발송 결과를 확인할 수 없어요', true)).finally(() => { button.disabled = false; });
   }
   if (f.dataset.form === 'adgift' && adSel) {
     ev.preventDefault();

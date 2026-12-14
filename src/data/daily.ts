@@ -42,7 +42,7 @@ export function dailyReward(d: DailyDef, stage: number, scale: number): DailyLoo
   // 고대 룬석: 모든 일일 던전 공통 (단계가 높을수록 많이)
   const z: DailyLoot = { gold: 0, exp: 0, stones: 0, blessings: 0, refineStones: 0, shards: 0, cores: 0, runes: 1 + Math.floor(stage / 2), books: 0, coffins: 0 };
   switch (d.reward) {
-    case 'books': z.books = 1 + Math.floor((stage - 1) / 3); z.runes = 0; break;
+    case 'books': z.books = 1 + Math.floor(stage / 2); z.runes = 0; break; // 1, 2, 2, 3, 3, 4, 4, 5, 5, 6권
     case 'coffins': z.coffins = stage + 2; z.runes = 0; break;
     case 'gold': z.gold = Math.round(1800 * scale); break;
     case 'refine': z.refineStones = 3 + 2 * stage; z.gold = Math.round(150 * scale); break;

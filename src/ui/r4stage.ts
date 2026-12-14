@@ -259,6 +259,71 @@ function cast(actor: HTMLElement, kind: Kind) {
 // ── 스킬별 이펙트 재료 ──
 function colored(d: HTMLElement, s: FxSpec) { d.style.setProperty('--c1', s.c1); d.style.setProperty('--c2', s.c2); return d; }
 const anim = (d: HTMLElement, kf: Keyframe[], ms: number, easing = 'ease-out') => d.animate(kf, { duration: ms, easing }).finished.then(() => d.remove()).catch(() => d.remove());
+const reduced = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+type Pt = { x: number; y: number };
+/** 잠시 뒤에 그리기. 그때의 무대(FX)를 기억해 두었다가 되돌려 쓴다 */
+function later(ms: number, fn: () => void) {
+  const st = FX;
+  setTimeout(() => {
+    if (!(st ? st.layer : host)?.isConnected) return;
+    const prev = FX; FX = st;
+    try { fn(); } finally { FX = prev; }
+  }, ms);
+}
+/** 날아가는 길에 남는 불티. 휴대폰에서도 가볍게 몇 개만 그린다. lift는 포물선 높이 */
+function trail(s: FxSpec, a: Pt, b: Pt, ms: number, n = 5, lift = 0) {
+  if (reduced()) return;
+  for (let i = 1; i <= n; i++) {
+    const f = i / (n + 1);
+    const x = a.x + (b.x - a.x) * f + (Math.random() * 6 - 3), y = a.y + (b.y - a.y) * f - lift * 4 * f * (1 - f) + (Math.random() * 6 - 3);
+    later(ms * f, () => {
+      const d = colored(fxEl('sk-trail', x, y), s);
+      void anim(d, [{ transform: 'scale(1)', opacity: 0.95 }, { transform: 'scale(.2)', opacity: 0 }], 280);
+    });
+  }
+}
+/** 맞은 자리의 번쩍임과 사방으로 튀는 불티 */
+function hitBurst(s: FxSpec, to: HTMLElement, strong: boolean, many = false) {
+  if (reduced()) return;
+  const c = center(to);
+  const f = colored(fxEl(`sk-flash ${strong ? 'big' : ''}`, c.x, c.y), s);
+  void anim(f, [{ transform: 'scale(.3)', opacity: 1 }, { transform: 'scale(1)', opacity: 0 }], 200);
+  const n = many ? 4 : strong ? 8 : 5;
+  for (let i = 0; i < n; i++) {
+    const deg = (360 / n) * i + Math.random() * 30, r = (strong ? 44 : 30) + Math.random() * 16;
+    const d = colored(fxEl('sk-ember', c.x, c.y), s);
+    d.style.rotate = `${deg}deg`;
+    void anim(d, [{ transform: 'translateX(4px) scaleX(1)', opacity: 1 }, { transform: `translateX(${r}px) scaleX(.3)`, opacity: 0 }], 300 + Math.random() * 140);
+  }
+}
+let joltAt = 0;
+/** 큰 기술·치명타에만 무대를 살짝 흔든다 (자주 겹치지 않게 간격을 둔다) */
+function jolt(strong: boolean) {
+  if (reduced()) return;
+  const now = performance.now();
+  if (now - joltAt < 500) return;
+  joltAt = now;
+  const k = strong ? 4 : 2;
+  const els = [...fxH().querySelectorAll<HTMLElement>('.s2units')];
+  for (const e of els.length ? els : [fxH()]) e.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${k}px,${-k / 2}px)` }, { transform: `translate(${-k}px,${k / 2}px)` }, { transform: `translate(${k / 2}px,0)` }, { transform: 'translate(0,0)' }], { duration: 220 });
+}
+/** 굵은 광선 (촛불 광선, 뇌운 관통처럼 곧게 꿰뚫는 기술) */
+async function beam(s: FxSpec, from: HTMLElement, to: HTMLElement) {
+  const a = center(from), b = center(to);
+  const len = Math.hypot(b.x - a.x, b.y - a.y), ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+  const d = colored(fxEl(`sk-beam ${s.big ? 'big' : ''}`, a.x, a.y), s);
+  d.style.width = `${len + 20}px`;
+  await d.animate([{ transform: `rotate(${ang}deg) scale(0,1)`, opacity: 1 }, { transform: `rotate(${ang}deg) scale(1,1.3)`, opacity: 1, offset: 0.35 }, { transform: `rotate(${ang}deg) scale(1,.2)`, opacity: 0 }], { duration: 360, easing: 'ease-out' }).finished.catch(() => {});
+  d.remove();
+}
+/** 종소리 파문: 겹친 고리가 차례로 퍼진다 */
+function bellRings(s: FxSpec, to: HTMLElement) {
+  const c = center(to);
+  for (let i = 0; i < 3; i++) later(i * 120, () => {
+    const d = colored(fxEl('sk-bell', c.x, c.y), s);
+    void anim(d, [{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.6)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%,-50%) scale(1.7)', opacity: 0 }], 620);
+  });
+}
 function ring(s: FxSpec, to: HTMLElement, size = 1) {
   const c = center(to), d = colored(fxEl('sk-ring', c.x, c.y), s);
   void anim(d, [{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 1 }, { transform: `translate(-50%,-50%) scale(${1.6 * size})`, opacity: 0 }], 600);
@@ -279,6 +344,7 @@ async function streak(s: FxSpec, from: HTMLElement, to: HTMLElement, thick = 4, 
   const len = Math.hypot(b.x - a.x, b.y - a.y), ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
   const d = colored(fxEl('sk-streak', a.x, a.y), s);
   d.style.width = `${len}px`; d.style.height = `${thick}px`; d.style.transform = `rotate(${ang}deg)`;
+  trail(s, a, b, ms * 1.2, thick > 3 ? 5 : 3);
   await d.animate([{ transform: `rotate(${ang}deg) scaleX(0)`, opacity: 1 }, { transform: `rotate(${ang}deg) scaleX(1)`, opacity: 1, offset: 0.6 }, { transform: `rotate(${ang}deg) scaleX(1)`, opacity: 0 }], { duration: ms * 2 }).finished.catch(() => {});
   d.remove();
 }
@@ -286,12 +352,14 @@ async function orb(s: FxSpec, from: HTMLElement, to: HTMLElement, cls = 'sk-orb'
   const a = center(from), b = center(to);
   const d = colored(fxEl(`${cls} ${s.big ? 'big' : ''}`, a.x, a.y), s);
   d.style.setProperty('--ang', `${Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI}deg`);
+  trail(s, { x: a.x, y: a.y - 10 }, b, ms, cls.includes('small') ? 3 : 5, 40);
   await d.animate([{ left: `${a.x}px`, top: `${a.y - 10}px` }, { left: `${(a.x + b.x) / 2}px`, top: `${Math.min(a.y, b.y) - 40}px`, offset: 0.5 }, { left: `${b.x}px`, top: `${b.y}px` }], { duration: ms, easing: 'ease-in' }).finished.catch(() => {});
   d.remove();
 }
 async function fall(s: FxSpec, to: HTMLElement, cls: string, ms = 320) {
   const c = center(to);
   const d = colored(fxEl(`${cls} ${s.big ? 'big' : ''}`, c.x + 60, c.y - 220), s);
+  if (cls !== 'sk-bolt') trail(s, { x: c.x + 60, y: c.y - 220 }, c, ms, 4);
   await d.animate([{ left: `${c.x + 60}px`, top: `${c.y - 220}px`, opacity: 0.6 }, { left: `${c.x}px`, top: `${c.y}px`, opacity: 1 }], { duration: ms, easing: 'ease-in' }).finished.catch(() => {});
   d.remove();
 }
@@ -369,7 +437,7 @@ async function selfFx(s: FxSpec, actor: HTMLElement, fast: boolean) {
   switch (s.style) {
     case 'aura': for (const a of (s.big ? allies : allies)) auraCol(s, a); if (s.icon) iconPop(actor, s.icon); break;
     case 'barrier': for (const a of allies) dome(s, a); if (s.icon) iconPop(actor, s.icon); break;
-    case 'summon': ring(s, actor, 1.4); sparkles(s, actor, 10); if (s.icon) { iconPop(actor, s.icon); setTimeout(() => iconPop(actor, s.icon!), 180); } break;
+    case 'summon': ring(s, actor, 1.4); sparkles(s, actor, 10); if (s.icon) { iconPop(actor, s.icon); later(180, () => iconPop(actor, s.icon!)); } break;
     case 'taunt': ring(s, actor, 1.6); iconPop(actor, s.icon ?? '❗'); actor.querySelector(SPR())?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], { duration: 300 }); break;
   }
   if (!fast) await sleep(320);
@@ -386,12 +454,14 @@ async function areaFx(s: FxSpec, actor: HTMLElement, tos: HTMLElement[], fast: b
     case 'nova': { const a = center(tos[0] ?? actor); const d = colored(fxEl('sk-nova', a.x, a.y), s); await d.animate([{ transform: 'translate(-50%,-50%) scale(.1)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(3.2)', opacity: 0 }], { duration: 550 }).finished.catch(() => {}); d.remove(); break; }
     case 'breath': { const toLeft = center(tos[0] ?? actor).x < center(actor).x; await cone(s, actor, toLeft); break; }
     case 'blizzard': snowfall(s); await sleep(fast ? 0 : 450); break;
+    case 'bell': iconPop(actor, s.icon ?? '🔔'); for (const t of tos) bellRings(s, t); await sleep(fast ? 0 : 260); break;
   }
 }
 /** 단일 대상 스킬: 시전자 → 대상 이동 */
 async function travelFx(s: FxSpec, actor: HTMLElement, to: HTMLElement) {
   switch (s.style) {
-    case 'slash': case 'dark': case 'drain': await lunge(actor, to); break;
+    case 'slash': case 'dark': case 'drain': case 'thrust': case 'cross': await lunge(actor, to); break;
+    case 'beam': await beam(s, actor, to); break;
     case 'orb': await orb(s, actor, to); break;
     case 'shard': await orb(s, actor, to, 'sk-lance', 240); break;
     case 'arrow': await streak(s, actor, to, s.big ? 6 : 3, s.big ? 200 : 130); break;
@@ -404,7 +474,7 @@ async function travelFx(s: FxSpec, actor: HTMLElement, to: HTMLElement) {
   }
 }
 /** 맞은 자리 */
-function impactFx(s: FxSpec, to: HTMLElement, crit: boolean) {
+function impactFx(s: FxSpec, to: HTMLElement, crit: boolean, many = false) {
   switch (s.style) {
     case 'slash': case 'dark': case 'spin': { const c = center(to), d = colored(fxEl(`sk-slash ${s.big ? 'big' : ''}`, c.x, c.y), s); void anim(d, [{ transform: 'translate(-50%,-50%) rotate(-35deg) scaleX(0)', opacity: 1 }, { transform: 'translate(-50%,-50%) rotate(-35deg) scaleX(1)', opacity: 1, offset: 0.5 }, { transform: 'translate(-50%,-50%) rotate(-35deg) scaleX(1)', opacity: 0 }], 320); if (s.big || crit) { const e2 = colored(fxEl(`sk-slash ${s.big ? 'big' : ''}`, c.x, c.y), s); void anim(e2, [{ transform: 'translate(-50%,-50%) rotate(35deg) scaleX(0)', opacity: 1 }, { transform: 'translate(-50%,-50%) rotate(35deg) scaleX(1)', opacity: 1, offset: 0.5 }, { transform: 'translate(-50%,-50%) rotate(35deg) scaleX(1)', opacity: 0 }], 380); } break; }
     case 'orb': case 'meteor': case 'hammer': case 'nova': boom(s, to, s.big ? 1.3 : 1); break;
@@ -418,9 +488,15 @@ function impactFx(s: FxSpec, to: HTMLElement, crit: boolean) {
     case 'drain': boom(s, to, 0.8); break;
     case 'seal': runeCircle(s, to); if (s.icon) iconPop(to, s.icon); break;
     case 'trap': trapSnap(s, to); break;
+    case 'thrust': { const c = center(to), d = colored(fxEl(`sk-thrust ${s.big ? 'big' : ''}`, c.x, c.y), s); void anim(d, [{ transform: 'translate(-130%,-50%) scaleX(.4)', opacity: 0 }, { transform: 'translate(-60%,-50%) scaleX(1)', opacity: 1, offset: 0.4 }, { transform: 'translate(-40%,-50%) scaleX(1.1)', opacity: 0 }], 300); boom(s, to, 0.6); break; }
+    case 'cross': { const c = center(to); for (const [k, deg] of [[0, -40], [1, 40]] as const) later(k * 90, () => { const d = colored(fxEl(`sk-slash ${s.big ? 'big' : ''}`, c.x, c.y), s); void anim(d, [{ transform: `translate(-50%,-50%) rotate(${deg}deg) scaleX(0)`, opacity: 1 }, { transform: `translate(-50%,-50%) rotate(${deg}deg) scaleX(1)`, opacity: 1, offset: 0.5 }, { transform: `translate(-50%,-50%) rotate(${deg}deg) scaleX(1)`, opacity: 0 }], 360); }); boom(s, to, s.big ? 1 : 0.7); break; }
+    case 'beam': boom(s, to, s.big ? 1 : 0.75); ring(s, to, 0.7); break;
+    case 'bell': boom(s, to, 0.7); break;
     default: boom(s, to);
   }
-  if (s.icon && (s.style === 'slash')) iconPop(to, s.icon);
+  if (s.icon && (s.style === 'slash' || s.style === 'thrust' || s.style === 'cross')) iconPop(to, s.icon);
+  if (s.style !== 'trap' && s.style !== 'seal' && s.style !== 'poison') hitBurst(s, to, !!s.big || crit, many);
+  if (crit || s.big) jolt(crit);
 }
 /** 흡혈: 대상 → 시전자로 붉은 흐름 */
 function drainBack(s: FxSpec, from: HTMLElement, to: HTMLElement) { void orb(s, from, to, 'sk-orb small', 380); }
@@ -440,8 +516,9 @@ export async function stageSkillFx(st: FxStage, skill: string, actor: HTMLElemen
     if (o.heal || spec.style === 'heal') { for (const t of targets) { ring(spec, t, spec.big ? 1.2 : 0.8); sparkles(spec, t, spec.big ? 10 : 6); } if (spec.icon) iconPop(actor, spec.icon); return; }
     if (!targets.length) return;
     if (AREA[spec.style]) await areaFx(spec, actor, targets, !!o.fast);
+    else if (targets.length > 1) await Promise.all(targets.slice(0, 6).map((t, i) => sleep(i * 50).then(() => travelFx(spec, actor, t))));
     else await travelFx(spec, actor, targets[0]);
-    for (const t of targets) impactFx(spec, t, !!o.crit);
+    for (const t of targets) impactFx(spec, t, !!o.crit, targets.length > 2);
     if (spec.style === 'drain') drainBack(spec, targets[0], actor);
   } finally { FX = null; }
 }

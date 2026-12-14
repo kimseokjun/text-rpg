@@ -989,6 +989,16 @@ kbd{font-family:inherit;font-size:.85em;padding:0 4px;border:1px solid #ffffff40
 .fx.sk-hammer{width:44px;height:44px;margin:-44px 0 0 -22px;background:linear-gradient(180deg,var(--c1),var(--c2));clip-path:polygon(0 0,100% 0,100% 45%,60% 45%,60% 100%,40% 100%,40% 45%,0 45%);filter:drop-shadow(0 0 10px var(--c2))}
 .fx.sk-slash{width:100px;height:5px;background:linear-gradient(90deg,transparent,var(--c1),var(--c2),transparent);box-shadow:0 0 12px var(--c2);border-radius:3px}
 .fx.sk-slash.big{width:150px;height:7px}
+/* 시즌 2 이펙트 보강: 꼬리 불티, 타격 번쩍임, 찌르기, 광선, 종소리 */
+.fx.sk-trail{width:6px;height:6px;margin:-3px 0 0 -3px;background:var(--c1);box-shadow:0 0 6px var(--c2),0 0 2px #fff;image-rendering:pixelated}
+.fx.sk-flash{width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:radial-gradient(circle,#fff 0,#fff 22%,var(--c1) 40%,transparent 66%);mix-blend-mode:screen}
+.fx.sk-flash.big{width:70px;height:70px;margin:-35px 0 0 -35px}
+.fx.sk-ember{width:12px;height:3px;margin:-1.5px 0 0 -6px;background:linear-gradient(90deg,var(--c2),#fff);box-shadow:0 0 5px var(--c2)}
+.fx.sk-thrust{width:90px;height:8px;clip-path:polygon(0 30%,78% 30%,78% 0,100% 50%,78% 100%,78% 70%,0 70%);background:linear-gradient(90deg,transparent,var(--c2) 40%,var(--c1) 85%,#fff);filter:drop-shadow(0 0 6px var(--c2))}
+.fx.sk-thrust.big{width:120px;height:11px}
+.fx.sk-beam{height:10px;margin-top:-5px;transform-origin:left center;border-radius:5px;background:linear-gradient(180deg,var(--c2),#fff 40%,#fff 60%,var(--c2));box-shadow:0 0 12px var(--c2),0 0 24px var(--c2)}
+.fx.sk-beam.big{height:16px;margin-top:-8px}
+.fx.sk-bell{width:90px;height:90px;border-radius:50%;border:4px double var(--c2);box-shadow:0 0 16px var(--c2),inset 0 0 12px var(--c1)}
 @media (prefers-reduced-motion:reduce){.fx[class*="sk-"]{display:none}}
 #dretreat{margin-bottom:8px}
 #dretreat[hidden]{display:none}

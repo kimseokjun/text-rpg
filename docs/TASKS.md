@@ -72,3 +72,4 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 채팅 말풍선 세로 깨짐 | Claude Code | `src/ui/style.css` | 완료 | `claude/s2-chat-bubble-179722159331155` |
 | 시즌 2 던전 몬스터 날아가기·바로가기 숨김·결과 창 | Claude Code | `src/ui/main.ts`, `src/ui/style.css` | 완료 | `claude/s2-dungeon-result-179722221816690` |
 | 시즌 2 새 장비 바로 비교 창·던전 배속/귀환 버튼 제거 | Claude Code | `src/ui/main.ts` | 완료 | `claude/s2-equip-direct-179722264510270` |
+| 시즌 2 스킬 이펙트 48종·연출 보강 | Claude Code | `src/ui/skillfx.ts`, `src/ui/r4stage.ts`, `src/ui/style.css` | 검토 대기 | `claude/s2-skill-fx-179722321722880` (배포 전 확인) |

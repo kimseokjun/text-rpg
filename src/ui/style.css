@@ -2139,3 +2139,14 @@ button.summon-option:not(:disabled) { cursor:pointer; }
 @media (prefers-reduced-motion:reduce){.s2pet>*{animation:none}}
 .hunt-shortcut .hs-pic{width:20px;height:20px;line-height:0;display:grid;place-items:center}
 .hunt-shortcut .hs-pic>*{max-width:20px;max-height:20px}
+
+/* 시즌 2 층 돌파 알림: 전투 화면 위쪽에 떠올랐다 사라짐, 터치 통과 */
+.s2floorpop{position:absolute;left:50%;top:16%;transform:translateX(-50%);z-index:6;pointer-events:none;display:grid;gap:2px;justify-items:center;text-align:center;padding:6px 16px;border-radius:8px;background:linear-gradient(90deg,#14101c00,#14101ccc 20%,#14101ccc 80%,#14101c00);color:#ffe7a8;text-shadow:0 0 10px #ffd95e66;animation:s2floorpop 3.2s ease-out forwards;max-width:92%}
+.s2floorpop b{font-family:"Hahmlet",serif;font-size:clamp(16px,4.2vw,22px)}
+.s2floorpop span{font-size:12px;color:#f3e6cf}
+@keyframes s2floorpop{0%{opacity:0;transform:translate(-50%,8px)}10%{opacity:1;transform:translate(-50%,0)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-10px)}}
+@media (prefers-reduced-motion:reduce){.s2floorpop{animation:none}}
+
+/* 스킬 관리: 카드마다 설명, 고른 칸의 스킬 설명 */
+.skill-card .skdesc{display:block;font-size:11px;line-height:1.35;color:var(--muted,#c9b9a6);text-align:left;margin:2px 0}
+.skill-sel-desc{margin:8px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);line-height:1.45}

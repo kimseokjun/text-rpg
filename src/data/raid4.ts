@@ -33,19 +33,19 @@ export const R4_S2_OFFSET: Record<string, number> = { normal: 10, hard: 5, hell:
 export const r4S2Floor = (floors: number[], diff: string) => Math.max(1, Math.min(220, Math.max(1, ...floors) - (R4_S2_OFFSET[diff] ?? 0)));
 /** 보스 세기 (그 층 표준 캐릭터 대비 필요한 전투력 배율) */
 export const R4_S2_NEED: Record<string, number> = { normal: 1, hard: 2, hell: 4 };
-/** 하루 보상 (난이도마다 1번). 골드는 × 내 골드 배율(도전 층) · 실패는 준 피해 비율 × 40% */
+/** 하루 보상 (난이도마다 1번). 고정값, 골드 없음 · 실패는 준 피해 비율 × 40% */
 export const R4_S2_REWARD: Record<string, QuestSupplies> = {
-  normal: { gold: 6000, coffins: 20, skillBooks: 20, gems: 200 },
-  hard: { gold: 10000, coffins: 60, skillBooks: 60, gems: 500, petTickets: 1 },
-  hell: { gold: 16000, coffins: 100, skillBooks: 100, gems: 1000, petTickets: 2 },
+  normal: { coffins: 20, skillBooks: 20, gems: 200 },
+  hard: { coffins: 60, skillBooks: 60, gems: 500, petTickets: 1 },
+  hell: { coffins: 100, skillBooks: 100, gems: 1000, petTickets: 2 },
 };
 /** 골드 표시: 1만 이상은 만·억·조·경 */
 export const r4Gold = (n: number) => { const U: [number, string][] = [[1e32, '구'], [1e28, '양'], [1e24, '자'], [1e20, '해'], [1e16, '경'], [1e12, '조'], [1e8, '억'], [1e4, '만']]; const u = U.find(([v]) => n >= v); if (!u) return Math.round(n).toLocaleString('ko-KR'); const x = n / u[0]; return `${x >= 100 ? Math.round(x).toLocaleString('ko-KR') : x.toFixed(x >= 10 ? 1 : 2).replace(/\.?0+$/, '')}${u[1]}`; };
-export function r4S2Reward(d: R4Diff, frac: number, win: boolean, goldMult: number): QuestSupplies {
+export function r4S2Reward(d: R4Diff, frac: number, win: boolean): QuestSupplies {
   const f = win ? 1 : 0.4 * Math.min(1, frac);
   const base = R4_S2_REWARD[d] ?? R4_S2_REWARD.normal;
   const r: QuestSupplies = {};
-  for (const [k, v] of Object.entries(base) as [keyof QuestSupplies, number][]) { const n = Math.floor(v * f * (k === 'gold' ? goldMult : 1)); if (n > 0) r[k] = n; }
+  for (const [k, v] of Object.entries(base) as [keyof QuestSupplies, number][]) { const n = Math.floor(v * f); if (n > 0) r[k] = n; }
   return r;
 }
 export const R4_ROUNDS = 20;

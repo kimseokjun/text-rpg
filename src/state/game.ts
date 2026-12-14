@@ -365,6 +365,19 @@ export const huntNext = (s: GameState) => { const t = curTier(s); return t ? Mat
 export const ladderNow = (s: GameState) => { const p = topProgress(s); return p.t ? ladderOf(p.t, Math.min(tierFloors(p.t), p.n + 1)) : maxStartFloor(s); };
 /** 골드 값 배율 (성장·강화·강화석): 캐릭터 배율과 같게 → 몹 골드와 함께 커짐 */
 export const priceMult = (s: GameState) => inf(infFloorOf(s));
+/** 골드 보상(퀘스트·층 돌파·레이드)을 없앤 만큼 비용을 줄이는 배율. 보상 골드가 수입에서 차지하던 몫(실제 계정 기록)만큼 뺀다:
+ *  ~10층 35% · 15층 25% · 20층 18% · 30층 10% · 40층 6% · 50층 3.5% · 60층 1.5% · 70층부터 0% */
+export const COST_EASE: [number, number][] = [[10, 0.65], [15, 0.75], [20, 0.82], [30, 0.9], [40, 0.94], [50, 0.965], [60, 0.985], [70, 1]];
+export function costEase(f: number) {
+  if (f <= COST_EASE[0][0]) return COST_EASE[0][1];
+  for (let i = 1; i < COST_EASE.length; i++) {
+    const [b, vb] = COST_EASE[i], [a, va] = COST_EASE[i - 1];
+    if (f <= b) return va + ((vb - va) * (f - a)) / (b - a);
+  }
+  return 1;
+}
+/** 골드 비용 배율 (성장·강화·승급·스타포스·유물·강화석): 숫자 배율 × 초반 할인 */
+export const costMult = (s: GameState) => priceMult(s) * costEase(infFloorOf(s));
 export const partyChars = (s: GameState) => s.party.map((u) => byUid(s, u)).filter(Boolean) as Character[];
 /** 시작 가능한 층: 1 ~ (클리어한 최고 층 + 1) */
 export const maxStartFloor = (s: GameState) => Math.min(MAX_FLOOR, s.maxFloor + 1);
@@ -531,7 +544,7 @@ export const petPartyMods = (s: GameState) => [...petMods(activePet(s)), ...card
 // ───────── 시즌 2 유물 ─────────
 /** 성장 스탯 6종을 모두 최대로 올리면 열림 */
 export const relicsOpen = (s: GameState) => growthDone(s.growth);
-export const relicDrawCost = (s: GameState, n = 1) => Math.round(RELIC_DRAW_GOLD * priceMult(s)) * n;
+export const relicDrawCost = (s: GameState, n = 1) => Math.round(RELIC_DRAW_GOLD * costMult(s)) * n;
 export interface RelicPull { id: string; lv: number; isNew: boolean; refund: number }
 export function drawRelics(s: GameState, n: number): Result & { pulls?: RelicPull[] } {
   if (!relicsOpen(s)) return fail('성장 스탯 6종을 모두 최대로 올리면 열려요');
@@ -865,7 +878,7 @@ export function enhanceEquip(s: GameState, equipUid: string, useBlessing: boolea
   if (!f) return fail('장비를 찾을 수 없습니다');
   if (!f.owner) return fail('강화는 칸에 붙어요 · 끼고 있는 장비에서 강화하세요');
   if (f.e.enhance >= ENHANCE_MAX) return fail('이미 최대 강화입니다');
-  const cost = enhanceCost(f.e.enhance + 1, priceMult(s));
+  const cost = enhanceCost(f.e.enhance + 1, costMult(s));
   if (s.stones < cost.stone) return fail('강화석이 부족합니다');
   if (s.gold < cost.gold) return fail('골드가 부족합니다');
   if (useBlessing && s.blessings < 1) return fail('축복 주문서가 없습니다');
@@ -890,7 +903,7 @@ export function autoEnhance(s: GameState, equipUid: string, target: number, useB
   const start = f.e.enhance;
   let tries = 0, stones = 0, gold = 0, bless = 0, stop = '';
   while (f.e.enhance < target && tries < 500) {
-    const cost = enhanceCost(f.e.enhance + 1, priceMult(s));
+    const cost = enhanceCost(f.e.enhance + 1, costMult(s));
     const ub = useBlessing && s.blessings > 0;
     if (s.stones < cost.stone) { stop = '강화석 부족'; break; }
     if (s.gold < cost.gold) { stop = '골드 부족'; break; }
@@ -994,7 +1007,7 @@ export function buyPack(s: GameState, n: number): Result {
   return { ok: true, msg: `신비 카드 팩 ${k}개 구매 (카드 보관함에서 개봉)` };
 }
 
-export const stonePrice = (s: GameState) => Math.round((80 + 40 * shopTier(s) * shopTier(s)) * priceMult(s));
+export const stonePrice = (s: GameState) => Math.round((80 + 40 * shopTier(s) * shopTier(s)) * costMult(s));
 export function buyStones(s: GameState, n: number): Result {
   const k = Math.min(n, s.stoneStock);
   if (k <= 0) return fail('오늘 강화석은 다 팔렸어요. 탐험에서 돌아오면 다시 들어와요');
@@ -1015,7 +1028,7 @@ export function buyGrowth(s: GameState, key: GrowthKey, want: number): Result {
   if (g.max !== undefined && lv >= g.max) return fail('이미 최대 레벨이에요');
   const limit = growthBandLimit(s.growth);
   if (lv >= limit) return fail(`다른 성장 스탯을 Lv.${limit}까지 올리면 다음 구간이 열려요`);
-  const { n, cost } = growthBuy(g, lv, want, s.gold, priceMult(s), limit);
+  const { n, cost } = growthBuy(g, lv, want, s.gold, costMult(s), limit);
   if (!n) return fail('골드가 부족합니다');
   s.gold -= cost;
   s.growth = { ...s.growth, [key]: lv + n };
@@ -1335,19 +1348,19 @@ const REASON: Record<string, string> = {
 };
 
 // ───────── 시즌 2 자동 사냥 ─────────
-/** 시즌 2 층 첫 돌파 보상 (보석과 별도): 매 층 골드·석관, 5층(지역 보스)마다 스킬·펫 소환권, 10층마다 다이아·석관 더 */
+/** 시즌 2 층 첫 돌파 보상 (보석과 별도): 매 층 석관, 5층(지역 보스)마다 스킬·펫 소환권, 10층마다 다이아·석관 더.
+ *  보상은 고정값이다. 골드(배율)는 넣지 않는다 (AGENTS.md 보상 규칙). */
 export function floorClearReward(f: number): QuestSupplies {
-  const r: QuestSupplies = { gold: Math.round(1500 * inf(f)), coffins: 2 };
+  const r: QuestSupplies = { coffins: 2 };
   if (f % 5 === 0) { r.skillBooks = 5; r.petTickets = 1; }
   if (f % 10 === 0) { r.gems = 100; r.coffins! += 8; r.petTickets = 2; }
   return r;
 }
-/** 악몽·종말 n층 첫 클리어: 지옥 보상 × 단계 배율 (골드는 지금 숫자 배율 기준) */
-export function tierFloorReward(t: number, n: number, s: GameState): QuestSupplies {
+/** 악몽·종말 n층 첫 클리어: 지옥 보상 × 단계 배율 (고정값, 골드 없음) */
+export function tierFloorReward(t: number, n: number, _s?: GameState): QuestSupplies {
   const r = floorClearReward(n), k = TIER_REWARD[t] ?? 1;
   const out: QuestSupplies = {};
   for (const key of Object.keys(r) as (keyof QuestSupplies)[]) out[key] = (r[key] ?? 0) * k;
-  out.gold = Math.round(1500 * priceMult(s) * k);
   return out;
 }
 /** 지금 단계 바꾸기 (열린 단계만) */
@@ -1654,13 +1667,13 @@ export const questProgress = (s: GameState, season2 = false) => {
   const q = currentQuest(s);
   return { n: q ? open.indexOf(q) + 1 : open.length, total: open.length };
 };
-/** 목표 골드 보상은 숫자 배율만큼 (받을 때 기준) */
-export const questReward = (s: GameState, r: QuestReward): QuestReward => (r.gold ? { ...r, gold: Math.round(r.gold * priceMult(s)) } : r);
+/** 목표 골드 보상: 시즌 1은 숫자 배율만큼, 시즌 2 가이드는 고정값 (모두 같은 보상) */
+export const questReward = (s: GameState, r: QuestReward, season2 = false): QuestReward => (r.gold && !season2 ? { ...r, gold: Math.round(r.gold * priceMult(s)) } : r);
 export function claimQuest(s: GameState, season2 = false): Result {
   const q = currentQuest(s, season2);
   if (!q) return fail('모든 목표를 달성했어요');
   if (!q.done(questView(s))) return fail('아직 달성하지 않았어요');
-  const r = questReward(s, q.reward);
+  const r = questReward(s, q.reward, season2);
   s.gold += r.gold ?? 0; s.stones += r.stones ?? 0; s.blessings += r.blessings ?? 0; s.refineStones += r.refineStones ?? 0; s.cores += r.cores ?? 0;
   let extra = '';
   if (r.egg) { const p = addPet(s, hatch(rngOf(s), r.egg as Grade)); extra = ` · ${PET_GRADE_NAME[p.grade]} ${PET_BY_ID[p.kind].name} 부화!`; }
@@ -1698,8 +1711,7 @@ export function supplyQuestList(s: GameState, kind: SupplyQuestKind, now = Date.
     const baseline = (repeat ? state.repeat.used[quest.key] : state[kind].baseline[quest.key]) ?? 0;
     const done = Math.min(quest.need, Math.max(0, (s.cnt?.[quest.key] ?? 0) - baseline));
     const claimed = !repeat && state[kind].claimed.includes(quest.id);
-    const reward = { ...quest.reward };
-    if (reward.gold) reward.gold = Math.round(reward.gold * priceMult(s));
+    const reward = { ...quest.reward }; // 고정 보상 (배율 없음)
     return { ...quest, reward, done, claimed, ready: done >= quest.need && !claimed };
   });
 }
@@ -1845,8 +1857,8 @@ export function claimR4(s: GameState, diff: R4Diff, frac: number, win: boolean, 
   if (s.r4?.date !== r4Today()) s.r4 = { date: r4Today(), done: [] };
   if (!s.r4!.done.includes(r4Slot(diff))) s.r4!.done.push(r4Slot(diff));
 
-  // 시즌 2 재화: 골드는 내 골드 배율(도전 층)만큼
-  const r = r4S2Reward(diff, frac, win, priceMult(s));
+  // 시즌 2 재화: 고정값 (골드 없음)
+  const r = r4S2Reward(diff, frac, win);
   grantSupplies(s, r);
   const lines = [`${win ? '처치 보상' : `도전 보상 (${Math.round(frac * 100)}%)`}: ${r4RewardText(r)}`];
   news(s, `4인 레이드 ${R4[diff].name} ${win ? '처치!' : '도전'} — ${lines[0]}`);
@@ -1972,7 +1984,7 @@ export function upgradeTarget(e: Equip) {
 }
 export const upgradeCost = (e: Equip, s?: GameState) => {
   const n = upgradeTarget(e); if (!n) return null;
-  const pm = s ? priceMult(s) : 1;
+  const pm = s ? costMult(s) : 1;
   if (n.sf) return { gold: Math.round(SF_GOLD[n.star] * pm), stones: 0, refine: SF_REFINE[n.star] };
   const t = Math.min(7, EQUIP_BY_ID[e.baseId].tier + n.star);
   return { gold: Math.round(equipPrice(t, e.rarity) * 0.5 * pm), stones: 8 * t, refine: 0 };

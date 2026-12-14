@@ -566,7 +566,7 @@ function questPanel() {
   }
   if (!q) return `<div class="quest done"><b>🏆 모든 목표 달성!</b> <span class="small mute">이제 무한 탑 기록과 레이드에 도전하세요.</span></div>`;
   const ok = q.done(G.questView(s));
-  return `<div class="quest slim ${Cloud.S2TEST ? 's2-guide' : ''} ${ok ? 'ready' : ''}" title="${esc(q.hint ?? '')}"><span class="small mute">목표 ${qp.n}/${qp.total}</span><b>${ok ? '✔ ' : ''}${esc(q.title)}</b><span class="small mute qrw">${esc(rewardText(G.questReward(s, q.reward)))}</span>
+  return `<div class="quest slim ${Cloud.S2TEST ? 's2-guide' : ''} ${ok ? 'ready' : ''}" title="${esc(q.hint ?? '')}"><span class="small mute">목표 ${qp.n}/${qp.total}</span><b>${ok ? '✔ ' : ''}${esc(q.title)}</b><span class="small mute qrw">${esc(rewardText(G.questReward(s, q.reward, Cloud.S2TEST)))}</span>
     ${ok ? `<button class="btn sm guide-action" data-a="claimQuest">보상 받기</button>` : q.route ? `<button class="btn sm ghost guide-action" data-a="guideRoute" data-v="${q.route}">이동</button>` : ''}</div>`;
 }
 let supplyTab: SupplyQuestKind | 'exchange' = 'repeat';
@@ -726,7 +726,7 @@ function refineCtl(e: Equip) {
 /** 강화 정보 한 줄 + 버튼 */
 function enhanceCtl(e: Equip) {
   if (e.enhance >= ENHANCE_MAX) return `<div class="ectl"><span class="small mute">최대 강화</span>${upgradeRow(e)}</div>`;
-  const cost = enhanceCost(e.enhance + 1, G.priceMult(S!));
+  const cost = enhanceCost(e.enhance + 1, G.costMult(S!));
   const rate = enhanceRate(e, useBlessing);
   return `<div class="ectl"><span class="small mute">+${e.enhance}→+${e.enhance + 1} · 성공 <b class="${rate >= 50 ? 'okt' : rate >= 25 ? 'closet' : 'lowt'}">${rate}%</b> · 강화석 ${cost.stone} · ${fmt(cost.gold)}G${e.failStack ? ` · 천장 +${e.failStack * enhancePity(e.enhance)}%p` : ''}</span>
     <span class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-a="enhance" data-e="${esc(e.uid)}">강화</button>${[5, 10, 15, 20].filter((t) => e.enhance < t).slice(0, 2).map((t) => `<button class="btn ghost sm" data-a="autoEnh" data-e="${esc(e.uid)}" data-v="${t}" title="성공할 때까지 자동으로 강화 (재료가 떨어지면 멈춤)">+${t}까지</button>`).join('')}</span>${upgradeRow(e)}</div>`;
@@ -1221,7 +1221,7 @@ const growIco = (k: GrowthKey) => `<span class="gico g-${k}"><img src="./sprites
 function viewTraining() {
   const s = S!;
   const want = growthStep || 1e9;
-  const pm = G.priceMult(s);
+  const pm = G.priceMult(s), cm = G.costMult(s);
   const bandLimit = growthBandLimit(s.growth);
   const pending = GROWTH.flatMap((g) => {
     const remaining = Math.min(g.max ?? bandLimit, bandLimit) - (s.growth?.[g.key] ?? 0);
@@ -1232,8 +1232,8 @@ function viewTraining() {
     const lv = s.growth?.[g.key] ?? 0;
     const maxed = g.max !== undefined && lv >= g.max;
     const locked = !maxed && lv >= bandLimit;
-    const b = growthBuy(g, lv, want, s.gold, pm, bandLimit);
-    const next = growthCost(g, lv, pm);
+    const b = growthBuy(g, lv, want, s.gold, cm, bandLimit);
+    const next = growthCost(g, lv, cm);
     const flat = g.key === 'atk' || g.key === 'hp' || g.key === 'def';
     const val = (x: number) => { if (!flat) return `${(x * g.per).toFixed(g.per < 0.1 ? 2 : 1)}%`; const v = x * g.per * pm; return v < 100 && v % 1 ? v.toFixed(1) : fmt(v); };
     const step = Math.max(1, b.n);
@@ -1507,8 +1507,8 @@ const r4Locked = () => (S?.maxFloor ?? 0) < R4_S2_UNLOCK;
 const r4RoomFloor = (room: R4Room) => (room.phase === 'battle' && room.floor) || r4S2Floor(room.members.map((m) => m.pick?.floor ?? 0).filter((f) => f > 0).concat(room.members.some((m) => m.pick?.floor) ? [] : [G.ladderNow(S!)]), room.diff);
 /** 레이드 층 이름: 지옥은 「27층」, 악몽·종말은 「악몽 3층」 */
 const r4FloorName = (l: number) => { const p = fromLadder(l); return p.t ? tierLabel(p.t, p.n) : `${p.n}층`; };
-/** 내가 받을 보상 (골드는 내 골드 배율) */
-const r4MyReward = (d: R4Diff, frac = 1, win = true) => G.r4RewardText(r4S2Reward(d, frac, win, G.priceMult(S!)));
+/** 내가 받을 보상 (고정값) */
+const r4MyReward = (d: R4Diff, frac = 1, win = true) => G.r4RewardText(r4S2Reward(d, frac, win));
 function r4Open(code: string, host: boolean, diff: R4Diff = 'normal') {
   if (r4Locked()) { toast(`4인 레이드는 ${R4_S2_UNLOCK}층을 깨면 열려요`, true); return; }
   if (r4) r4Leave();
@@ -1835,7 +1835,7 @@ function viewRaid4() {
         <div class="small mute">처치: ${esc(r4MyReward(d))}</div>
         <div class="small ${G.r4Claimed(s, d) ? 'mute' : ''}">${G.r4Claimed(s, d) ? '오늘 보상 받음' : '오늘 보상 가능'}</div>
         <button class="btn sm" data-a="r4Quick" data-v="${d}">⚡ 빠른 매칭</button><button class="btn ghost sm" data-a="r4Create" data-v="${d}">${R4[d].name} 방 만들기</button></div>`).join('')}</div>
-      <p class="small mute">보상은 난이도마다 하루 1번 (오전 4시 초기화). 골드는 내 도전 층 기준이에요. 실패해도 준 피해만큼 일부(최대 40%)를 받을 수 있어요.</p>
+      <p class="small mute">보상은 난이도마다 하루 1번 (오전 4시 초기화). 보상은 모두 같은 고정값이에요. 실패해도 준 피해만큼 일부(최대 40%)를 받을 수 있어요.</p>
       <form class="panel row" data-form="r4join" style="gap:8px;flex-wrap:wrap"><b>코드로 참가</b><input id="r4code" maxlength="6" placeholder="방 코드 6자리" value="${esc(r4CodeDraft)}" autocomplete="off" style="width:140px;text-transform:uppercase"><button class="btn sm" type="submit">참가</button></form>
     </div>`;
   }
@@ -4501,7 +4501,7 @@ const TABS: [Screen, string, string, Screen[]][] = [
 function tabDot(to: Screen, s: G.GameState, me: Character | null) {
   if (!me) return false;
   if (to === 'hero') return canAdvance(me);
-  if (to === 'training') return GROWTH.some((g) => growthBuy(g, s.growth?.[g.key] ?? 0, 1, s.gold, G.priceMult(s), growthBandLimit(s.growth)).n > 0);
+  if (to === 'training') return GROWTH.some((g) => growthBuy(g, s.growth?.[g.key] ?? 0, 1, s.gold, G.costMult(s), growthBandLimit(s.growth)).n > 0);
   if (to === 'skills') return unlockedSkills(me).some((id) => S2_SKILLS[id] && G.canLevelSkill(s, me, id))
     || (!!me.skillCopies && (s.skillBooks ?? 0) > 0);
   if (to === 'gate' || to === 'daily') return DAILIES.some((d) => G.dailyOpen(s, d) && G.dailyLeft(s, d.id) > 0);

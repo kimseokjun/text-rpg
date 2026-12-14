@@ -2092,3 +2092,6 @@ button.summon-option:not(:disabled) { cursor:pointer; }
 .summon-option small { margin-top:3px; color:var(--ui-muted); }
 .summon-option .ui-ico { width:28px; height:28px; }
 .summon-option:disabled,.summon-locked { opacity:.7; }
+
+.summon-level b { color:var(--ui-text); }
+.summon-level progress { accent-color:#74b8eb; }

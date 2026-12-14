@@ -971,6 +971,15 @@ export function buyGrowth(s: GameState, key: GrowthKey, want: number): Result {
 export const SKILL_LV_MAX = 10;
 /** lv → lv+1에 드는 스킬 책 */
 export const skillLvCost = (lv: number) => lv;
+/** 누적 소환 횟수로 뽑기 레벨을 계산한다. 기존 세이브의 기록도 반영한다. */
+const SUMMON_LEVEL_START = [0, 10, 30, 60, 100, 150, 210, 280, 360, 450];
+export function summonLevel(s: GameState, kind: 'skill' | 'pet') {
+  const count = s.cnt?.[kind === 'skill' ? 'skillDraw' : 'petDraw'] ?? 0;
+  const next = SUMMON_LEVEL_START.findIndex((start) => start > count);
+  if (next < 0) return { level: SUMMON_LEVEL_START.length, progress: 0, goal: 0 };
+  const start = SUMMON_LEVEL_START[next - 1];
+  return { level: next, progress: count - start, goal: SUMMON_LEVEL_START[next] - start };
+}
 export const SKILL_DRAW_PITY = 5;
 export const skillDrawPool = (c: Character) => SKILL_CARDS[JOBS[c.jobId].base];
 

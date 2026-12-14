@@ -9,7 +9,8 @@
 - `huntShortcuts`: 업적 옆에 「펫」 바로가기 추가(동행 펫 도트, 없으면 알). 펫 콘텐츠가 열렸거나 길잡이 퀘스트를 끝냈을 때만(`petsReachable`, 기존 메뉴 조건과 같음).
 - 창고는 보류: 시즌 2 일일 던전(사냥 제외)에서 장비가 떨어져 가방(`s.inventory`)에 쌓이고, 판매·분해·일괄 분해와 친구 우편 장비 받기가 창고에만 있다. 사용자 결정: 창고는 그대로 둔다(12-14).
 - 메뉴 닫기 버튼: 스크린샷의 「✕ 닫기」(왼쪽 위)는 이전 버전 화면이다. 배포된 `77c2bc6`에는 「✕ 닫기」 문구가 없고 오른쪽 위 ✕(`back xrow`)다. 새로고침하면 바뀐 버튼이 보인다.
-- 검증: `npm run typecheck`, `npm run smoke`, `npm run build`, `VITE_S2=1 npm run build`, `git diff --check` 통과. 화면은 직접 못 봄. 배포 안 함.
+- 검증: `npm run typecheck`, `npm run smoke`, `npm run build`, `VITE_S2=1 npm run build`, `git diff --check` 통과. 화면은 직접 못 봄.
+- 배포: 사용자 요청으로 `claude/season2` 병합 후 S2 공지 migration `20261214081636_notice_s2_menu_cleanup.sql`을 `main`에 병합.
 
 ## 2026-12-14 · 시즌 2 채팅 포커스·닫기 버튼 위치·동행 펫 (Claude Code)
 

@@ -566,7 +566,7 @@ function questPanel() {
   }
   if (!q) return `<div class="quest done"><b>🏆 모든 목표 달성!</b> <span class="small mute">이제 무한 탑 기록과 레이드에 도전하세요.</span></div>`;
   const ok = q.done(G.questView(s));
-  return `<div class="quest slim ${Cloud.S2TEST ? 's2-guide' : ''} ${ok ? 'ready' : ''}" title="${esc(q.hint ?? '')}"><span class="small mute">목표 ${qp.n}/${qp.total}</span><b>${ok ? '✔ ' : ''}${esc(q.title)}</b><span class="small mute qrw">${esc(rewardText(G.questReward(s, q.reward)))}</span>
+  return `<div class="quest slim ${Cloud.S2TEST ? 's2-guide' : ''} ${ok ? 'ready' : ''}" title="${esc(q.hint ?? '')}"><span class="small mute">목표 ${qp.n}/${qp.total}</span><b>${ok ? '✔ ' : ''}${esc(q.title)}</b><span class="small mute qrw">${esc(rewardText(G.questReward(s, q.reward, Cloud.S2TEST)))}</span>
     ${ok ? `<button class="btn sm guide-action" data-a="claimQuest">보상 받기</button>` : q.route ? `<button class="btn sm ghost guide-action" data-a="guideRoute" data-v="${q.route}">이동</button>` : ''}</div>`;
 }
 let supplyTab: SupplyQuestKind | 'exchange' = 'repeat';

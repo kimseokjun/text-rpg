@@ -1654,13 +1654,13 @@ export const questProgress = (s: GameState, season2 = false) => {
   const q = currentQuest(s);
   return { n: q ? open.indexOf(q) + 1 : open.length, total: open.length };
 };
-/** 목표 골드 보상은 숫자 배율만큼 (받을 때 기준) */
-export const questReward = (s: GameState, r: QuestReward): QuestReward => (r.gold ? { ...r, gold: Math.round(r.gold * priceMult(s)) } : r);
+/** 목표 골드 보상: 시즌 1은 숫자 배율만큼, 시즌 2 가이드는 고정값 (모두 같은 보상) */
+export const questReward = (s: GameState, r: QuestReward, season2 = false): QuestReward => (r.gold && !season2 ? { ...r, gold: Math.round(r.gold * priceMult(s)) } : r);
 export function claimQuest(s: GameState, season2 = false): Result {
   const q = currentQuest(s, season2);
   if (!q) return fail('모든 목표를 달성했어요');
   if (!q.done(questView(s))) return fail('아직 달성하지 않았어요');
-  const r = questReward(s, q.reward);
+  const r = questReward(s, q.reward, season2);
   s.gold += r.gold ?? 0; s.stones += r.stones ?? 0; s.blessings += r.blessings ?? 0; s.refineStones += r.refineStones ?? 0; s.cores += r.cores ?? 0;
   let extra = '';
   if (r.egg) { const p = addPet(s, hatch(rngOf(s), r.egg as Grade)); extra = ` · ${PET_GRADE_NAME[p.grade]} ${PET_BY_ID[p.kind].name} 부화!`; }
@@ -1698,8 +1698,7 @@ export function supplyQuestList(s: GameState, kind: SupplyQuestKind, now = Date.
     const baseline = (repeat ? state.repeat.used[quest.key] : state[kind].baseline[quest.key]) ?? 0;
     const done = Math.min(quest.need, Math.max(0, (s.cnt?.[quest.key] ?? 0) - baseline));
     const claimed = !repeat && state[kind].claimed.includes(quest.id);
-    const reward = { ...quest.reward };
-    if (reward.gold) reward.gold = Math.round(reward.gold * priceMult(s));
+    const reward = { ...quest.reward }; // 고정 보상 (배율 없음)
     return { ...quest, reward, done, claimed, ready: done >= quest.need && !claimed };
   });
 }

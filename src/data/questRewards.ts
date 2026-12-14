@@ -14,18 +14,19 @@ export interface SupplyQuest {
   need: number;
   reward: QuestSupplies;
 }
+/** 시즌 2 반복·일일·주간 퀘스트 보상은 고정값이다. 숫자 배율(priceMult)을 곱하지 않는다. 모두 같은 퀘에 같은 보상. */
 export const REPEAT_QUESTS: SupplyQuest[] = [
   { id: 'hunt100', title: '몬스터 잡기', key: 'huntKill', need: 100, reward: { skillBooks: 10 } },
   { id: 'skill10', title: '스킬 뽑기', key: 'skillDraw', need: 10, reward: { petTickets: 10 } },
-  { id: 'pet10', title: '펫 뽑기', key: 'petDraw', need: 10, reward: { gold: 2000, coffins: 5, gems: 100, blessings: 1 } },
+  { id: 'pet10', title: '펫 뽑기', key: 'petDraw', need: 10, reward: { coffins: 5, gems: 100 } },
 ];
 export const DAILY_QUESTS: SupplyQuest[] = [
-  { id: 'hunt', title: '사냥터 몬스터 처치', key: 'huntKill', need: 60, reward: { gold: 1500, coffins: 3 } },
+  { id: 'hunt', title: '사냥터 몬스터 처치', key: 'huntKill', need: 60, reward: { coffins: 3 } },
   { id: 'growth', title: '성장 스탯 레벨 올리기', key: 'growth', need: 10, reward: { gems: 20, stones: 4 } },
   { id: 'dungeons', title: '일일 던전 클리어 또는 소탕', key: 'dailyClear', need: 2, reward: { skillBooks: 3, blessings: 1 } },
 ];
 export const WEEKLY_QUESTS: SupplyQuest[] = [
-  { id: 'hunt', title: '사냥터 몬스터 처치', key: 'huntKill', need: 600, reward: { gold: 12000, coffins: 10, petTickets: 1 } },
+  { id: 'hunt', title: '사냥터 몬스터 처치', key: 'huntKill', need: 600, reward: { coffins: 10, petTickets: 1 } },
   { id: 'growth', title: '성장 스탯 레벨 올리기', key: 'growth', need: 60, reward: { gems: 60, blessings: 3, stones: 15 } },
   { id: 'dungeons', title: '일일 던전 클리어 또는 소탕', key: 'dailyClear', need: 12, reward: { skillBooks: 10, petTickets: 2 } },
 ];

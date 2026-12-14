@@ -2,6 +2,14 @@
 
 작업 완료 시 최신 항목을 위에 추가한다. 날짜, 담당, 기준 커밋, 브랜치 또는 PR, 변경 사항, 검증 명령과 결과, 다음 작업을 남긴다. 실패하거나 실행하지 못한 검증에는 이유를 적는다.
 
+## 2026-12-14 · 시즌 2 성장 스탯 최대 Lv.600 (Claude Code)
+
+- 브랜치 `claude/s2-growth-cap-1797230806` (배포 전, 사용자 확인 대기). 사용자 결정: 성장 스탯은 600에서 끝내고 다른 성장 요소(장비 20강 각성)로 넘어간다.
+- `src/data/growth.ts`: `GROWTH_MAX = 600`, 6종 모두 `max` 600 (치명 1500·회피 1000이던 것도 600). `growthBandLimit`은 600을 넘지 않음, `growthDone` 추가.
+- `src/state/game.ts` `migrate`: 600 넘는 값은 600으로 (현재 넘는 유저 없음).
+- `src/ui/main.ts` 성장 화면: 다 찍으면 「성장 완료」 패널, 안내 문구에 최대 Lv.600.
+- 검증: `npm run typecheck`, `npm run smoke`, `npm run build`, `VITE_S2=1 npm run build`, `git diff --check` 통과. 1등 계정 재현: 회피 536 → 600에서 멈춤, 공격·치명 추가 구매는 「이미 최대 레벨이에요」, 세이브의 치명 900 → 600.
+
 ## 2026-12-14 · 시즌 2 4인 레이드 층을 최고 파티원 기준으로 (Claude Code)
 
 - 브랜치 `claude/s2-raid-maxfloor-1797230261` (배포됨: #138, main #139).

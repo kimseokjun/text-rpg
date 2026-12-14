@@ -88,7 +88,14 @@ const fmt = (n: number) => {
 const stars = (g: number) => `<span class="stars g${g}">${'★'.repeat(g)}</span>`;
 const pctW = (a: number, b: number) => `${Math.max(0, Math.min(100, (a / Math.max(1, b)) * 100)).toFixed(1)}%`;
 
+/** 시즌 2: 정보·보상 알림은 띄우지 않는다(화면을 가려 터치가 끊김). 실패 알림(bad)과 say()로 띄운 확인 알림만 남긴다 */
 function toast(text: string, bad = false, equipment = false) {
+  if (Cloud.S2TEST && !bad) return;
+  showToast(text, bad, equipment);
+}
+/** 버튼을 누른 결과를 화면에서 달리 알 수 없을 때만 쓰는 확인 알림 (시즌 2에서도 뜸) */
+function say(text: string) { showToast(text, false, false); }
+function showToast(text: string, bad: boolean, equipment: boolean) {
   toastMsg = { text, bad, equipment };
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => { toastMsg = null; renderToast(); }, Math.max(2600, text.length * 70));
@@ -265,7 +272,7 @@ async function submitChat() {
 async function submitFriend() {
   const v = (document.getElementById('friendIn') as HTMLInputElement)?.value ?? '';
   const err = await Cloud.requestFriend(v);
-  if (err) { friendDraft = v; toast(err, true); } else { friendDraft = ''; toast('친구 요청을 보냈어요'); friends = await Cloud.loadFriends(); }
+  if (err) { friendDraft = v; toast(err, true); } else { friendDraft = ''; say('친구 요청을 보냈어요'); friends = await Cloud.loadFriends(); }
   renderChat();
 }
 
@@ -2267,7 +2274,7 @@ async function submitFeedback(f: HTMLFormElement) {
   fbBusy = false;
   if (err) { toast(err, true); render(); return; }
   fbCat = '';
-  toast('개선 요청을 보냈어요. 고마워요!');
+  say('개선 요청을 보냈어요. 고마워요!');
   await fbLoad(false);
 }
 /** 관리자: 새 요청을 글로 복사 (Claude에게 붙여넣어 처리) */
@@ -4457,8 +4464,8 @@ app.addEventListener('click', (ev) => {
     case 'forgeJob': forgeJob = d.v as BaseJob; render(); break;
     case 'buyEgg': commit(G.buyEggs(s!, Number(d.n ?? 1), Cloud.S2TEST)); break;
     case 'fbCat': fbCat = d.v as Cloud.FeedbackCat; render(); break;
-    case 'balCopy': { const t = adBal?.text ?? ''; void navigator.clipboard?.writeText(t).then(() => toast('밸런스 통계를 복사했어요'), () => { window.prompt('복사해서 붙여넣으세요', t); }); break; }
-    case 'fbCopy': { const t = fbCopyText(adFb.filter((f) => f.status === 'new')); void navigator.clipboard?.writeText(t).then(() => toast('새 요청을 복사했어요'), () => { window.prompt('복사해서 붙여넣으세요', t); }); break; }
+    case 'balCopy': { const t = adBal?.text ?? ''; void navigator.clipboard?.writeText(t).then(() => say('밸런스 통계를 복사했어요'), () => { window.prompt('복사해서 붙여넣으세요', t); }); break; }
+    case 'fbCopy': { const t = fbCopyText(adFb.filter((f) => f.status === 'new')); void navigator.clipboard?.writeText(t).then(() => say('새 요청을 복사했어요'), () => { window.prompt('복사해서 붙여넣으세요', t); }); break; }
     case 'potTable': {
       potTab.open = true; potTab.uid = d.e ?? '';
       const e = d.e ? G.findEquip(s!, d.e)?.e ?? null : null;
@@ -4509,7 +4516,7 @@ app.addEventListener('click', (ev) => {
     case 'rankRefresh': if (Cloud.S2TEST) void loadHourlyHall(true); else void loadRanks(true); break;
     case 'chatToggle': chatOpen = !chatOpen; if (chatOpen && chatTab === 'chat') chatUnread = 0; renderChat(); break;
     case 'chatTab': chatTab = d.v as 'chat' | 'friends' | 'online'; if (chatTab === 'chat') chatUnread = 0; renderChat(); break;
-    case 'friendAdd': Cloud.requestFriend(d.v!).then(async (e) => { if (e) toast(e, true); else { toast('친구 요청을 보냈어요'); friends = await Cloud.loadFriends(); renderChat(); } }); break;
+    case 'friendAdd': Cloud.requestFriend(d.v!).then(async (e) => { if (e) toast(e, true); else { say('친구 요청을 보냈어요'); friends = await Cloud.loadFriends(); renderChat(); } }); break;
     case 'friendAccept': Cloud.acceptFriend(Number(d.v)).then(async () => { friends = await Cloud.loadFriends(); renderChat(); toast('친구가 됐어요'); }); break;
     case 'friendRemove': Cloud.removeFriend(Number(d.v)).then(async () => { friends = await Cloud.loadFriends(); renderChat(); }); break;
     case 'weeklyStrike': if (Cloud.S2TEST) startPersonalWeeklyRun(); break;
@@ -4534,7 +4541,7 @@ app.addEventListener('click', (ev) => {
     case 'mKick': if (myRoom) Cloud.kickMember(myRoom, d.v!).then(() => refreshRoom()); break;
     case 'mDelete': Cloud.deleteRoom(d.v!).then(() => { toast('방을 삭제했어요'); refreshRooms(); }); break;
     case 'mSpeed': if (myRoom) Cloud.setRoomSpeed(myRoom, Number(d.v)).then(() => refreshRoom()); break;
-    case 'mInvite': if (myRoom && roomSt) { Cloud.sendInvite(d.v!, myRoom, roomSt.room.floor); toast('초대를 보냈어요'); } break;
+    case 'mInvite': if (myRoom && roomSt) { Cloud.sendInvite(d.v!, myRoom, roomSt.room.floor); say('초대를 보냈어요'); } break;
     case 'mInviteJoin': (async () => { invitePending = null; renderInvite(); const e = await Cloud.joinRoom(d.v!); if (e) { toast(e, true); return; } screen = 'multi'; await enterRoom(d.v!); render(); })(); break;
     case 'mInviteNo': invitePending = null; renderInvite(); break;
     case 'codexGrade': codexGrade = Number(d.v) as Grade | 0; render(); break;
@@ -4545,15 +4552,15 @@ app.addEventListener('click', (ev) => {
     case 'adClose': adSel = null; render(); break;
     case 'adUTab': adUTab = d.v as typeof adUTab; render(); break;
     case 'noop': break;
-    case 'adMute': { const u = adUsers.find((x) => x.id === d.v); if (u) Cloud.adminSet(u.id, !u.muted, u.is_admin).then((e) => { if (e) toast(e, true); else { u.muted = !u.muted; toast(u.muted ? '채팅 금지' : '채팅 금지 해제'); render(); } }); break; }
-    case 'adAdmin': { const u = adUsers.find((x) => x.id === d.v); if (u) Cloud.adminSet(u.id, u.muted, !u.is_admin).then((e) => { if (e) toast(e, true); else { u.is_admin = !u.is_admin; toast(u.is_admin ? '관리자 지정' : '관리자 해제'); render(); } }); break; }
-    case 'adDelChat': Cloud.adminDeleteChat(Number(d.v)).then(() => { adChats = adChats.filter((m) => m.id !== Number(d.v)); chatMsgs = chatMsgs.filter((m) => m.id !== Number(d.v)); render(); toast('삭제했어요'); }); break;
+    case 'adMute': { const u = adUsers.find((x) => x.id === d.v); if (u) Cloud.adminSet(u.id, !u.muted, u.is_admin).then((e) => { if (e) toast(e, true); else { u.muted = !u.muted; say(u.muted ? '채팅 금지' : '채팅 금지 해제'); render(); } }); break; }
+    case 'adAdmin': { const u = adUsers.find((x) => x.id === d.v); if (u) Cloud.adminSet(u.id, u.muted, !u.is_admin).then((e) => { if (e) toast(e, true); else { u.is_admin = !u.is_admin; say(u.is_admin ? '관리자 지정' : '관리자 해제'); render(); } }); break; }
+    case 'adDelChat': Cloud.adminDeleteChat(Number(d.v)).then(() => { adChats = adChats.filter((m) => m.id !== Number(d.v)); chatMsgs = chatMsgs.filter((m) => m.id !== Number(d.v)); render(); say('삭제했어요'); }); break;
     case 'reload': if (S) saveGameNow(S).finally(() => location.reload()); else location.reload(); break;
     case 'noticeTab': noticeTab = d.v as typeof noticeTab; render(); break;
     case 'noticeNew': noticeEdit = { kind: 'patch', title: '', body: '', pinned: false }; render(); break;
     case 'noticeCancel': noticeEdit = null; render(); break;
     case 'noticeEditBtn': noticeEdit = { ...notices.find((n) => n.id === Number(d.v)) }; render(); window.scrollTo(0, 0); break;
-    case 'noticeDel': if (confirmDel === d.v) { Cloud.deleteNotice(Number(d.v)).then(() => { confirmDel = ''; toast('삭제했어요'); loadNoticesNow(); }); } else { confirmDel = d.v!; toast('한 번 더 누르면 삭제돼요'); } break;
+    case 'noticeDel': if (confirmDel === d.v) { Cloud.deleteNotice(Number(d.v)).then(() => { confirmDel = ''; say('삭제했어요'); loadNoticesNow(); }); } else { confirmDel = d.v!; say('한 번 더 누르면 삭제돼요'); } break;
     case 'autoEnh': curAction = 'autoEnh'; commit(G.autoEnhance(s!, d.e!, Number(d.v), useBlessing)); if (s && s.blessings === 0) useBlessing = false; break;
     case 'cardTab': cardTab = d.v as typeof cardTab; cardSel = null; cardZoom = null; deckOpts = null; render(); break;
     case 'cardSetF': cardSet = d.v!; render(); break;
@@ -4586,7 +4593,7 @@ app.addEventListener('click', (ev) => {
     case 'r4Diff': if (r4?.host) { r4.diff = d.v as R4Diff; r4.ch.send('diff', { diff: r4.diff }); r4Track(); render(); } break;
     case 'r4Start': r4Start(); break;
     case 'r4Skill': r4Choose(d.v ?? ''); break;
-    case 'r4Invite': if (r4) { Cloud.sendR4Invite(d.v!, r4.code, r4.diff); toast('초대를 보냈어요'); } break;
+    case 'r4Invite': if (r4) { Cloud.sendR4Invite(d.v!, r4.code, r4.diff); say('초대를 보냈어요'); } break;
     case 'r4InviteJoin': if (r4Invite) { const p = r4Invite; r4Invite = null; renderR4Invite(); r4Open(p.code, false, p.diff as R4Diff); } break;
     case 'r4InviteNo': r4Invite = null; renderR4Invite(); break;
     case 'giftMailRefresh': void refreshGiftMail(); break;
@@ -4716,7 +4723,7 @@ app.addEventListener('click', (ev) => {
     case 'huntBoss': if (EX?.settings.hunt) { if (Cloud.S2TEST) Cloud.logEvent('huntBoss', `${EX.floor}층`); playToken++; EX.finish('manual'); const ex = EX; G.finishExpedition(s!, ex); liveGold = 0; EX = null; startHuntRun(true); } break;
     case 'copySave': {
       const t = document.getElementById('saveOut') as HTMLTextAreaElement;
-      navigator.clipboard?.writeText(t.value).then(() => toast('복사했어요'), () => { t.select(); toast('코드를 선택했어요. 직접 복사해 주세요'); });
+      navigator.clipboard?.writeText(t.value).then(() => say('복사했어요'), () => { t.select(); say('코드를 선택했어요. 직접 복사해 주세요'); });
       break;
     }
     case 'importSave': {
@@ -4753,7 +4760,7 @@ app.addEventListener('submit', (ev) => {
     const fd = new FormData(f as HTMLFormElement);
     const n = { id: noticeEdit?.id, kind: String(fd.get('kind')), title: String(fd.get('title') ?? '').trim(), body: String(fd.get('body') ?? ''), pinned: fd.get('pinned') === 'on' };
     if (!n.title) { toast('제목을 넣어주세요', true); return; }
-    Cloud.saveNotice(n).then((e) => { if (e) toast(e, true); else { noticeEdit = null; toast(n.id ? '수정했어요' : '공지를 올렸어요'); loadNoticesNow(); } });
+    Cloud.saveNotice(n).then((e) => { if (e) toast(e, true); else { noticeEdit = null; say(n.id ? '수정했어요' : '공지를 올렸어요'); loadNoticesNow(); } });
   }
   if (f.dataset.form === 's2gift' && adSel && Cloud.isAdmin) {
     ev.preventDefault();
@@ -4777,7 +4784,7 @@ app.addEventListener('submit', (ev) => {
     const g = Object.fromEntries(['gold', 'stones', 'blessings', 'refineStones', 'cores', 'scales', 'runes', 'mythEss', 'cardPacks'].map((k) => [k, Math.max(0, Math.floor(Number(fd.get(k)) || 0))])) as { gold: number; stones: number; blessings: number; refineStones: number; cores: number; scales: number; runes: number; mythEss: number; cardPacks: number };
     if (!Object.values(g).some((v) => v > 0)) { toast('지급할 수량을 넣어주세요', true); return; }
     const who = adUsers.find((u) => u.id === adSel)?.username ?? '';
-    Cloud.adminGift(adSel, g).then((e) => { if (e) toast(e, true); else { toast(`${who}에게 지급 완료`); if (adSel === Cloud.session?.user.id) toast('내 계정에 지급했어요. 새로고침하면 반영돼요'); adOpenUser(adSel!); adLoad('users', true); } });
+    Cloud.adminGift(adSel, g).then((e) => { if (e) toast(e, true); else { say(`${who}에게 지급 완료`); if (adSel === Cloud.session?.user.id) say('내 계정에 지급했어요. 새로고침하면 반영돼요'); adOpenUser(adSel!); adLoad('users', true); } });
   }
   if (f.dataset.form === 'adreset' && adSel) {
     ev.preventDefault();
@@ -4785,7 +4792,7 @@ app.addEventListener('submit', (ev) => {
     const o = { daily: fd.get('daily') === 'on', raid: fd.get('raid') === 'on', r4: fd.get('r4') === 'on', wb: fd.get('wb') === 'on' };
     if (!Object.values(o).some(Boolean)) { toast('초기화할 항목을 골라주세요', true); return; }
     const who = adUsers.find((u) => u.id === adSel)?.username ?? '';
-    Cloud.adminResetTries(adSel, o).then((e) => { if (e) toast(e, true); else { toast(`${who} 도전 횟수 초기화 완료 (접속 중이면 새로고침)`); adOpenUser(adSel!); } });
+    Cloud.adminResetTries(adSel, o).then((e) => { if (e) toast(e, true); else { say(`${who} 도전 횟수 초기화 완료 (접속 중이면 새로고침)`); adOpenUser(adSel!); } });
   }
   if (f.dataset.form === 'pzsay') {
     ev.preventDefault();

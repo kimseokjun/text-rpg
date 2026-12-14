@@ -114,6 +114,40 @@ export const S2_SKILLS: Record<string, Def> = {
   p_vespers: sk({ id: 'p_vespers', name: '저녁 종의 심판', kind: 'atk', mp: 0, cd: 5, effects: [{ type: 'damage', scale: 'atk+mag', power: 2.2, target: 'single', critBonus: 20 }] }),
   p_lanternWard: sk({ id: 'p_lanternWard', name: '등불의 가호', kind: 'surv', mp: 0, cd: 7, effects: [{ type: 'heal', target: 'lowestAlly', pctMaxHp: 28 }], defaultCondition: { type: 'selfHpBelow', pct: 65 } }),
   p_dawnChorus: sk({ id: 'p_dawnChorus', name: '여명의 합창', kind: 'atk', mp: 0, cd: 7, effects: [{ type: 'damage', scale: 'atk+mag', power: 3.1, target: 'all' }] }),
+  // 기본 직업 소환 전용. 후반 스킬보다 짧은 효과나 낮은 피해로 역할을 구분한다.
+  w_guardRush: sk({ id: 'w_guardRush', name: '방패 전진', kind: 'surv', mp: 0, cd: 4,
+    effects: [{ type: 'damage', scale: 'atk', power: 1.15, target: 'single' }, { type: 'shield', target: 'lowestAlly', pctMaxHp: 12, turns: 2 }] }),
+  w_armorSplit: sk({ id: 'w_armorSplit', name: '갑옷 쪼개기', kind: 'atk', mp: 0, cd: 4,
+    effects: [{ type: 'damage', scale: 'atk', power: 1.9, target: 'single' }, { type: 'debuff', target: 'single', mods: [pct('def', -15)], turns: 2 }] }),
+  w_crimsonReprisal: sk({ id: 'w_crimsonReprisal', name: '핏빛 역공', kind: 'surv', mp: 0, cd: 6,
+    effects: [{ type: 'damage', scale: 'atk', power: 2.55, target: 'single', lifestealPct: 35 }],
+    defaultCondition: { type: 'selfHpBelow', pct: 70 } }),
+
+  m_glacierVeil: sk({ id: 'm_glacierVeil', name: '빙벽 장막', kind: 'surv', mp: 0, cd: 4,
+    effects: [{ type: 'shield', target: 'party', pctMaxHp: 14, turns: 2 }],
+    defaultCondition: { type: 'selfHpBelow', pct: 75 } }),
+  m_thunderBrand: sk({ id: 'm_thunderBrand', name: '벼락 각인', kind: 'atk', mp: 0, cd: 4,
+    effects: [{ type: 'damage', scale: 'mag', power: 1.9, target: 'single', status: { type: 'stun', chance: 35, turns: 1 } }] }),
+  m_solarHalo: sk({ id: 'm_solarHalo', name: '태양 고리', kind: 'atk', mp: 0, cd: 6,
+    effects: [{ type: 'damage', scale: 'mag', power: 1.75, target: 'all', status: { type: 'burn', chance: 55, turns: 2 } }],
+    defaultCondition: { type: 'enemyCount', min: 2 } }),
+
+  a_venomVolley: sk({ id: 'a_venomVolley', name: '독깃 흩뿌리기', kind: 'atk', mp: 0, cd: 4,
+    effects: [{ type: 'damage', scale: 'atk', power: 0.85, target: 'all', status: { type: 'poison', chance: 55, turns: 2 } }],
+    defaultCondition: { type: 'enemyCount', min: 2 } }),
+  a_evasiveShot: sk({ id: 'a_evasiveShot', name: '비켜쏘기', kind: 'surv', mp: 0, cd: 4,
+    effects: [{ type: 'damage', scale: 'atk', power: 1.55, target: 'single' }, { type: 'buff', target: 'self', mods: [flat('evade', 12)], turns: 2 }] }),
+  a_duskFinisher: sk({ id: 'a_duskFinisher', name: '황혼 조준', kind: 'atk', mp: 0, cd: 6,
+    effects: [{ type: 'damage', scale: 'atk', power: 2.85, target: 'single', guaranteedCrit: true }] }),
+
+  p_wardChime: sk({ id: 'p_wardChime', name: '수호의 종', kind: 'party', mp: 0, cd: 4,
+    effects: [{ type: 'heal', target: 'lowestAlly', pctMaxHp: 14 }, { type: 'shield', target: 'lowestAlly', pctMaxHp: 9, turns: 2 }],
+    defaultCondition: { type: 'allyHpBelow', pct: 65 } }),
+  p_purifyingSeal: sk({ id: 'p_purifyingSeal', name: '정결의 문장', kind: 'surv', mp: 0, cd: 5,
+    effects: [{ type: 'cleanse', pctMaxHp: 8 }, { type: 'damage', scale: 'atk+mag', power: 1.7, target: 'single' }] }),
+  p_dawnLantern: sk({ id: 'p_dawnLantern', name: '여명의 등대', kind: 'party', mp: 0, cd: 7,
+    effects: [{ type: 'heal', target: 'party', pctMaxHp: 17 }, { type: 'shield', target: 'party', pctMaxHp: 15, turns: 2 }],
+    defaultCondition: { type: 'allyHpBelow', pct: 60 } }),
 };
 
 /** 차수별로 열리는 레벨: 액티브 2개, 패시브 1개 */

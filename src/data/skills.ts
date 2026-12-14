@@ -1,5 +1,5 @@
 import type { SkillDef } from '../core/types';
-import { S2_SKILLS } from './s2skills';
+import { S2_SKILLS, TURN_SEC, cdSec } from './s2skills';
 
 const pct = (key: any, value: number) => ({ key, kind: 'pct' as const, value });
 
@@ -317,6 +317,16 @@ const SCALE_KO = { atk: '공격력', mag: '마력', 'atk+mag': '공격력+마력
 const STATUS_KO = { poison: '독', burn: '화상', stun: '기절', silence: '침묵' } as const;
 const pctText = (v: number) => `${Math.round(v * 100)}%`;
 
+/** 시즌 2 전투는 쿨타임(초) 기반 실시간이다. 설명에 턴 수를 쓰지 않는다 (AGENTS.md).
+ *  데이터의 지속(turns)은 사냥에서 TURN_SEC초마다 1씩 줄어들어 초로 바꿔 보여준다. */
+const secText = (turns: number) => `${Number((turns * TURN_SEC).toFixed(1))}초`;
+/** 상태이상: 기절은 다음 행동 1번, 침묵은 행동할 때마다 줄고, 독·화상은 초 단위 */
+const statusText = (s: { type: keyof typeof STATUS_KO; turns: number; chance: number }) =>
+  s.type === 'stun' ? `${s.chance}% 확률로 기절 (다음 행동 1번 건너뜀)`
+    : s.type === 'silence' ? `${s.chance}% 확률로 침묵 (다음 행동 ${s.turns}번 동안 스킬 못 씀)`
+      : `${s.chance}% 확률로 ${STATUS_KO[s.type]} ${secText(s.turns)}`;
+const modText = (mods: { key: string; value: number }[]) => mods.map((m) => `${STAT_KO[m.key] ?? m.key} ${m.value > 0 ? '+' : ''}${m.value}%`).join(', ');
+
 export function describeSkill(sk: SkillDef): string {
   const parts = sk.effects.map((e) => {
     switch (e.type) {
@@ -327,28 +337,29 @@ export function describeSkill(sk: SkillDef): string {
         if (e.undeadBonus) t += `, 언데드·마족에게 ${pctText(1 + e.undeadBonus)} 위력`;
         if (e.hpCostPct) t += ` (자신 HP ${e.hpCostPct}% 소모)`;
         if (e.lifestealPct) t += `, 준 피해의 ${e.lifestealPct}% 회복`;
-        if (e.status) t += `, ${e.status.chance}% 확률로 ${STATUS_KO[e.status.type]} ${e.status.turns}턴`;
+        if (e.status) t += `, ${statusText(e.status)}`;
         if (e.interrupt) t += ` · 레이드 보스 시전 끊기 ${e.interrupt}`;
         return t;
       }
       case 'heal': return `${e.target === 'party' ? '아군 전체' : 'HP가 가장 낮은 아군'} 최대 HP ${e.pctMaxHp}% 회복`;
-      case 'shield': return `${e.turns}턴간 ${e.target === 'party' ? '아군 전체' : 'HP가 가장 낮은 아군'}에게 최대 HP ${e.pctMaxHp}%만큼 피해를 막는 보호막 (회복량 보너스 적용)`;
+      case 'shield': return `${secText(e.turns)}간 ${e.target === 'party' ? '아군 전체' : 'HP가 가장 낮은 아군'}에게 최대 HP ${e.pctMaxHp}%만큼 피해를 막는 보호막 (회복량 보너스 적용)`;
       case 'buff': {
         const who = e.target === 'party' ? '아군 전체' : '자신';
-        if (e.flag === 'manaShield') return `${e.turns}턴간 받는 피해를 MP로 대신 받음`;
-        if (e.flag === 'extraHit') return `${e.turns}턴간 늑대가 매 턴 추가 공격 (공격력 60%)`;
-        if (e.flag === 'skeletons') return `${e.turns}턴간 해골 2구가 매 턴 추가 공격 (마력 50%씩)`;
-        return `${e.turns}턴간 ${who} ${e.mods.map((m) => `${STAT_KO[m.key] ?? m.key} ${m.value > 0 ? '+' : ''}${m.value}%`).join(', ')}`;
+        const mods = modText(e.mods);
+        if (e.flag === 'manaShield') return `${secText(e.turns)}간 받는 피해를 MP로 대신 받음`;
+        if (e.flag === 'extraHit') return `${secText(e.turns)}간 ${mods ? `${who} ${mods}, ` : ''}공격할 때마다 추가 공격 (공격력 60%)`;
+        if (e.flag === 'skeletons') return `${secText(e.turns)}간 ${mods ? `${who} ${mods}, ` : ''}공격할 때마다 해골 2구가 추가 공격 (마력 50%씩)`;
+        return `${secText(e.turns)}간 ${who} ${mods}`;
       }
       case 'debuff': {
         const who = e.target === 'all' ? '적 전체' : '적 하나';
         const mods = e.mods.map((m) => `${STAT_KO[m.key] ?? m.key} ${m.value}%`).join(', ');
-        const st = e.status ? `${e.status.chance}% 확률로 ${STATUS_KO[e.status.type]} ${e.status.turns}턴` : '';
-        return `${who}${mods ? ` ${e.turns}턴간 ${mods}` : ''}${mods && st ? ', ' : ' '}${st}${e.interrupt ? ` · 레이드 보스 시전 끊기 ${e.interrupt}` : ''}`.trim();
+        const st = e.status ? statusText(e.status) : '';
+        return `${who}${mods ? ` ${secText(e.turns)}간 ${mods}` : ''}${mods && st ? ', ' : ' '}${st}${e.interrupt ? ` · 레이드 보스 시전 끊기 ${e.interrupt}` : ''}`.trim();
       }
-      case 'taunt': return `${e.turns}턴간 적의 공격을 자신에게 끌어옴`;
+      case 'taunt': return `${secText(e.turns)}간 적의 공격을 자신에게 끌어옴`;
       case 'summon': return `소환`;
     }
   });
-  return `${parts.join(' / ')} · ${sk.cd ? `재사용 ${sk.cd}턴` : `MP ${sk.mp}`}`;
+  return `${parts.join(' / ')} · ${sk.cd ? `쿨타임 ${cdSec(sk.cd)}초` : `MP ${sk.mp}`}`;
 }

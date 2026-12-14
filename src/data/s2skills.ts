@@ -1,6 +1,6 @@
 /**
  * 시즌 2 스킬: 직업마다 액티브 10개 + 패시브 5개, 전직은 갈래 없이 한 줄.
- * 액티브는 6개를 골라 장착한다 (SKILL_SLOTS, 프리셋 3개). MP 대신 재사용 대기(cd, 턴)로 쓴다. 기획서 「스킬 (시즌 2 새로 짬)」.
+ * 액티브는 6개를 골라 장착한다 (SKILL_SLOTS, 프리셋 3개). MP 대신 쿨타임으로 쓴다 (데이터 cd는 cdSec로 초로 바꾼다). 기획서 「스킬 (시즌 2 새로 짬)」.
  * 숫자는 src/cli/solosim.ts로 직업 간 차이가 ±10%p 안이 되게 맞춘다.
  */
 import type { BaseJob, JobId, Modifier, SkillDef } from '../core/types';
@@ -9,8 +9,11 @@ import type { PassiveUnlock, SkillUnlock } from './jobs';
 export const SKILL_SLOTS = 6;
 /** 스킬 프리셋 수 */
 export const SKILL_PRESETS = 3;
-/** 시즌 2 화면의 실제 쿨타임(초). 데이터의 cd(턴)에서 바꾼다: 2턴 = 5초 */
+/** 시즌 2 화면의 실제 쿨타임(초). 데이터의 cd 숫자에서 바꾼다: cd 2 = 5초.
+ *  시즌 2 전투는 쿨타임(초) 기반 실시간이라 설명·문구에 턴 수를 쓰지 않는다 (AGENTS.md). */
 export const cdSec = (cd = 0) => (cd ? cd * 2 + 1 : 0);
+/** 버프·디버프·독·화상·도발 지속(데이터 turns) 1이 실시간 사냥에서 몇 초인지 (= RT.round) */
+export const TURN_SEC = 1.5;
 
 const pct = (key: Modifier['key'], value: number, extra: Partial<Modifier> = {}): Modifier => ({ key, kind: 'pct', value, ...extra });
 const flat = (key: Modifier['key'], value: number, extra: Partial<Modifier> = {}): Modifier => ({ key, kind: 'flat', value, ...extra });
@@ -244,7 +247,7 @@ export const S2_LINES: Record<BaseJob, Line> = {
     ],
     acts: [['m_fireball', 'm_bolt'], ['m_manashield', 'm_icespear'], ['m_meteor', 'm_amplify'], ['m_timestop', 'm_chain'], ['m_starfall', 'm_overload']],
     pas: [
-      { name: '마나 순환', desc: '마나 보호막이 받는 MP가 턴마다 3% 차오름', passive: 'manaRegen3' },
+      { name: '마나 순환', desc: '마나 보호막이 쓰는 MP가 1.5초마다 3%씩 차오름', passive: 'manaRegen3' },
       { name: '원소 공명', desc: '스킬 피해 +15%, 최대 HP +25%', mods: [pct('skillDmg', 15), pct('hp', 25)] },
       { name: '영혼 수확', desc: '적 처치 시 MP 10% 회복', passive: 'soulHarvest' },
       { name: '마나 갑주', desc: '방어·마법 저항 +40%, 최대 HP +15%', mods: [pct('def', 40), pct('res', 40), pct('hp', 15)] },
@@ -268,7 +271,7 @@ export const S2_LINES: Record<BaseJob, Line> = {
       { name: '바람의 가호', desc: '회피 +10%p', mods: [flat('evade', 10)] },
       { name: '약점 포착', desc: '치명타 피해 +30%p', mods: [flat('critDmg', 0.3)] },
       { name: '사냥 본능', desc: '보스·엘리트에게 주는 피해 +15%, 최대 HP +20%', mods: [pct('bossDmg', 15), pct('hp', 20)] },
-      { name: '천궁', desc: '첫 턴 선공 + 턴 첫 공격 치명', passive: 'skyBow' },
+      { name: '천궁', desc: '공격할 때마다 첫 타 치명타 확정', passive: 'skyBow' },
     ],
   },
   priest: {

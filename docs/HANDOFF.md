@@ -12,6 +12,8 @@
   - `ACH_CAT`은 업적이 남은 분류만(「함께」 빠짐), `TITLES`는 남은 업적·점수 보상에서 얻을 수 있는 칭호만(강태공·초월자·의리의 동료 등 숨김). `TITLE_BY_ID`는 전체 유지(이미 단 칭호 표시용).
   - 최대 점수 1070, 점수 보상 마지막 700점은 그대로 달성 가능.
 - 검증: `npm run typecheck`, `npm run smoke`, `npm run build`, `git diff --check` 통과. 업적 14개·분류 6개·칭호 9개 출력 확인.
+- 배포: #98을 `claude/season2`에 병합(`16dae74`), 공지 migration `20261214081627_notice_s2_ach_archive.sql`(#99)을 `main`에 병합(`d65583e`). Pages·Supabase 배포 모두 success, Pages 로그에서 /s2/가 `16dae74`로 빌드된 것 확인. 화면은 프록시 차단으로 직접 보지 못함.
+- 남은 일: 기획 시트 「패치 기록」에 이 배포 행 추가(시트 링크 받으면).
 - 봉인된 서고(`src/data/daily.ts`): 스킬 책을 `1 + floor((stage - 1) / 3)`에서 `1 + floor(stage / 2)`로 바꿨다. 1~10단계 1, 2, 2, 3, 3, 4, 4, 5, 5, 6권(사용자 승인). 10단계 하루 3회 12권 → 18권. 1·2단계가 같던 문제 해결.
 - 게임에 보이는 변경이라 배포 때 `public.s2_notices` 공지 migration 필요.
 

@@ -4027,7 +4027,7 @@ function viewCharModal(uid: string, as: 'modal' | 'hero' | 'skills' = 'modal') {
       <div class="ccol">${(['hat', 'armor', 'bottom', 'weapon'] as EquipSlot[]).map(slotBtn).join('')}</div>
       <div class="cstage"><div class="cfig">${avatar(c, 132)}</div><b>${esc(c.name)}</b><span class="small mute">${esc(JOBS[c.jobId].name)} · Lv.${c.level}</span>
         <div class="bar xp" style="width:100%" title="경험치 ${fmt(c.exp)} / ${fmt(expToNext(c.level))}"><i style="width:${pctW(c.exp, expToNext(c.level))}"></i></div>
-        <span class="small mute">${c.level >= levelCap(c) ? (JOBS[c.jobId].tier < 5 ? '전직 후 성장 가능' : '최고 레벨') : `경험치 ${pctW(c.exp, expToNext(c.level))}`}</span></div>
+        <span class="small mute">${c.level >= levelCap(c) ? '전직 후 성장 가능' : `경험치 ${pctW(c.exp, expToNext(c.level))}`}</span></div>
       <div class="ccol">${(['accessory', 'ring1', 'ring2'] as EquipSlot[]).map(slotBtn).join('')}<div class="cslotb deco" aria-hidden="true">${JOB_EMBLEM(c)}</div></div>
       <div class="cstats"><div class="cpow"><span class="small">전투력</span><b>${fmt(charPower(c))}</b></div>
         ${STAT_KEYS.filter((k) => k !== 'crit').map((k) => `<div class="srow"><span>${STAT_LABEL[k]}</span><b>${fmt(Math.round(stats[k]))}</b></div>`).join('')}

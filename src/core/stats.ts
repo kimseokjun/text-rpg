@@ -13,6 +13,7 @@ export const isStat = (k: string): k is StatKey => STAT_SET.has(k);
 export const GRADE_GROWTH: Record<Grade, number> = { 1: 1.0, 2: 1.15, 3: 1.3, 4: 1.5, 5: 1.75 };
 /** 각성 단계별 전 스탯 % (3단계는 특성 추가, 5단계는 특성 1.5배 + 성장률 +10%p) */
 export const AWAKEN_STAT_PCT = [0, 5, 10, 10, 15, 15];
+/** 전투력 계산의 기준 몬스터 레벨 상한 (레벨 자체는 5차 직업부터 제한 없음) */
 export const MAX_LEVEL = 100;
 
 export const expToNext = (level: number) => Math.round(20 * Math.pow(level, 1.5));

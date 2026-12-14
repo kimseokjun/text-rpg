@@ -2,6 +2,16 @@
 
 작업 완료 시 최신 항목을 위에 추가한다. 날짜, 담당, 기준 커밋, 브랜치 또는 PR, 변경 사항, 검증 명령과 결과, 다음 작업을 남긴다. 실패하거나 실행하지 못한 검증에는 이유를 적는다.
 
+## 2026-12-14 · 시즌 2 레벨 100 제한 해제 (Claude Code)
+
+- 브랜치 `claude/s2-levelcap-1797229796` (배포 전, 사용자 확인 대기).
+- 사용자 결정: 최종 100레벨 제한만 없앤다. 전직 단계 상한 20/50/70/90은 그대로.
+- `src/core/character.ts`: `levelCap`이 5차 직업이면 제한 없음(`Infinity`). 경험치 공식 `20·lv^1.5`는 그대로.
+- `src/core/power.ts`: 전투력의 기준 몬스터 레벨을 100에서 멈춤(`MAX_LEVEL`). 그대로 두면 100 넘게 키울 때 전투력 숫자가 살짝 내려갔다.
+- `src/state/game.ts` `canTrain`, `src/ui/main.ts` 성장 표시: 「최고 레벨」 문구 제거. 5차는 경험치 바가 계속 찬다.
+- 서버 쪽 레벨 제약 없음(migration 확인). 배포 때 S2 공지 migration을 main PR에 추가한다(다음 번호 확인 후).
+- 검증: `npm run typecheck`, `npm run smoke`, `npm run build`, `VITE_S2=1 npm run build`, `git diff --check` 통과. 1등 계정 재현: Lv100 상한 없음, 경험치 5레벨분 → Lv105. 전투력 비율 150 1.13배 · 200 1.27배 · 300 1.55배 · 500 2.17배(내려가지 않음). 4차 Lv90 계정은 여전히 전직 전까지 90에서 멈춤.
+
 ## 2026-12-14 · 시즌 2 난이도 단계 (지옥 → 악몽 → 종말) (Claude Code)
 
 - 기준 `origin/claude/season2` `c5b4f01`, 브랜치 `claude/s2-tiers-1797228870`.

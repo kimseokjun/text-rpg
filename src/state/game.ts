@@ -1097,7 +1097,7 @@ export function levelAllSkills(s: GameState, uid: string): Result {
 }
 
 export function canTrain(s: GameState, c: Character): string | null {
-  if (c.level >= levelCap(c)) return c.level >= 80 ? '최고 레벨이에요' : '전직해야 더 성장할 수 있어요';
+  if (c.level >= levelCap(c)) return '전직해야 더 성장할 수 있어요';
   return null;
 }
 export function train(s: GameState, uid: string): Result {

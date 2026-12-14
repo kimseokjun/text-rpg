@@ -859,6 +859,8 @@ function viewForge() {
 
 let petSel: string | null = null;
 let petOdds = false;
+/** 펫 가방 등급 필터 (0 = 전체) */
+let petGradeF = 0;
 // ───────── 업적 · 칭호 ─────────
 let achCat: AchCat | 'all' = 'all';
 const achFmt = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}백만` : n >= 1e4 ? `${+(n / 1e4).toFixed(1)}만` : fmt(n));
@@ -1060,7 +1062,6 @@ function viewPets() {
   const s = S!;
   const act = G.activePet(s);
   const bag = s.pets.filter((p) => p.uid !== s.activePet).sort((a, b) => b.grade - a.grade || b.stars - a.stars || a.kind.localeCompare(b.kind));
-  const sel = bag.find((p) => p.uid === petSel) ?? null;
   const owned = new Set(s.pets.map((p) => `${p.kind}:${p.grade}`));
   const stars = (n: number) => `<span class="stars" aria-label="${n}성">${'★'.repeat(n)}<span class="off">${'☆'.repeat(PET_MAX_STARS - n)}</span></span>`;
   const evoBtn = (p: Pet) => {
@@ -1068,44 +1069,48 @@ function viewPets() {
     const food = G.evoFood(s, p);
     return `<button class="btn sm" data-a="petEvolve" data-id="${p.uid}" ${food && s.gold >= PET_EVO_GOLD ? '' : 'disabled'} title="다른 전설 펫 1마리 + ${fmt(PET_EVO_GOLD)}G · 효과 ×1.5 + 추가 효과">✦ 진화 · ${fmt(PET_EVO_GOLD)}G${food ? '' : ' (전설 재료 없음)'}</button>`;
   };
-  const hero = act ? `<div class="pethero r${act.grade}b">
-      <div class="petpic big">${petSprite(act.kind, act.grade, { size: 128 })}</div>
-      <span class="tag">동행 중</span>
-      <h3 class="g${act.grade}" style="margin:6px 0 0">${esc(petName(act))}</h3>
-      <div class="small g${act.grade}">${PET_GRADE_NAME[act.grade]} ${stars(act.stars)}</div>
-      <p style="margin:6px 0 0"><b>${esc(petEffectText(act))}</b> <span class="small mute">· 출전 파티 전원</span></p>
-      ${act.stars < PET_MAX_STARS ? `<p class="small mute" style="margin:4px 0 0">같은 ${PET_GRADE_NAME[act.grade]} ${esc(PET_BY_ID[act.kind].name)}이(가) 또 나오면 자동으로 ★+1</p>` : `<p class="small g5" style="margin:4px 0 0">${act.evo ? '✦ 진화 완료' : '최대 성급!'}</p>${evoBtn(act)}`}
-    </div>` : `<div class="pethero empty">${itemSprite('egg', { size: 96 })}<p class="mute">동행 중인 펫이 없어요. 알을 부화시켜 보세요.</p></div>`;
-  const tiles = bag.map((p) => `<button class="pettile r${p.grade}b ${p.uid === petSel ? 'on' : ''}" data-a="petSel" data-id="${p.uid}" aria-pressed="${p.uid === petSel}">
-      ${petSprite(p.kind, p.grade, { size: 56 })}<span class="pn g${p.grade}">${esc(PET_BY_ID[p.kind].name)}</span><span class="pg g${p.grade}">${PET_GRADE_NAME[p.grade]}</span><span class="small">${stars(p.stars)}</span></button>`).join('');
+  const hero = act ? `<div class="petband r${act.grade}b" aria-label="동행 중인 펫">
+      <span class="petpic sm">${petSprite(act.kind, act.grade, { size: 40 })}</span>
+      <div class="pbi"><div><span class="tag">동행</span> <b class="g${act.grade}">${esc(petName(act))}</b> <span class="small g${act.grade}">${PET_GRADE_NAME[act.grade]}</span> ${stars(act.stars)}${act.evo ? ' <span class="small g5">✦ 진화</span>' : ''}</div>
+        <div class="small"><b>${esc(petEffectText(act))}</b> <span class="mute">· 출전 파티 전원</span></div></div>
+      ${evoBtn(act)}
+    </div>` : `<div class="petband empty">${itemSprite('egg', { size: 32 })}<span class="small mute">동행 중인 펫이 없어요. 소환해서 가방에서 골라 주세요.</span></div>`;
+  const GRADE_TABS = [0, 5, 4, 3, 2, 1] as const;
+  const gradeN = (g: number) => (g ? bag.filter((p) => p.grade === g).length : bag.length);
+  const shown = petGradeF ? bag.filter((p) => p.grade === petGradeF) : bag;
   const cmp = (p: Pet) => {
-    if (!act || act.kind !== p.kind) return '';
+    if (!act) return '';
     const d = PET_GRADE_PCT[p.grade] + p.stars - (PET_GRADE_PCT[act.grade] + act.stars);
+    if (act.kind !== p.kind) return ` <span class="small mute">(지금 동행: ${esc(petEffectText(act))})</span>`;
     return ` <span class="small ${d > 0 ? 'up' : d < 0 ? 'down' : 'mute'}">(지금보다 ${d > 0 ? '+' : ''}${d}%p)</span>`;
   };
-  const detail = sel ? `<div class="petsel r${sel.grade}b">${petSprite(sel.kind, sel.grade, { size: 64 })}<div class="psi"><b class="g${sel.grade}">${PET_GRADE_NAME[sel.grade]} ${esc(petName(sel))}</b> ${stars(sel.stars)}<div class="small">${esc(petEffectText(sel))}${cmp(sel)}</div><div class="small mute">${esc(PET_BY_ID[sel.kind].desc)}</div></div>
-      <div class="row psb" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-a="petUse" data-id="${sel.uid}">데려가기</button><button class="btn ghost sm" data-a="petSell" data-id="${sel.uid}">보내기 +${fmt(petSellPrice(sel))}G</button>${evoBtn(sel)}</div></div>` : '';
+  const detail = (sel: Pet) => `<div class="petsel r${sel.grade}b"><div class="psi"><b class="g${sel.grade}">${PET_GRADE_NAME[sel.grade]} ${esc(petName(sel))}</b> ${stars(sel.stars)}<div class="small">${esc(petEffectText(sel))}${cmp(sel)}</div><div class="small mute">${esc(PET_BY_ID[sel.kind].desc)}</div></div>
+      <div class="row psb" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-a="petUse" data-id="${sel.uid}">데려가기</button><button class="btn ghost sm" data-a="petSell" data-id="${sel.uid}">보내기 +${fmt(petSellPrice(sel))}G</button>${evoBtn(sel)}</div></div>`;
+  const COLS = 4;
+  const selIdx = shown.findIndex((p) => p.uid === petSel);
+  const rowEnd = selIdx < 0 ? -1 : Math.min(shown.length - 1, Math.floor(selIdx / COLS) * COLS + COLS - 1);
+  const tiles = shown.map((p, i) => `<button class="pettile r${p.grade}b ${p.uid === petSel ? 'on' : ''}" data-a="petSel" data-id="${p.uid}" aria-pressed="${p.uid === petSel}" aria-expanded="${p.uid === petSel}">
+      ${petSprite(p.kind, p.grade, { size: 48 })}<span class="pn g${p.grade}">${esc(PET_BY_ID[p.kind].name)}</span><span class="small">${stars(p.stars)}</span></button>${i === rowEnd ? detail(shown[selIdx]) : ''}`).join('');
   const lowN = bag.filter((p) => p.grade <= 2).length;
-  const recent = G.lastHatch.length ? `<div class="hatch">${G.lastHatch.slice(0, 10).map((h) => `<span class="hx r${h.grade}b" title="${PET_GRADE_NAME[h.grade]} ${esc(PET_BY_ID[h.kind].name)}">${petSprite(h.kind, h.grade, { size: 36 })}</span>`).join('')}</div>` : '';
+  const recent = G.lastHatch.length ? `<div class="hatch">${G.lastHatch.slice(0, 10).map((h) => `<span class="hx r${h.grade}b" title="${PET_GRADE_NAME[h.grade]} ${esc(PET_BY_ID[h.kind].name)}">${petSprite(h.kind, h.grade, { size: 32 })}</span>`).join('')}</div>` : '';
   return `<div class="wrap">${backBtn()}
     <h2>펫 우리</h2>
     ${Cloud.S2TEST ? '<button class="btn ghost sm" data-a="go" data-to="summon">← 뽑기</button>' : ''}
     ${hero}
     <div class="panel petshop">
-      ${Cloud.S2TEST ? `<div class="row supply-links">${itemSprite('egg', { size: 32 })}<b>펫 소환권 ${fmt(s.petTickets ?? 0)}장</b>
-        ${drawBtns(s, 'pet', (n) => `data-a="buyEgg" data-n="${n}"`, '소환')}</div>${gemAskRow(s, 'pet', (n) => `data-a="buyEgg" data-n="${n}"`)}`
-      : `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${itemSprite('egg', { size: 40 })}<b style="flex:1">펫 알 ${fmt(EGG_PRICE)}G</b>
-        <button class="btn" data-a="buyEgg" data-n="1" ${s.gold < EGG_PRICE ? 'disabled' : ''}>1개</button>
-        <button class="btn ghost" data-a="buyEgg" data-n="10" ${s.gold < EGG_PRICE * 10 ? 'disabled' : ''}>10개 · ${fmt(EGG_PRICE * 10)}G</button></div>`}
-      ${Cloud.S2TEST ? summonLevelMeter(s, 'pet') + legendMeter(LEGEND_DRAW_LIMIT - (s.petLegendMisses ?? 0)) : ''}
+      ${Cloud.S2TEST ? `<div class="row petsum">${itemSprite('egg', { size: 28 })}<b>소환권 ${fmt(s.petTickets ?? 0)}장</b>
+        <span class="petsum-b">${drawBtns(s, 'pet', (n) => `data-a="buyEgg" data-n="${n}"`, '소환')}</span></div>${gemAskRow(s, 'pet', (n) => `data-a="buyEgg" data-n="${n}"`)}`
+      : `<div class="row petsum">${itemSprite('egg', { size: 28 })}<b>펫 알 ${fmt(EGG_PRICE)}G</b>
+        <span class="petsum-b"><button class="btn sm" data-a="buyEgg" data-n="1" ${s.gold < EGG_PRICE ? 'disabled' : ''}>1개</button>
+        <button class="btn ghost sm" data-a="buyEgg" data-n="10" ${s.gold < EGG_PRICE * 10 ? 'disabled' : ''}>10개 · ${fmt(EGG_PRICE * 10)}G</button></span></div>`}
       ${recent}
-      <button class="linkbtn small" data-a="petOdds">${petOdds ? '▴ 접기' : '▾ 확률·규칙 보기'}</button>
-      ${petOdds ? `<p class="small mute" style="margin:4px 0 0">부화 확률: 일반 ${EGG_ODDS[1]}% · 고급 ${EGG_ODDS[2]}% · 희귀 ${EGG_ODDS[3]}% · 영웅 ${EGG_ODDS[4]}% · 전설 ${EGG_ODDS[5]}%<br>등급별 효과 ${Object.values(PET_GRADE_PCT).join('/')}% + ★ 하나당 1%p (최대 ★${PET_MAX_STARS}). 같은 종류·등급이 나오면 자동 합성돼요. 보스 첫 처치·무한 탑·월드보스에서도 알이 나와요.${Cloud.S2TEST ? ' 천장은 소환권 사용 시 누적되고 전설 펫이 나오면 초기화돼요.' : ''}</p>` : ''}
+      <button class="linkbtn small" data-a="petOdds" aria-expanded="${petOdds}">${petOdds ? '▴ 접기' : '▾ 확률·규칙 보기'}</button>
+      ${petOdds ? `${Cloud.S2TEST ? summonLevelMeter(s, 'pet') + legendMeter(LEGEND_DRAW_LIMIT - (s.petLegendMisses ?? 0)) : ''}<p class="small mute" style="margin:4px 0 0">부화 확률: 일반 ${EGG_ODDS[1]}% · 고급 ${EGG_ODDS[2]}% · 희귀 ${EGG_ODDS[3]}% · 영웅 ${EGG_ODDS[4]}% · 전설 ${EGG_ODDS[5]}%<br>등급별 효과 ${Object.values(PET_GRADE_PCT).join('/')}% + ★ 하나당 1%p (최대 ★${PET_MAX_STARS}). 같은 종류·등급이 나오면 자동 합성돼요. 보스 첫 처치·무한 탑·월드보스에서도 알이 나와요.${Cloud.S2TEST ? ' 천장은 소환권 사용 시 누적되고 전설 펫이 나오면 초기화돼요.' : ''}</p>` : ''}
     </div>
-    <div class="row" style="justify-content:space-between;align-items:baseline;margin-top:14px"><h3 style="margin:0">펫 가방 <span class="small mute">${bag.length}마리 · 도감 ${owned.size}/${PET_KINDS.length * 5}</span></h3>
-      ${lowN ? `<button class="btn ghost sm" data-a="petSellLow">일반·고급 ${lowN}마리 보내기</button>` : ''}</div>
-    ${detail}
-    <div class="petbag">${tiles || '<p class="mute">가방이 비어 있어요.</p>'}</div>
+    <div class="row pethead"><h3 style="margin:0">펫 가방 <span class="small mute">${bag.length}마리</span></h3>
+      <span class="row" style="gap:6px;align-items:center"><span class="small mute">도감 ${owned.size}/${PET_KINDS.length * 5}</span>${lowN ? `<button class="btn ghost sm" data-a="petSellLow">일반·고급 ${lowN}마리 보내기</button>` : ''}</span></div>
+    <div class="tabs petgf" role="group" aria-label="등급">${GRADE_TABS.map((g) => `<button class="${petGradeF === g ? 'on' : ''}" data-a="petGrade" data-v="${g}" aria-pressed="${petGradeF === g}">${g ? PET_GRADE_NAME[g] : '전체'} ${gradeN(g)}</button>`).join('')}</div>
+    <div class="petbag">${tiles || `<p class="mute">${bag.length ? '이 등급 펫이 없어요.' : '가방이 비어 있어요.'}</p>`}</div>
   </div>`;
 }
 
@@ -4803,6 +4808,7 @@ app.addEventListener('click', (ev) => {
     case 'petUse': petSel = null; commit(G.setActivePet(s!, d.id!)); break;
     case 'petSel': petSel = petSel === d.id ? null : d.id!; render(); break;
     case 'petOdds': petOdds = !petOdds; render(); break;
+    case 'petGrade': petGradeF = Number(d.v) || 0; petSel = null; render(); break;
     case 'petSellLow': commit(G.sellPetsUpTo(s!, 2)); break;
     case 'petSell': petSel = null; commit(G.sellPet(s!, d.id!)); break;
     case 'refineAdd': commit(G.refineAdd(s!, d.e!)); break;

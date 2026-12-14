@@ -9,6 +9,15 @@
 - 타입 검사, 시즌 2 빌드, 스모크(`node --import tsx src/cli/smoke.ts`), `git diff --check` 통과. 스킬 108개의 매핑과 26개 유형의 호출, 평타 5종, 무대 동시 재생 및 정리를 DOM 대역으로 확인했다.
 - 실제 화면은 환경의 Chromium 실행 파일 누락으로 확인하지 못했다. 운영 배포 전이다.
 
+## 2026-12-14 · 시즌 2 펫 우리 개편 (Claude Code)
+
+- 브랜치 `claude/s2-pet-pen-1797243514` (origin/claude/season2에서). 아직 병합·배포 안 함. 사용자가 개편안 OK(동행 펫 간소화 포함).
+- 동행 펫: 128px 큰 카드(`.pethero`) → 한 줄 띠(`.petband`, 그림 40px, 이름·등급·★, 효과 한 줄, 최대 성급이면 진화 버튼).
+- 소환: 소환권과 1회·10회 버튼 한 줄(`.petsum`). 소환 레벨·전설 천장 막대는 「확률·규칙 보기」 안으로.
+- 펫 가방: 등급 필터 탭(`petGradeF`, 전체·전설~일반, 개수 표시), 4칸 고정 격자. 누른 펫의 상세(데려가기·보내기·진화, 동행 펫과 효과 차이)는 그 줄 바로 아래에 열림. 도감 수·일괄 보내기는 가방 제목 줄 오른쪽.
+- 검증: `npm run typecheck`, `npm run smoke`, `npm run build`, `VITE_S2=1 npm run build`, `git diff --check` 통과. 브라우저가 없어 화면은 직접 확인 못 함.
+- 배포할 때: 공지 migration `20261214081655_notice_s2_pet_pen.sql` (s2_notices).
+
 ## 2026-12-14 · 시즌 2 유물 뽑기권 · 다이아로 모자란 뽑기권 채우기 (Claude Code)
 
 - 브랜치 `claude/s2-relic-tickets-1797235083` → #155로 season2 병합(24ff9c6). 공지 #156 → main(7f25eef, `20261214081653_notice_s2_relic_tickets.sql`). 두 배포 모두 success.

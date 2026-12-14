@@ -2136,3 +2136,5 @@ button.summon-option:not(:disabled) { cursor:pointer; }
 .s2pet.dead{opacity:.35}
 @keyframes s2petbob{50%{translate:0 -4px}}
 @media (prefers-reduced-motion:reduce){.s2pet>*{animation:none}}
+.hunt-shortcut .hs-pic{width:20px;height:20px;line-height:0;display:grid;place-items:center}
+.hunt-shortcut .hs-pic>*{max-width:20px;max-height:20px}

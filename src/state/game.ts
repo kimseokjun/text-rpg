@@ -1,14 +1,14 @@
 import { inf } from '../core/inflate';
 import { S2_OPEN, questOpen } from '../data/s2open';
 import { advanceJob, canAdvance, createHero, eligibleSkills, gainExp, levelCap, newUid, skillSlotLimit, syncSkillSlots, unlockedSkills } from '../core/character';
-import { tierOfIlv, STAR_MAX, STAR_STEP } from '../core/stats';
+import { tierOfIlv, STAR_MAX, STAR_STEP, STAR_BASE_MAX, SF_STEP } from '../core/stats';
 import { expToNext, finalStats, partyMods } from '../core/stats';
 import { COMMON_TRAITS } from '../data/traits';
 import { CARD_DUN_DIFF, CARD_DUN_LIMIT, cardDunLevel, type CardDunDiff, DEFAULT_SETTINGS, Expedition, MAX_REPEAT, RIFT_FLOORS, makePersonalWeeklyBoss, type ExpeditionSettings, rollEquip, rollSetEquip } from '../core/dungeon';
 import { Rng } from '../core/rng';
 import { enhance as doEnhance, enhanceCost, hire as doHire, refreshSlotCost, rollBoard, rollCandidate, rosterLimit, type Candidate } from '../core/town';
 import { GRADE_NAME, RARITY_NAME, TARGET_NAME, type Grade, type Character, type Equip, type Modifier, type EquipSlot, EQUIP_SLOTS, wornSlots, type JobId, type BaseJob, type Rarity, type Row, type TargetPref } from '../core/types';
-import { EQUIP_BASES, EQUIP_BY_ID, OPTION_POOL, OPTION_SLOTS, POTIONS, MAX_POTIONS, RARITY_MULT, TIER_INFO, refineGoldCost, refineStoneCost, rollOption, rollLine, rollLines, convertCritLines, POT_NAME, POT_UP, POT_PITY, addRuneCost } from '../data/items';
+import { EQUIP_BASES, EQUIP_BY_ID, OPTION_POOL, OPTION_SLOTS, POTIONS, MAX_POTIONS, RARITY_MULT, TIER_INFO, refineGoldCost, refineStoneCost, rollOption, rollLine, rollLines, convertCritLines, POT_NAME, POT_UP, POT_PITY, addRuneCost, ENHANCE_MAX, enhancePity } from '../data/items';
 import { MAX_FLOOR, MONSTERS, floorName, regionOf, zoneOf } from '../data/monsters';
 import { TIERS, TIER_REWARD, TIER_UNLOCK, ladderOf, tierFloors, tierLabel, tierOk, type TierId } from '../data/tiers';
 import { R4, abyssLevel, r4Gold, r4S2Reward, r4Slot, r4Today, type R4BossId, type R4Diff } from '../data/raid4';
@@ -25,7 +25,8 @@ import { charPower, partyPower } from '../core/power';
 import { JOBS, jobAtLevel, s2JobOf } from '../data/jobs';
 import { LEGEND_DRAW_LIMIT, SKILL_CARD_BY_ID, SKILL_CARD_ODDS, SKILL_CARDS, SKILL_GRADES, skillCardOpen } from '../data/skillCards';
 import { S2_SKILLS, SKILL_PRESETS } from '../data/s2skills';
-import { GROWTH_BY_KEY, GROWTH_SCALE, growthBandLimit, growthBuy, growthMods, type GrowthKey } from '../data/growth';
+import { GROWTH_BY_KEY, GROWTH_SCALE, growthBandLimit, growthBuy, growthMods, growthDone, type GrowthKey } from '../data/growth';
+import { RELIC_BY_ID, RELIC_DRAW_GOLD, RELIC_MAX_LV, RELIC_REFUND, relicMods, rollRelic } from '../data/relics';
 import { SKILLS } from '../data/skills';
 import { AWAKEN_COST, CARD_BY_ID, CARD_SETS, DECK_SIZE, cardValue, MAX_AWAKEN, cardMods, openPack, type OwnedCard } from '../data/cards';
 import { MERC_BY_ID } from '../data/mercenaries';
@@ -94,6 +95,8 @@ export interface GameState {
   dm?: { date: string; base: Record<string, number>; chests: number[] };
   /** 신화의 정수: 4인 레이드 보상, 신화 장비 재료 */
   mythEss?: number;
+  /** 시즌 2 유물: id → 레벨 */
+  relics?: Record<string, number>;
   /** 4인 레이드: 날짜(KST)별 난이도 보상 수령 */
   r4?: { date: string; done: string[]; bonus?: number };
   /** 4인 레이드 심연: 깬 가장 높은 단계 */
@@ -523,7 +526,32 @@ export function craftSet(s: GameState, baseId: string): Result {
 
 // ───────── 펫 우리 ─────────
 export const activePet = (s: GameState) => s.pets.find((p) => p.uid === s.activePet);
-export const petPartyMods = (s: GameState) => [...petMods(activePet(s)), ...cardMods(s.cards ?? {}, s.deck ?? []).mods, ...titleMods(s.title), ...growthMods(s.growth)];
+export const petPartyMods = (s: GameState) => [...petMods(activePet(s)), ...cardMods(s.cards ?? {}, s.deck ?? []).mods, ...titleMods(s.title), ...growthMods(s.growth), ...relicMods(s.relics)];
+
+// ───────── 시즌 2 유물 ─────────
+/** 성장 스탯 6종을 모두 최대로 올리면 열림 */
+export const relicsOpen = (s: GameState) => growthDone(s.growth);
+export const relicDrawCost = (s: GameState, n = 1) => Math.round(RELIC_DRAW_GOLD * priceMult(s)) * n;
+export interface RelicPull { id: string; lv: number; isNew: boolean; refund: number }
+export function drawRelics(s: GameState, n: number): Result & { pulls?: RelicPull[] } {
+  if (!relicsOpen(s)) return fail('성장 스탯 6종을 모두 최대로 올리면 열려요');
+  n = n === 10 ? 10 : 1;
+  const cost = relicDrawCost(s, n);
+  if (s.gold < cost) return fail('골드가 부족합니다');
+  s.gold -= cost;
+  const own = (s.relics ??= {});
+  const rng = rngOf(s);
+  const pulls: RelicPull[] = [];
+  for (let i = 0; i < n; i++) {
+    const r = rollRelic(rng);
+    const cur = own[r.id] ?? 0;
+    if (cur >= RELIC_MAX_LV) { const g = Math.round(relicDrawCost(s) * RELIC_REFUND); s.gold += g; pulls.push({ id: r.id, lv: cur, isNew: false, refund: g }); continue; }
+    own[r.id] = cur + 1;
+    pulls.push({ id: r.id, lv: cur + 1, isNew: cur === 0, refund: 0 });
+  }
+  const best = pulls.reduce((a, p) => (RELIC_BY_ID[p.id].grade > RELIC_BY_ID[a.id].grade ? p : a));
+  return { ok: true, pulls, msg: n === 1 ? `${RELIC_BY_ID[best.id].name} ${best.isNew ? '획득!' : best.refund ? '(최대 레벨 · 골드 일부 반환)' : `Lv.${best.lv}`}` : `유물 10회 뽑기 · 최고 ${RELIC_BY_ID[best.id].name}` };
+}
 /** 펫 효과까지 넣은 파티 전투력 */
 /** 시즌 2 펫 전투 보조: 데려간 펫이 라운드마다 주인 공격력의 일부로 공격 */
 export function petStrike(s: GameState): { name: string; power: number } | undefined {
@@ -836,7 +864,7 @@ export function enhanceEquip(s: GameState, equipUid: string, useBlessing: boolea
   const f = findEquip(s, equipUid);
   if (!f) return fail('장비를 찾을 수 없습니다');
   if (!f.owner) return fail('강화는 칸에 붙어요 · 끼고 있는 장비에서 강화하세요');
-  if (f.e.enhance >= 15) return fail('이미 최대 강화입니다');
+  if (f.e.enhance >= ENHANCE_MAX) return fail('이미 최대 강화입니다');
   const cost = enhanceCost(f.e.enhance + 1, priceMult(s));
   if (s.stones < cost.stone) return fail('강화석이 부족합니다');
   if (s.gold < cost.gold) return fail('골드가 부족합니다');
@@ -847,10 +875,10 @@ export function enhanceEquip(s: GameState, equipUid: string, useBlessing: boolea
   if (useBlessing) s.blessings--;
   const r = doEnhance(f.e, rngOf(s), useBlessing);
   // 칸 강화: 끼고 있는 칸에 기록
-  if (f.owner) { const sl = slotOfWorn(f.owner, f.e); if (sl) (f.owner.slotEnh ??= {})[sl] = { lv: f.e.enhance, fail: f.e.failStack, star: f.e.star ?? 0 }; }
+  if (f.owner) { const sl = slotOfWorn(f.owner, f.e); if (sl) { const se = (f.owner.slotEnh ??= {}); se[sl] = { ...se[sl], lv: f.e.enhance, fail: f.e.failStack, star: f.e.star ?? 0 }; } }
   return r.success
     ? { ok: true, success: true, msg: `+${f.e.enhance} 강화 성공!` }
-    : { ok: true, success: false, msg: `강화 실패… (다음 성공률 +${f.e.failStack * 5}%p)` };
+    : { ok: true, success: false, msg: `강화 실패… (다음 성공률 +${f.e.failStack * enhancePity(f.e.enhance)}%p)` };
 }
 
 export const dismantleValue = (e: Equip) => e.rarity + Math.floor(e.enhance / 3);
@@ -1924,29 +1952,71 @@ export function evolvePet(s: GameState, uid: string): Result {
   return { ok: true, msg: `✦ ${PET_BY_ID[p.kind].name} 진화! 효과 ×1.5 + 추가 효과` };
 }
 
-// ───────── 장비 승급 (시즌 2: 장비는 그대로 두고 별을 단다, 별 하나에 능력치 +20%) ─────────
-/** 다음 별 (최대면 null) */
+// ───────── 장비 승급 (시즌 2: 장비는 그대로 두고 별을 단다, 1~5성 별 하나에 능력치 +20%) ─────────
+// 6~10성은 스타포스: 확률, 제련석 + 많은 골드, 별 하나에 +10%
+/** 스타포스 성공률 % (6~10성) */
+export const SF_RATE: Record<number, number> = { 6: 50, 7: 40, 8: 30, 9: 20, 10: 10 };
+/** 9·10성 도전 실패 시 5성으로 돌아갈 확률 % */
+export const SF_RESET: Record<number, number> = { 9: 1, 10: 2 };
+export const SF_REFINE: Record<number, number> = { 6: 3, 7: 4, 8: 5, 9: 6, 10: 8 };
+/** 골드: 숫자 배율 × 2만·4만·8만·16만·32만 */
+export const SF_GOLD: Record<number, number> = { 6: 20000, 7: 40000, 8: 80000, 9: 160000, 10: 320000 };
+/** 초기화 방지에 드는 신화의 정수 */
+export const SF_PROTECT_ESS = 10;
+/** 다음 별 (최대면 null). sf: 스타포스 단계 */
 export function upgradeTarget(e: Equip) {
   const b = EQUIP_BY_ID[e.baseId];
-  if (b.set || (e.star ?? 0) >= STAR_MAX) return null;
-  return { star: (e.star ?? 0) + 1 };
+  const cur = e.star ?? 0;
+  if (b.set || cur >= STAR_MAX) return null;
+  return { star: cur + 1, sf: cur >= STAR_BASE_MAX };
 }
 export const upgradeCost = (e: Equip, s?: GameState) => {
   const n = upgradeTarget(e); if (!n) return null;
+  const pm = s ? priceMult(s) : 1;
+  if (n.sf) return { gold: Math.round(SF_GOLD[n.star] * pm), stones: 0, refine: SF_REFINE[n.star] };
   const t = Math.min(7, EQUIP_BY_ID[e.baseId].tier + n.star);
-  return { gold: Math.round(equipPrice(t, e.rarity) * 0.5 * (s ? priceMult(s) : 1)), stones: 8 * t };
+  return { gold: Math.round(equipPrice(t, e.rarity) * 0.5 * pm), stones: 8 * t, refine: 0 };
 };
-export function upgradeEquip(s: GameState, equipUid: string): Result {
+/** 스타포스 이번 도전 확률 (연속 2번 떨어지면 다음은 100%) */
+export function sfInfo(e: Equip, owner?: Character) {
+  const n = upgradeTarget(e); if (!n?.sf) return null;
+  const sl = owner ? slotOfWorn(owner, e) : null;
+  const drops = (sl && owner?.slotEnh?.[sl]?.sfd) || 0;
+  const chance = drops >= 2;
+  return { star: n.star, rate: chance ? 100 : SF_RATE[n.star], chance, drop: n.star >= 8, reset: chance ? 0 : SF_RESET[n.star] ?? 0 };
+}
+export function upgradeEquip(s: GameState, equipUid: string, protect = false): Result & { success?: boolean } {
   const f = findEquip(s, equipUid);
   if (!f) return fail('장비를 찾을 수 없습니다');
   const n = upgradeTarget(f.e), c = upgradeCost(f.e, s);
   if (!n || !c) return fail(`더 올릴 수 없어요 (별 ${STAR_MAX}개·세트 장비)`);
+  const name = EQUIP_BY_ID[f.e.baseId].name;
+  if (n.sf) {
+    const sl = f.owner ? slotOfWorn(f.owner, f.e) : null;
+    if (!f.owner || !sl) return fail('스타포스는 칸에 붙어요 · 끼고 있는 장비에서 하세요');
+    if (s.gold < c.gold) return fail('골드가 부족합니다');
+    if (s.refineStones < c.refine) return fail(`제련석이 부족합니다 (${c.refine}개 필요)`);
+    const info = sfInfo(f.e, f.owner)!;
+    const guard = protect && info.reset > 0;
+    if (guard && (s.mythEss ?? 0) < SF_PROTECT_ESS) return fail(`신화의 정수가 부족해요 (${SF_PROTECT_ESS}개 필요)`);
+    s.gold -= c.gold; s.refineStones -= c.refine;
+    if (guard) s.mythEss = (s.mythEss ?? 0) - SF_PROTECT_ESS;
+    const se = ((f.owner.slotEnh ??= {})[sl] ??= { lv: f.e.enhance, fail: f.e.failStack });
+    const rng = rngOf(s);
+    let msg: string, success = false;
+    if (rng.chance(info.rate)) { f.e.star = n.star; se.sfd = 0; success = true; msg = `${name} ★${n.star} 스타포스 성공! 능력치 +${Math.round(SF_STEP * 100)}%`; }
+    else if (!guard && info.reset && rng.chance(info.reset)) { f.e.star = STAR_BASE_MAX; se.sfd = 0; msg = `스타포스 실패… ★${STAR_BASE_MAX}로 돌아갔어요`; }
+    else if (info.drop) { f.e.star = n.star - 2; se.sfd = (se.sfd ?? 0) + 1; msg = `스타포스 실패… ★${f.e.star}로 떨어졌어요${se.sfd >= 2 ? ' (다음 도전은 100%)' : ''}`; }
+    else { se.sfd = 0; msg = `스타포스 실패… ★${f.e.star ?? 0} 유지`; }
+    se.star = f.e.star ?? 0;
+    return { ok: true, success, msg };
+  }
   if (s.gold < c.gold) return fail('골드가 부족합니다');
   if (s.stones < c.stones) return fail(`강화석이 부족합니다 (${c.stones}개 필요)`);
   s.gold -= c.gold; s.stones -= c.stones;
   f.e.star = n.star;
   if (f.owner) { const sl = slotOfWorn(f.owner, f.e); if (sl) { const se = ((f.owner.slotEnh ??= {})[sl] ??= { lv: f.e.enhance, fail: f.e.failStack }); se.star = n.star; } }
-  return { ok: true, msg: `${EQUIP_BY_ID[f.e.baseId].name} ${'★'.repeat(n.star)} 승급! 능력치 +${Math.round(STAR_STEP * 100)}%` };
+  return { ok: true, msg: `${name} ${'★'.repeat(n.star)} 승급! 능력치 +${Math.round(STAR_STEP * 100)}%` };
 }
 
 // ───────── 업적 · 칭호 ─────────

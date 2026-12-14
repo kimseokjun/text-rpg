@@ -191,12 +191,17 @@ export const refineGoldCost = (tier: number, rarity: number) => 1500 * tier * ra
 /** 제련석 드롭 확률 % */
 export const REFINE_CHANCE = { normal: 5, elite: 25, boss: 100 };
 
-/** 강화 성공률: +1(100%) → +15(5%) */
-export const ENHANCE_RATE: number[] = [100, 92, 85, 77, 70, 60, 52, 45, 37, 30, 25, 18, 12, 8, 5];
+/** 강화 성공률: +1(100%) → +15(5%), +16~20은 5/4/3/2/1% */
+export const ENHANCE_RATE: number[] = [100, 92, 85, 77, 70, 60, 52, 45, 37, 30, 25, 18, 12, 8, 5, 5, 4, 3, 2, 1];
+export const ENHANCE_MAX = 20;
 export const ENHANCE_PITY = 5; // 실패당 +5%p
+/** 실패 천장: +16부터는 실패당 +1%p */
+export const enhancePity = (cur: number) => (cur >= 15 ? 1 : ENHANCE_PITY);
 export const BLESSING_BONUS = 10;
+/** +16~20 강화석 */
+const HIGH_STONE = [40, 50, 60, 70, 80];
 /** mult: 시즌 2 숫자 배율 (state/game.ts priceMult) */
-export const enhanceCost = (next: number, mult = 1) => ({ stone: Math.ceil(next / 2), gold: Math.round(50 * next * next * mult) });
+export const enhanceCost = (next: number, mult = 1) => ({ stone: next >= 16 ? HIGH_STONE[Math.min(4, next - 16)] : Math.ceil(next / 2), gold: Math.round(50 * next * next * mult) });
 
 /** 버프 물약 */
 export interface PotionDef { id: string; name: string; price: number; mod: Modifier; unlockFloor: number }

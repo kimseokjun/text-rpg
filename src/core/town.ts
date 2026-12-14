@@ -1,4 +1,4 @@
-import { BLESSING_BONUS, ENHANCE_PITY, ENHANCE_RATE, enhanceCost } from '../data/items';
+import { BLESSING_BONUS, ENHANCE_MAX, ENHANCE_RATE, enhanceCost, enhancePity } from '../data/items';
 import { MERCENARIES, MERC_BY_ID, type MercDef } from '../data/mercenaries';
 import { awaken, createMerc, hireLevel, hirePrice } from './character';
 import { Rng } from './rng';
@@ -61,12 +61,12 @@ export interface EnhanceResult { success: boolean; rate: number; equip: Equip }
 
 export function enhanceRate(e: Equip, useBlessing: boolean) {
   const base = ENHANCE_RATE[e.enhance] ?? 0;
-  return Math.min(100, base + e.failStack * ENHANCE_PITY + (useBlessing ? BLESSING_BONUS : 0));
+  return Math.min(100, base + e.failStack * enhancePity(e.enhance) + (useBlessing ? BLESSING_BONUS : 0));
 }
 
 /** 실패해도 단계 하락·파괴 없음. 재료만 소모, 천장 누적 */
 export function enhance(e: Equip, rng: Rng, useBlessing = false): EnhanceResult {
-  if (e.enhance >= 15) throw new Error('최대 강화');
+  if (e.enhance >= ENHANCE_MAX) throw new Error('최대 강화');
   const rate = enhanceRate(e, useBlessing);
   const success = rng.chance(rate);
   if (success) { e.enhance++; e.failStack = 0; } else e.failStack++;

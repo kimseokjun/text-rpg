@@ -41,10 +41,15 @@ export const tierOfIlv = (ilv: number) => Math.min(7, 1 + Math.floor((Math.max(1
 export const ilvMult = (ilv?: number) => (ilv ? 1 + ((Math.max(1, ilv) - 1) % 14) * 0.03 + (ilv > 98 ? 0.4 : 0) : 1);
 /** 승급 별 하나당 장비 능력치 */
 export const STAR_STEP = 0.2;
-export const STAR_MAX = 5;
+/** 1~5성은 승급(100%), 6~10성은 스타포스 */
+export const STAR_BASE_MAX = 5;
+export const STAR_MAX = 10;
+/** 스타포스 별(6~10성) 하나당 +10% */
+export const SF_STEP = 0.1;
+export const starMult = (star = 0) => 1 + STAR_STEP * Math.min(star, STAR_BASE_MAX) + SF_STEP * Math.max(0, star - STAR_BASE_MAX);
 export function equipStats(e: Equip): Partial<Stats> {
   const base = EQUIP_BY_ID[e.baseId];
-  const mult = RARITY_MULT[e.rarity] * (1 + ENHANCE_STEP * e.enhance) * ilvMult(e.ilv) * (1 + STAR_STEP * (e.star ?? 0));
+  const mult = RARITY_MULT[e.rarity] * (1 + ENHANCE_STEP * e.enhance) * ilvMult(e.ilv) * starMult(e.star);
   const out: Partial<Stats> = {};
   for (const [k, v] of Object.entries(base.stats) as [StatKey, number][]) out[k] = v * mult;
   if (e.enhance > 0) {

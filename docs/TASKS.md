@@ -87,5 +87,6 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 4인 레이드 층 = 최고 파티원 기준, 난이도 층 보정 | Claude Code | `src/data/raid4.ts`, `src/ui/main.ts` | 완료 | `claude/s2-raid-maxfloor-1797230261` (#138), main #139 |
 | 시즌 2 레벨 100 제한 해제 (전직 단계 상한 유지) | Claude Code | `src/core/character.ts`, `src/core/power.ts`, `src/core/stats.ts`, `src/state/game.ts`, `src/ui/main.ts` | 완료 | `claude/s2-levelcap-1797229796` (#138), main #139 |
 | 시즌 2 성장 스탯 최대 Lv.600 | Claude Code | `src/data/growth.ts`, `src/state/game.ts`, `src/ui/main.ts` | 검토 대기 | `claude/s2-growth-cap-1797230806` |
+| 시즌 2 강화 +20 · 스타포스 6~10성 · 유물 | Claude Code | `src/data/items.ts`, `src/data/relics.ts`, `src/core/stats.ts`, `src/core/town.ts`, `src/data/daily.ts`, `src/state/game.ts`, `src/ui/main.ts` | 검토 대기 | `claude/s2-growth-cap-1797230806` |
 | 시즌 2 월드보스 전투 장면 | Codex | 협동 월드보스 도전 재생 및 결과 | 검토 대기 | `codex/s2-world-boss-replay` |
 | 시즌 2 멀티레이드 기여도 | Codex | 피해·보호막·회복 집계 및 결과 | 검토 대기 | `codex/s2-raid-contribution` |

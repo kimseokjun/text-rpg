@@ -193,7 +193,7 @@ export interface Character {
   /** 꾸미기 (망토·오라·이름표·등장 효과 아이템 id) */
   cos?: Partial<Record<'cape' | 'aura' | 'plate' | 'ent', string>>;
   /** 시즌 2 칸 강화: 장비를 바꿔 껴도 칸의 강화 단계·천장은 그대로 (끼는 장비에 옮겨 씀) */
-  slotEnh?: Partial<Record<EquipSlot, { lv: number; fail: number; star?: number }>>;
+  slotEnh?: Partial<Record<EquipSlot, { lv: number; fail: number; star?: number; sfd?: number }>>;
   /** 시즌 2 스킬 프리셋 (스킬 id 목록 3개)과 지금 쓰는 번호 */
   skillPresets?: string[][];
   preset?: number;

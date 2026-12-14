@@ -2188,3 +2188,8 @@ button.summon-option:not(:disabled) { cursor:pointer; }
 .r4-contributions th,.r4-contributions td { padding:6px 3px; border-bottom:1px solid var(--line); text-align:right; overflow-wrap:anywhere; }
 .r4-contributions th:first-child { text-align:left; width:31%; }
 .r4-contributions .me th { color:var(--gold); }
+/* 시즌 2 유물 */
+.relic-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:6px; margin-top:6px; }
+.relic { padding:6px 8px; background:var(--panel); border:1px solid var(--line); display:flex; flex-direction:column; gap:2px; }
+.relic .row { justify-content:space-between; }
+.relic-off { opacity:.55; }

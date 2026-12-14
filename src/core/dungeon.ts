@@ -4,6 +4,7 @@ import { DAILY_BY_ID, DAILY_TUNE, dailyReward } from '../data/daily';
 import { RAID_DIFF, RAID_ROUNDS, raidForm, type RaidDiff } from '../data/raid';
 import { MYTH_SET, RAID_SET, SET_BASES, SET_DROP_CHANCE, SET_RARITY } from '../data/sets';
 import { DIFF_TUNE, MAX_FLOOR, MONSTERS, regionOf, rewardScale, zoneOf, type MonsterDef } from '../data/monsters';
+import { GOLD_INF_CAP } from '../data/costs';
 import { gainExp, newUid } from './character';
 import { newReport, type Report } from './report';
 import { GIMMICKS, towerBossMult, TOWER_ELITES, TOWER_LEVEL_FLOOR, TOWER_POOL, isTowerBoss, towerBoss, towerGimmick, towerTune } from '../data/tower';
@@ -539,8 +540,9 @@ export class Expedition {
   }
 
   private collect(dead: Combatant[], f: number) {
-    // 악몽·종말: 보상은 지옥 마지막 층 기준 (골드는 몹 숫자 배율을 따라 커짐)
+    // 악몽·종말: 보상은 지옥 마지막 층 기준. 골드 배율도 지옥 80층에서 멈춘다 (비용이 고정값이라 위에서 골드만 불어나면 안 됨)
     if (this.settings.tier) f = MAX_FLOOR;
+    const ginf = (m: Combatant) => Math.min(m.inf ?? 1, GOLD_INF_CAP);
     this.kills += dead.filter((m) => !m.flags.fled).length;
     for (const m of dead) {
       if (m.flags.fled) continue;
@@ -548,7 +550,7 @@ export class Expedition {
       if (d.id === 'treasureGoblin') {
         // 잡으면 대박: 골드 대량 + 강화석·제련석, 확률로 룬석·카드 팩
         const sc = rewardScale(f);
-        this.loot.gold += Math.round(900 * sc * this.goldMult * (m.inf ?? 1));
+        this.loot.gold += Math.round(900 * sc * this.goldMult * ginf(m));
         this.loot.stones += 5 + Math.floor(f / 5); this.loot.refineStones += 2 + Math.floor(f / 20);
         // 룬석(대장간)·카드 팩(카드 보관함)은 그 콘텐츠가 열렸을 때만
         if (S2_OPEN.smith && this.rng.chance(50)) this.loot.runes = (this.loot.runes ?? 0) + 2;
@@ -561,7 +563,7 @@ export class Expedition {
       const sc = boss ? Math.sqrt(rewardScale(f)) : rewardScale(f);
       const low = lowFloorRate(f, this.settings.bestFloor);
       this.loot.exp += d.exp * sc * low;
-      this.loot.gold += d.gold * sc * this.goldMult * low * (m.inf ?? 1);
+      this.loot.gold += d.gold * sc * this.goldMult * low * ginf(m);
       if (this.settings.rift) continue; // 카드 던전: 몬스터는 골드·경험치만
       if (boss) { this.loot.stones += 3 + Math.floor(f / 2); this.loot.blessings += 1 + Math.floor(f / 20); if (f > 70) this.loot.ess = (this.loot.ess ?? 0) + (f >= 80 ? 25 : 10); }
       else if (elite) { if (this.rng.chance(STONE_CHANCE(f).elite)) this.loot.stones += 1; if (this.rng.chance(BLESS_CHANCE(f).elite)) this.loot.blessings += 1; }

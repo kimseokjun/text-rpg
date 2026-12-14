@@ -1918,11 +1918,11 @@ export function withGuest(s: GameState): Character[] {
 }
 // ───────── 방치 보상 (자리를 비운 동안 용병단이 파견 사냥) ─────────
 export const IDLE_CAP_H = 12;
-/** 시간당 보상: 마왕숲 최고 층(최대 50층) 기준 */
+/** 시간당 보상: 마왕숲 최고 층(최대 50층) 기준. 골드 배율은 지옥 80층에서 멈춤 (악몽·종말도 같음) */
 export function idleRate(s: GameState) {
   const f = Math.max(1, Math.min(50, s.maxFloor || 1));
   const sc = rewardScale(f);
-  return { floor: f, gold: Math.round(800 * sc * inf(Math.min(MAX_FLOOR, s.maxFloor || 1) + infFloorOf(s) - Math.min(MAX_FLOOR, (s.maxFloor ?? 0) + 1))), exp: Math.round(900 * sc), stones: 2 + Math.floor(f / 8) };
+  return { floor: f, gold: Math.round(800 * sc * inf(Math.min(MAX_FLOOR, (s.maxFloor || 1) + infFloorOf(s) - Math.min(MAX_FLOOR, (s.maxFloor ?? 0) + 1)))), exp: Math.round(900 * sc), stones: 2 + Math.floor(f / 8) };
 }
 export function idlePending(s: GameState, now = Date.now(), season2 = false) {
   if (!s.idleAt) return { hours: 0, gold: 0, exp: 0, stones: 0 };

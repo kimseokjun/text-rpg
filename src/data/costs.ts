@@ -10,6 +10,9 @@
  */
 import { inf } from '../core/inflate';
 
+/** 사냥·방치 골드 배율 상한: 지옥 80층 (악몽·종말에서도 골드는 여기서 멈춤) */
+export const GOLD_INF_CAP = inf(80);
+
 /** 초반 할인: 예전에 골드 보상이 수입에서 차지하던 몫만큼 (10층 35% … 70층부터 0%) */
 export const COST_EASE: [number, number][] = [[10, 0.65], [15, 0.75], [20, 0.82], [30, 0.9], [40, 0.94], [50, 0.965], [60, 0.985], [70, 1]];
 
@@ -37,9 +40,9 @@ export const enhanceMult = (n: number) => costAt(enhanceRef(n));
 /** 승급(★1~5): 올린 뒤 티어 t → 기준 층 10·t (7티어 = 70층) */
 export const upgradeMult = (t: number) => costAt(10 * t);
 
-/** 스타포스 별 → 기준 층 (악몽까지 이어지게 10층씩) */
-export const SF_REF: Record<number, number> = { 6: 80, 7: 90, 8: 100, 9: 110, 10: 120 };
-export const sfMult = (star: number) => costAt(SF_REF[star] ?? 120);
+/** 스타포스 별 → 기준 층 (80층부터 4층씩. 골드는 80층에서 멈추므로 별 하나에 ×약 5) */
+export const SF_REF: Record<number, number> = { 6: 80, 7: 84, 8: 88, 9: 92, 10: 96 };
+export const sfMult = (star: number) => costAt(SF_REF[star] ?? 96);
 
-/** 유물 뽑기: 가진 유물 레벨 합 → 기준 층 80 + 합/3 (15종 × 10레벨 = 150 → 130층) */
-export const relicMult = (totalLv: number) => costAt(80 + Math.floor(totalLv / 3));
+/** 유물 뽑기: 가진 유물 레벨 합 → 기준 층 80 + 합/10 (15종 × 10레벨 = 150 → 95층) */
+export const relicMult = (totalLv: number) => costAt(80 + Math.floor(totalLv / 10));

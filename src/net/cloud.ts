@@ -399,19 +399,27 @@ export async function touch(login = false) {
   const { data } = await sb.from('profiles').select('is_admin').eq('id', session.user.id).maybeSingle();
   isAdmin = !!(data as { is_admin?: boolean } | null)?.is_admin;
 }
-const evQueue: { kind: string; detail: string }[] = [];
+const EVENT_TABLE = S2TEST ? 's2_events' : 'events';
+const evQueue: { user_id: string; kind: string; detail: string }[] = [];
 let evTimer = 0;
 export function logEvent(kind: string, detail = '') {
-  if (!sb || !session || S2TEST) return;
-  evQueue.push({ kind: kind.slice(0, 32), detail: detail.slice(0, 300) });
-  clearTimeout(evTimer);
-  evTimer = window.setTimeout(flushEvents, 2000);
+  if (!sb || !session) return;
+  evQueue.push({ user_id: session.user.id, kind: kind.slice(0, 32), detail: detail.slice(0, 300) });
+  if (evQueue.length >= 50) void flushEvents();
+  else if (!evTimer) evTimer = window.setTimeout(flushEvents, 2000);
 }
 async function flushEvents() {
+  clearTimeout(evTimer);
+  evTimer = 0;
   if (!sb || !session || !evQueue.length) return;
-  const batch = evQueue.splice(0, 50).map((e) => ({ ...e, user_id: session!.user.id }));
-  await sb.from('events').insert(batch);
+  const owner = session.user.id;
+  const batch = evQueue.splice(0, 50).filter((e) => e.user_id === owner);
+  if (evQueue.length) evTimer = window.setTimeout(flushEvents, 2000);
+  if (batch.length) await sb.from(EVENT_TABLE).insert(batch);
 }
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
+  if (document.hidden) void flushEvents();
+});
 
 // ───────── 관리자 ─────────
 export interface AdminUser { id: string; username: string; created_at: string; last_seen: string; login_count: number; is_admin: boolean; muted: boolean; day: number | null; max_floor: number | null; power: number | null; gold: number | null; tower_best: number; saved_at: string | null; events: number; chats: number }
@@ -429,13 +437,13 @@ export async function adminAllSaves(days = 30): Promise<{ data: any; updated_at:
 /** 밸런스 통계: 기간 안의 특정 행동 로그 (최대 limit건) */
 export async function adminEventsSince(kinds: string[], sinceIso: string, limit = 5000): Promise<EventRow[]> {
   if (!sb) return [];
-  const r = await sb.from('events').select('kind,detail,created_at').in('kind', kinds).gte('created_at', sinceIso).order('id', { ascending: false }).limit(limit);
+  const r = await sb.from(EVENT_TABLE).select('kind,detail,created_at').in('kind', kinds).gte('created_at', sinceIso).order('id', { ascending: false }).limit(limit);
   if (r.error) throw new Error(r.error.message);
   return (r.data ?? []) as EventRow[];
 }
 export async function adminEvents(opts: { user?: string; kind?: string; limit?: number } = {}): Promise<EventRow[]> {
   if (!sb) return [];
-  let q = sb.from('events').select('*').order('id', { ascending: false }).limit(opts.limit ?? 200);
+  let q = sb.from(EVENT_TABLE).select('*').order('id', { ascending: false }).limit(opts.limit ?? 200);
   if (opts.user) q = q.eq('user_id', opts.user);
   if (opts.kind) q = q.eq('kind', opts.kind);
   const r = await q;

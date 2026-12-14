@@ -273,8 +273,12 @@ async function submitFriend() {
 let curAction = '';
 let confirmDel = '';
 const LOG_ACTIONS = new Set(['cardOpen', 'cardAwaken', 'autoRefresh', 'autoEnh', 'hire', 'upgradeGuild', 'advance', 'enhance', 'buyEquip', 'buyDeal', 'train', 'reroll', 'refine', 'craft', 'buyEgg', 'petSellLow', 'claimQuest', 'dailySweep', 'buyStones', 'buyPack']);
+const S2_LOG_ACTIONS = new Set(['advance', 'enhance', 'autoEnh', 'upgrade', 'growBuy', 'skillLv', 'skillLevelAll', 'skillEquip', 'buyEgg', 'petUse', 'petEvolve', 'petSell', 'autoEquip', 'dailySweep', 'supplyClaim', 'supplyExchange', 'idleClaim']);
 function commit(r?: G.Result) {
-  if (CLOUD && r?.ok && LOG_ACTIONS.has(curAction)) Cloud.logEvent(curAction, r.msg ?? '');
+  if (CLOUD && r?.ok && (LOG_ACTIONS.has(curAction) || (Cloud.S2TEST && S2_LOG_ACTIONS.has(curAction)))) {
+    const detail = Cloud.S2TEST && curAction === 'claimQuest' ? `가이드 ${S?.s2GuideIdx ?? 0}/${S ? G.questProgress(S, true).total : 0} · ${r.msg ?? ''}` : r.msg ?? '';
+    Cloud.logEvent(curAction, detail);
+  }
   if (r && !r.ok) toast(r.msg, true);
   else if (r?.msg) toast(r.msg);
   if (S) { saveGame(S); achCheck(); }
@@ -2273,7 +2277,7 @@ function fbCopyText(list: Cloud.Feedback[]) {
 }
 
 // ───────── 관리자 대시보드 ─────────
-const KIND_NAME: Record<string, string> = { mail: '우편 보내기', raid4: '4인 레이드', cardOpen: '카드 팩', cardAwaken: '카드 각성', autoRefresh: '자동 교체', autoEnh: '자동 강화', login: '접속', signup: '회원가입', run: '던전', tower: '무한 탑', raid: '레이드', daily: '일일 던전', worldboss: '월드보스', multi: '멀티 던전', hire: '용병 고용', upgradeGuild: '길드 강화', advance: '전직', enhance: '강화', buyEquip: '장비 구매', buyDeal: '상점 구매', train: '훈련', reroll: '특성 재설정', refine: '제련', craft: '세트 제작', buyEgg: '펫 알', petSellLow: '펫 정리', claimQuest: '목표 보상', dailySweep: '소탕', buyStones: '강화석 구매', buyPack: '카드 팩 구매', admin_gift: '관리자 지급', duel: '친구 결투' };
+const KIND_NAME: Record<string, string> = { huntProgress: '사냥 층 돌파', huntFarm: '반복 사냥', huntLevel: '캐릭터 레벨업', huntStart: '사냥 시작', huntBoss: '층 보스 도전', weeklyBoss: '일일 보스 결과', characterCreated: '캐릭터 생성', giftClaim: '운영자 선물 수령', petEvolve: '펫 진화', petSell: '펫 정리', idleClaim: '방치 보상', supplyExchange: '다이아 교환', coffinOpen: '석관 개봉', gearEquip: '장비 장착', autoEquip: '자동 장착', growBuy: '골드 성장', skillDraw: '스킬 소환', skillLv: '스킬 강화', skillLevelAll: '일괄 스킬 강화', skillEquip: '스킬 장착', petUse: '펫 동행', supplyClaim: '보급 퀘스트 보상', upgrade: '장비 승급', mail: '우편 보내기', raid4: '4인 레이드', cardOpen: '카드 팩', cardAwaken: '카드 각성', autoRefresh: '자동 교체', autoEnh: '자동 강화', login: '접속', signup: '회원가입', run: '던전', tower: '무한 탑', raid: '레이드', daily: '일일 던전', worldboss: '월드보스', multi: '멀티 던전', hire: '용병 고용', upgradeGuild: '길드 강화', advance: '전직', enhance: '강화', buyEquip: '장비 구매', buyDeal: '상점 구매', train: '훈련', reroll: '특성 재설정', refine: '제련', craft: '세트 제작', buyEgg: '펫 알', petSellLow: '펫 정리', claimQuest: '목표 보상', dailySweep: '소탕', buyStones: '강화석 구매', buyPack: '카드 팩 구매', admin_gift: '관리자 지급', duel: '친구 결투' };
 let adTab: 'over' | 'users' | 'log' | 'chat' | 'fb' | 'bal' = 'over';
 let adBal: ReturnType<typeof computeBalance> | null = null;
 const BAL_DAYS = 14;
@@ -3431,12 +3435,23 @@ async function playSeg(seg: BattleEvent[], token: number) {
 function bankHunt(ex: Expedition, clear: boolean) {
   const s = S!;
   const before = s.maxFloor;
+  const killsBefore = s.cnt?.huntKill ?? 0;
   const sum = G.finishExpedition(s, ex);
+  const kills = s.cnt?.huntKill ?? 0;
+  if (Cloud.S2TEST && Math.floor(kills / 100) > Math.floor(killsBefore / 100)) {
+    Cloud.logEvent('huntFarm', `${ex.floor}층 · 누적 처치 ${kills} · 누적 사냥 골드 ${s.cnt?.goldEarn ?? 0}`);
+  }
+  if (Cloud.S2TEST && sum.levelUps.length) {
+    Cloud.logEvent('huntLevel', `Lv.${sum.levelUps.at(-1)!.to} · ${ex.floor}층`);
+  }
   ex.rtResetLoot();
   liveGold = 0;
   ex.rtRefresh(ex.chars, G.petPartyMods(s));
   if (sum.levelUps.length) toast(`🎉 레벨 업! Lv.${sum.levelUps[sum.levelUps.length - 1].to}`);
-  if (clear && s.maxFloor > before) toast(`${ex.floor}층 돌파!${sum.books ? ` · 스킬 책 +${sum.books}` : ''}`);
+  if (clear && s.maxFloor > before) {
+    toast(`${ex.floor}층 돌파!${sum.books ? ` · 스킬 책 +${sum.books}` : ''}`);
+    if (Cloud.S2TEST) Cloud.logEvent('huntProgress', `${s.maxFloor}층 · Lv.${G.hero(s)?.level ?? 0} · 전투력 ${G.statePower(s)} · 누적 처치 ${s.cnt?.huntKill ?? 0}`);
+  }
   saveGame(s); achCheck();
   softRender();
 }
@@ -3479,7 +3494,7 @@ function endRun() {
   liveGold = 0;
   gSet(false);
   // 끝의 |f=층|s=종료 이유|p=전투력 은 밸런스 통계용 (관리자 「밸런스 통계」 탭에서 읽음)
-  if (CLOUD) Cloud.logEvent(ex0.settings.tower ? 'tower' : ex0.settings.raid ? 'raid' : ex0.settings.daily ? 'daily' : 'run', `${summary.reason} · ${summary.daily ?? floorName(ex0.floor)} · 골드 ${summary.gold} |f=${ex0.floor}|s=${ex0.stopReason ?? 'manual'}|p=${Math.round(G.statePower(S))}`);
+  if (CLOUD) Cloud.logEvent(ex0.settings.raid?.personalDay ? 'weeklyBoss' : ex0.settings.tower ? 'tower' : ex0.settings.raid ? 'raid' : ex0.settings.daily ? 'daily' : 'run', `${summary.reason} · ${summary.daily ?? floorName(ex0.floor)} · 골드 ${summary.gold} |f=${ex0.floor}|s=${ex0.stopReason ?? 'manual'}|p=${Math.round(G.statePower(S))}`);
   EX = null;
   if (ex0.settings.hunt) {
     G.afterHunt(S, ex0.stopReason ?? null, ex0.repeating, ex0.floorsCleared);
@@ -4108,6 +4123,7 @@ async function claimGiftMail(id: number) {
   try {
     const error = await receiveS2Gift(S, id);
     toast(error ?? '운영자 선물을 받았어요', !!error);
+    if (!error) Cloud.logEvent('giftClaim');
     await refreshGiftMail();
   } finally {
     giftMailBusy = false;
@@ -4141,7 +4157,10 @@ let coffinOpening = false;
 function lampRub() {
   const s = S!;
   if (coffinOpening) return;
+  const before = s.gacha?.total ?? 0;
   const r = G.lampRoll(s);
+  const opened = s.gacha?.total ?? 0;
+  if (Cloud.S2TEST && r.ok && opened > before) Cloud.logEvent('coffinOpen', `수동 · 누적 ${opened}회`);
   if (!r.ok) { toast(r.msg!, true); lampAuto = false; render(); return; }
   if (r.lvUp) toast(`🎉 석관 진급! Lv.${r.lvUp}`);
 
@@ -4162,8 +4181,12 @@ function lampAutoTick() {
   if ((s.lamp ?? 0) < 1) { lampAuto = false; toast('석관을 다 열었어요'); commit(); return; }
   if (!modal && !s.lampPending) {
     const n = Math.min(G.lampAutoSet(s).n, s.lamp ?? 0);
+    const before = s.gacha?.total ?? 0;
     for (let i = 0; i < n; i++) {
       const r = G.lampAutoOne(s);
+      const opened = s.gacha?.total ?? 0;
+      if (Cloud.S2TEST && r.ok && opened > before && (opened === 1 || opened % 25 === 0)) Cloud.logEvent('coffinOpen', `자동 · 누적 ${opened}회`);
+      if (Cloud.S2TEST && r.equipped) Cloud.logEvent('gearEquip', `자동 · ${EQUIP_BY_ID[r.equipped.baseId].name} · 석관 ${opened}회`);
       if (r.lvUp) toast(`🎉 석관 진급! Lv.${r.lvUp}`);
       if (r.equipped) toast(`장착 · ${EQUIP_BY_ID[r.equipped.baseId].name} (전투력 +${fmt(r.gain ?? 0)})`, false, true);
       if (r.stop) { lampAuto = false; lampResume = true; break; }
@@ -4356,7 +4379,7 @@ app.addEventListener('click', (ev) => {
     case 'newGame': {
       if (S2_ENTRY && (!Cloud.session || entryLoading || entryFailed || lastSave || S)) break;
       const name = (document.getElementById('heroName') as HTMLInputElement).value.trim().slice(0, 8) || '용사';
-      S = G.newGame(name, newJob, Cloud.S2TEST); G.huntState(S).on = true; ensureLook(S); screen = 'town'; commit(); break;
+      S = G.newGame(name, newJob, Cloud.S2TEST); if (Cloud.S2TEST) Cloud.logEvent('characterCreated', JOBS[newJob].name); G.huntState(S).on = true; ensureLook(S); screen = 'town'; commit(); break;
     }
     case 'pxSet': case 'pxDye': {
       const c = s!.roster.find((x) => x.uid === d.uid);
@@ -4388,7 +4411,10 @@ app.addEventListener('click', (ev) => {
     case 'skillCollectionKind': if (d.v === 'active' || d.v === 'passive') { skillCollectionKind = d.v; rr(); } break;
     case 'skillDraw': {
       const result = G.drawSkills(s!, d.uid!, Number(d.v));
-      if (result.pulls) skillPulls = result.pulls;
+      if (result.pulls) {
+        skillPulls = result.pulls;
+        if (Cloud.S2TEST) Cloud.logEvent('skillDraw', `${d.v}회 · 누적 ${s?.cnt?.skillDraw ?? 0}회 · 신규 ${result.pulls.filter((p) => p.learned).length}종`);
+      }
       commit(result);
       break;
     }
@@ -4641,12 +4667,14 @@ app.addEventListener('click', (ev) => {
       break;
     case 'endRun': endRun(); break;
     case 'resultRetry': modal = null; if (d.v === 'tower') startTowerRun(); else startDailyRun(d.id!, Number(d.v)); break;
-    case 'huntStart': startHuntRun(); break;
+    case 'huntStart': if (Cloud.S2TEST && s) Cloud.logEvent('huntStart', `${G.maxStartFloor(s)}층`); startHuntRun(); break;
     case 'lampRub': lampRub(); break;
     case 'lampOdds': modal = { kind: 'odds' }; renderModal(); break;
     case 'lampCompare': if (s?.lampPending) { modal = { kind: 'lamp' }; renderModal(); } break;
     case 'lampKeep': case 'lampScrap': {
+      const e = s!.lampPending;
       const r = G.lampResolve(s!, d.a === 'lampKeep');
+      if (Cloud.S2TEST && r.ok && d.a === 'lampKeep' && e) Cloud.logEvent('gearEquip', `석관 · ${EQUIP_BY_ID[e.baseId].name}`);
       if (r.msg) toast(r.msg, !r.ok, true);
       if (!r.ok) break;
       modal = null;
@@ -4685,7 +4713,7 @@ app.addEventListener('click', (ev) => {
       else renderDctl();
       break;
     }
-    case 'huntBoss': if (EX?.settings.hunt) { playToken++; EX.finish('manual'); const ex = EX; G.finishExpedition(s!, ex); liveGold = 0; EX = null; startHuntRun(true); } break;
+    case 'huntBoss': if (EX?.settings.hunt) { if (Cloud.S2TEST) Cloud.logEvent('huntBoss', `${EX.floor}층`); playToken++; EX.finish('manual'); const ex = EX; G.finishExpedition(s!, ex); liveGold = 0; EX = null; startHuntRun(true); } break;
     case 'copySave': {
       const t = document.getElementById('saveOut') as HTMLTextAreaElement;
       navigator.clipboard?.writeText(t.value).then(() => toast('복사했어요'), () => { t.select(); toast('코드를 선택했어요. 직접 복사해 주세요'); });
@@ -4807,7 +4835,11 @@ app.addEventListener('change', (ev) => {
   }
   if (el.dataset.a === 'equipSel' && S) {
     const v = (el as HTMLSelectElement).value;
-    if (v) commit(G.equip(S, el.dataset.uid!, v, el.dataset.slot as EquipSlot | undefined));
+    if (v) {
+      const result = G.equip(S, el.dataset.uid!, v, el.dataset.slot as EquipSlot | undefined);
+      if (Cloud.S2TEST && result.ok) Cloud.logEvent('gearEquip', result.msg ?? '');
+      commit(result);
+    }
   }
 });
 

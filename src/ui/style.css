@@ -1303,7 +1303,7 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .chatbar b{flex:0 0 auto;color:#ffe08a;font-size:11px;border:1px solid #8a6a2a;padding:0 4px}
 .chatbar span:not(.badge){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chatbar .badge{position:static;flex:0 0 auto;min-width:18px;height:18px;line-height:18px;border-radius:0;background:#d8443a;color:#fff;font-size:11px;text-align:center}
-.shellon .chatbox{left:max(0px,calc(50vw - 300px));right:max(0px,calc(50vw - 300px));bottom:60px;width:auto;height:46vh;border-radius:0;border:2px solid #8a6a2a;z-index:345}
+.shellon .chatbox{left:max(0px,calc(50vw - 300px));right:max(0px,calc(50vw - 300px));bottom:60px;width:auto;height:46vh;border-radius:0;border:2px solid #8a6a2a;z-index:345;background:#1b1622}
 .shellon .toast{bottom:calc(60px + 28px + 78px + 34px)}
 /* 장비 뽑기 */
 .gacha .gxp{position:relative;height:14px;background:#140c1c;border:1px solid #8a6a2a;margin:8px 0}
@@ -1522,8 +1522,8 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .lsel button:disabled{background:#a89070;color:#5a4a3a;cursor:default}
 .lsel button small{font-size:9px}
 .lchk{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
-.cb{flex:none;width:30px;height:30px;background:#5a3e2a;border:2px solid #2a1a10;color:#7ae08a;font-size:18px;font-weight:900;cursor:pointer;display:grid;place-items:center}
-.cb.on{background:#3a2a1a}
+.lchk .cb{flex:none;width:30px;height:30px;background:#5a3e2a;border:2px solid #2a1a10;color:#7ae08a;font-size:18px;font-weight:900;cursor:pointer;display:grid;place-items:center}
+.lchk .cb.on{background:#3a2a1a}
 .lwarn{margin:0;text-align:center;color:#ff8a7a;font-size:12px;font-weight:700}
 .lbtn small{display:block;font-size:9px;opacity:.8}
 .lhead .iname{filter:none}

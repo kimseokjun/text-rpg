@@ -1,4 +1,5 @@
 import './style.css';
+import { coopBattleHits } from './coopBattle';
 import { skillDamageLabels } from './skillDamage';
 import { activeSkillSlots, canAdvance, levelCap, skillSlotLimit, syncSkillSlots, unlockedSkills, MAX_TRANSCEND, TRANSCEND_NEED } from '../core/character';
 import { S2_OPEN, screenOpen, contentOf, CONTENT_NAME } from '../data/s2open';
@@ -50,7 +51,7 @@ import { exportSave, importSave, initRemote, loadGame, remoteReady, receiveS2Gif
 import * as Cloud from '../net/cloud';
 import { CLOUD } from '../net/cloud';
 import { townScene } from './art';
-import { PX_DYE_LABEL, PX_LABEL, PX_LOCKED, PX_NAME, PX_SWATCH, defaultLook, fixLook, pxCanvas, pxLoop, type Look } from './pxHero';
+import { pxPlay, PX_DYE_LABEL, PX_LABEL, PX_LOCKED, PX_NAME, PX_SWATCH, defaultLook, fixLook, pxCanvas, pxLoop, type Look } from './pxHero';
 import { PX_OPTIONS, type Layer } from './pxAvatar';
 import { charSprite, avatarSprite, AVATAR_HAIRS, AVATAR_PARTS, AVATAR_SKINS, PART_KO } from './pixel';
 import { equipKind, equipSprite, itemSprite, monsterSprite, petSprite } from './sprites';
@@ -59,7 +60,7 @@ type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'dail
 
 let S: G.GameState | null = null;
 let screen: Screen = 'title';
-let modal: { kind: 'char'; uid: string } | { kind: 'save' } | { kind: 'idle' } | { kind: 'lamp' } | { kind: 'odds' } | { kind: 'lampAuto' } | { kind: 'result' } | null = null;
+let modal: { kind: 'char'; uid: string } | { kind: 'save' } | { kind: 'idle' } | { kind: 'lamp' } | { kind: 'odds' } | { kind: 'lampAuto' } | { kind: 'result' } | { kind: 'coopBattle' } | null = null;
 let toastMsg: { text: string; bad: boolean; equipment: boolean } | null = null;
 let toastTimer = 0;
 let lastSave: G.GameState | null = null;
@@ -2044,6 +2045,86 @@ async function wbTicket() {
 let coop: Cloud.CoopBoss | null = null, coopBusy = false, coopAt = 0, coopErr = '';
 let coopLast: { dealt: number; killedNow: boolean } | null = null;
 let coopGot: { week: string; label: string; text: string } | null = null;
+interface CoopBattleScene {
+  boss: Cloud.CoopBoss;
+  hero: Character;
+  hits: number[];
+  moves: string[];
+  step: number;
+  total: number;
+  phase: 'ready' | 'strike' | 'counter' | 'done';
+}
+let coopScene: CoopBattleScene | null = null;
+
+function viewCoopBattle(scene: CoopBattleScene) {
+  const { boss, hero, phase, step, total } = scene;
+  const hp = boss.hp + boss.dealt - total;
+  const done = phase === 'done';
+  const move = phase === 'strike' ? scene.moves[step - 1] : '';
+  return `<div class="modal coop-modal">
+    <div class="mbox coop-fight" role="dialog" aria-modal="true" aria-labelledby="coop-fight-title">
+      <div class="coop-fight-head"><h2 id="coop-fight-title">협동 월드보스</h2>
+        <button class="btn ghost sm" data-a="${done ? 'coopBattleClose' : 'coopBattleSkip'}">${done ? '닫기' : '연출 건너뛰기'}</button></div>
+      <div class="coop-arena" data-phase="${phase}">
+        ${stageBg('raid')}
+        <div class="coop-arena-hp"><strong>${COOP_NAME}</strong>
+          <progress max="${boss.maxHp}" value="${hp}" aria-label="월드보스 남은 체력"></progress>
+          <small>${fmt(hp)} / ${fmt(boss.maxHp)}</small>
+        </div>
+        <div class="coop-fighter coop-player">
+          <div class="coop-fighter-art">${hero.look ? pxCanvas(hero.look, 128, { stage: true }) : avatar(hero, 84)}</div>
+          <b>${esc(hero.name)}</b>
+        </div>
+        <div class="coop-fighter coop-enemy ${hp === 0 && done ? 'defeated' : ''}">
+          <div class="coop-fighter-art">${spriteImg(`mon/${COOP_SPRITE}`, 144) ?? monsterSprite(COOP_SPRITE, { size: 112, boss: true, tags: ['demon'] })}</div>
+          ${phase === 'strike' ? `<i class="coop-impact" aria-hidden="true"></i><span class="coop-hit-number">−${fmt(scene.hits[step - 1])}</span>` : ''}
+        </div>
+        <div class="coop-fight-caption" aria-live="off">${phase === 'ready' ? '심연의 왕이 모습을 드러냈어요' : phase === 'counter' ? '심연의 왕의 반격' : move ? esc(move) : ''}</div>
+      </div>
+      <div class="coop-fight-summary" role="status">${done
+        ? `<strong>${boss.killedNow ? '막타! 월드보스 처치' : '도전 완료'}</strong><span>총 피해 <b>${fmt(boss.dealt)}</b> · 석관 +${COOP_HIT_COFFINS}개 · 남은 도전 ${Math.max(0, boss.limit - boss.used)}회</span>`
+        : `<span>누적 피해 <b>${fmt(total)}</b></span>`}</div>
+    </div>
+  </div>`;
+}
+
+function finishCoopBattle(scene: CoopBattleScene) {
+  if (coopScene !== scene || modal?.kind !== 'coopBattle') return;
+  scene.phase = 'done';
+  scene.total = scene.boss.dealt;
+  renderModal();
+}
+
+async function playCoopBattle(hero: Character, boss: Cloud.CoopBoss) {
+  const hits = coopBattleHits(boss.dealt);
+  const skills = activeSkillSlots(hero).map(({ skillId }) => SKILLS[skillId])
+    .filter((skill) => skill?.effects.some((effect) => effect.type === 'damage'));
+  const moves = hits.map((_, i) => i && skills.length ? skills[(i - 1) % skills.length].name : '기본 공격');
+  const scene: CoopBattleScene = { hero, boss, hits, moves, step: 0, total: 0, phase: 'ready' };
+  coopScene = scene;
+  modal = { kind: 'coopBattle' };
+  render();
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) { finishCoopBattle(scene); return; }
+  const playing = () => coopScene === scene && modal?.kind === 'coopBattle' && scene.phase !== 'done';
+  await wait(520);
+  for (const [index, hit] of hits.entries()) {
+    if (!playing()) return;
+    scene.step = index + 1;
+    scene.total += hit;
+    scene.phase = 'strike';
+    renderModal();
+    pxPlay(document.querySelector('.coop-player .coop-fighter-art'), 'atk');
+    await wait(720);
+    if (!playing()) return;
+    if (index === 1 && index < hits.length - 1) {
+      scene.phase = 'counter';
+      renderModal();
+      pxPlay(document.querySelector('.coop-player .coop-fighter-art'), 'hit');
+      await wait(520);
+    }
+  }
+  finishCoopBattle(scene);
+}
 async function loadCoop() {
   if (coopBusy) return;
   coopBusy = true;
@@ -2055,7 +2136,9 @@ async function loadCoop() {
 }
 async function coopStrike() {
   const s = S;
-  if (!s || coopBusy) return;
+  if (!s || coopBusy || modal?.kind === 'coopBattle') return;
+  const hero = G.hero(s);
+  if (!hero) return;
   coopBusy = true; render();
   // 서버가 저장된 전투력으로 피해를 계산하므로 먼저 저장
   if (!(await saveGameNow(s))) { coopBusy = false; toast('서버 저장에 실패했어요. 잠시 후 다시 시도하세요', true); render(); return; }
@@ -2066,7 +2149,8 @@ async function coopStrike() {
   s.lamp = (s.lamp ?? 0) + COOP_HIT_COFFINS;
   saveGame(s);
   Cloud.logEvent('coopBoss', `피해 ${r.boss.dealt}${r.boss.killedNow ? ' · 막타' : ''} · 남은 체력 ${r.boss.hp}`);
-  render();
+  if (S === s && screen === 'coop') void playCoopBattle(hero, r.boss);
+  else render();
 }
 async function coopClaim(week: string) {
   const s = S;
@@ -4444,7 +4528,7 @@ function renderModal() {
   lastModalKey = modal ? JSON.stringify(modal) : '';
   renderEquipmentAlert();
   if (!modal) return;
-  app.insertAdjacentHTML('beforeend', modal.kind === 'char' ? viewCharModal(modal.uid) : modal.kind === 'idle' ? viewIdleModal() : modal.kind === 'lamp' ? viewLampModal() : modal.kind === 'odds' ? viewOddsModal() : modal.kind === 'lampAuto' ? viewLampAutoModal() : modal.kind === 'result' ? viewResultModal() : viewSaveModal());
+  app.insertAdjacentHTML('beforeend', modal.kind === 'char' ? viewCharModal(modal.uid) : modal.kind === 'idle' ? viewIdleModal() : modal.kind === 'lamp' ? viewLampModal() : modal.kind === 'odds' ? viewOddsModal() : modal.kind === 'lampAuto' ? viewLampAutoModal() : modal.kind === 'result' ? viewResultModal() : modal.kind === 'coopBattle' && coopScene ? viewCoopBattle(coopScene) : viewSaveModal());
   if (sameModal && boxY != null) { const b = document.querySelector('.mbox'); if (b) b.scrollTop = boxY; }
 }
 let lastModalKey = '';
@@ -4606,6 +4690,8 @@ app.addEventListener('click', (ev) => {
     case 'weeklyStrike': if (Cloud.S2TEST) startPersonalWeeklyRun(); break;
     case 'wbAttack': wbAttack(); break;
     case 'coopStrike': void coopStrike(); break;
+    case 'coopBattleSkip': if (coopScene) finishCoopBattle(coopScene); break;
+    case 'coopBattleClose': coopScene = null; modal = null; render(); break;
     case 'coopClaim': void coopClaim(d.v!); break;
     case 'coopRefresh': coopGot = null; coopLast = null; void loadCoop(); break;
     case 'wbRefresh': loadWB(true); break;
@@ -4948,7 +5034,10 @@ app.addEventListener('toggle', (ev) => {
 }, true);
 
 document.addEventListener('keydown', (ev) => {
-  if (ev.key === 'Escape' && modal) { modal = null; render(); }
+  if (ev.key === 'Escape' && modal) {
+    if (modal.kind === 'coopBattle' && coopScene?.phase !== 'done' && coopScene) finishCoopBattle(coopScene);
+    else { if (modal.kind === 'coopBattle') coopScene = null; modal = null; render(); }
+  }
 });
 
 // ───────── 시작 ─────────

@@ -29,7 +29,7 @@ export const QUESTS: Quest[] = [
   { id: 'tower50', title: '무한 탑 50층 돌파', hint: '여기서부터는 기록과의 싸움이에요.', done: (v) => v.towerBest >= 50, reward: { cores: 300, refineStones: 30 } },
 ];
 /** 1만 이상은 만·억·조 단위 */
-const fmtG = (n: number) => { const U: [number, string][] = [[1e16, '경'], [1e12, '조'], [1e8, '억'], [1e4, '만']]; const u = U.find(([v]) => n >= v); if (!u) return n.toLocaleString('ko-KR'); const x = n / u[0]; return `${x >= 100 ? Math.round(x).toLocaleString('ko-KR') : x.toFixed(x >= 10 ? 1 : 2).replace(/\.?0+$/, '')}${u[1]}`; };
+const fmtG = (n: number) => { const U: [number, string][] = [[1e32, '구'], [1e28, '양'], [1e24, '자'], [1e20, '해'], [1e16, '경'], [1e12, '조'], [1e8, '억'], [1e4, '만']]; const u = U.find(([v]) => n >= v); if (!u) return n.toLocaleString('ko-KR'); const x = n / u[0]; return `${x >= 100 ? Math.round(x).toLocaleString('ko-KR') : x.toFixed(x >= 10 ? 1 : 2).replace(/\.?0+$/, '')}${u[1]}`; };
 export const rewardText = (r: QuestReward) => [r.gold && `${fmtG(r.gold)}G`, r.stones && `강화석 ${r.stones}`, r.blessings && `축복 ${r.blessings}`, r.refineStones && `제련석 ${r.refineStones}`, r.cores && `군단장의 핵 ${r.cores}`, r.egg && `${['', '', '', '희귀', '영웅', '전설'][r.egg]} 이상 펫 알`].filter(Boolean).join(' · ');
 
 export const S2_GUIDE: Quest[] = [

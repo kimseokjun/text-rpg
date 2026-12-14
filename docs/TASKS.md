@@ -83,4 +83,5 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 층 돌파 보상·스킬 설명 표시 | Claude Code | `src/state/game.ts`, `src/ui/main.ts`, `src/ui/style.css` | 완료 | `claude/s2-floor-reward-skilldesc-1797226158` |
 | 시즌 2 협동 월드보스 | Claude Code | `src/data/coopBoss.ts`, `src/net/cloud.ts`, `src/state/game.ts`, `src/ui/main.ts`, main의 `supabase/migrations/…_s2_coop_boss.sql` | 완료 | `claude/s2-coop-boss-1797226684` |
 | 시즌 2 4인 레이드 (층 기준 보스·시즌 2 재화) | Claude Code | `src/data/raid4.ts`, `src/core/raid4battle.ts`, `src/state/game.ts`, `src/ui/main.ts`, `src/data/s2open.ts`, `src/net/cloud.ts`, `src/cli/r4s2sim.ts`, `src/cli/r4s2tune.ts` | 완료 | `claude/s2-raid4-1797227230` |
+| 시즌 2 난이도 단계 (지옥 → 악몽 → 종말, 단계마다 70층) | Claude Code | `src/data/tiers.ts`, `src/core/dungeon.ts`, `src/core/raid4battle.ts`, `src/state/game.ts`, `src/state/save.ts`, `src/net/cloud.ts`, `src/ui/main.ts`, `src/ui/style.css`, 랭킹 칸 migration | 검토 대기 | `claude/s2-tiers-1797228870` |
 | 시즌 2 월드보스 전투 장면 | Codex | 협동 월드보스 도전 재생 및 결과 | 검토 대기 | `codex/s2-world-boss-replay` |

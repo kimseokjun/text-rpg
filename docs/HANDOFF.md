@@ -2,6 +2,22 @@
 
 작업 완료 시 최신 항목을 위에 추가한다. 날짜, 담당, 기준 커밋, 브랜치 또는 PR, 변경 사항, 검증 명령과 결과, 다음 작업을 남긴다. 실패하거나 실행하지 못한 검증에는 이유를 적는다.
 
+## 2026-12-14 · 시즌 2 난이도 단계 (지옥 → 악몽 → 종말) (Claude Code)
+
+- 기준 `origin/claude/season2` `c5b4f01`, 브랜치 `claude/s2-tiers-1797228870`. 배포 전, 사용자 확인 대기.
+- 사용자 결정(12-14): 단계마다 70층, 앞 단계 70층을 깨면 다음 단계가 열림. 곡선은 1등 계정 기준 시뮬로 고른 추천안 — 악몽 1.2→8배, 종말 8→50배. 표시는 「악몽 3층」.
+- 데이터 `src/data/tiers.ts`: 단계 정의·`tierMult`(층마다 같은 비율로 오름)·`tierLabel`·레이드용 한 줄 사다리(`ladderOf`/`fromLadder`, 지옥 1~80 · 악몽 81~150 · 종말 151~220)·`tierDef`(앞 지역 몹이 약해서 능력치를 66~70층 지역 평균에 맞춤).
+- 지옥은 지금 1~80층 그대로(코드·숫자 변경 없음). 악몽·종말 n층 몹 = n층 지역의 몹(모습·스킬) + 70층 능력치 × 단계 배율. 숫자 배율은 캐릭터와 같게(`pinf`) 맞춰 세기는 단계 배율로만 정해짐 (`Expedition.mon`, `ExpeditionSettings.tier`, `topFloor`).
+- 상태: `GameState.tier`(지금 단계)·`tierBest`(단계별 깬 최고 층). `maxFloor`는 지옥 기록 그대로라 기존 해금 조건(탑·레이드·일일 등)은 안 바뀜.
+- 숫자 배율: 캐릭터 `inf` = min(80, 지옥 최고+1) + 악몽·종말에서 깬 층 수 (`infFloorOf`). 지옥만 하는 사람은 그대로. `priceMult`·방치 골드도 같이 커짐. 숫자 단위에 자·양·구 추가.
+- 보상: 단계 층 첫 클리어 = 지옥 층 보상 × 2(악몽)·×3(종말), 골드는 1500 × 지금 골드 배율 × 단계 배율 (`tierFloorReward`). 층 보석도 ×2·×3. 사냥 드롭은 지옥 80층 기준(골드는 몹 숫자 배율을 따라 커짐).
+- 화면: 사냥 위 조작줄에 단계 버튼(악몽이 열리면 보임, 누르면 다음 열린 단계로 바꾸고 사냥 다시 시작), 층 이름·돌파 알림·마을 모험 칸·관리자 세이브 보기에 「악몽 3층」. 단계가 열리면 돌파 알림에 「악몽 단계가 열렸어요」.
+- 레이드: 파티원 도전 위치를 사다리 값으로 모아 평균(`ladderNow`). 81 이상이면 70층 레이드 보스 × 단계 배율, 숫자 배율은 사람 파티원 평균 `inf`. 로비에 「악몽 31층」처럼 표시.
+- 랭킹: `pushRank`에 시즌 2만 `tier`·`tier_floor`를 같이 보냄 → main에 `s2_ranks_v2` 칸 추가 migration이 같이 가야 함(배포 때 main PR에 넣기, 아래 SQL). 랭킹 순서는 그대로 전투력.
+  `alter table public.s2_ranks_v2 add column if not exists tier smallint not null default 0 check (tier between 0 and 2), add column if not exists tier_floor integer not null default 0 check (tier_floor between 0 and 70);`
+- 시뮬(1등 계정 장비를 저장 데이터에서 옮겨 적음): 악몽 1~40층 100%, 42~48층에서 막힘(층마다 들쭉날쭉). 4인 레이드(본인+AI 3) 노말: 악몽 45층 기록까지 승, 60층에서 실패.
+- 검증: `npm run typecheck`, `npm run smoke`(0), `npm run build`, `VITE_S2=1 npm run build`, `git diff --check` 통과. 화면은 직접 못 봄.
+
 ## 2026-12-14 · 시즌 2 4인 레이드 (Claude Code)
 
 - 브랜치 `claude/s2-raid4-1797227230` (claude/season2 기준). 배포 전, 사용자 숫자 확인 대기.

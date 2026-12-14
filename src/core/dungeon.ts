@@ -2,13 +2,14 @@ import { EQUIP_BASES, OPTION_POOL, POTIONS, REFINE_CHANCE, rollLines, rollOption
 import { DAILY_BY_ID, DAILY_TUNE, dailyReward } from '../data/daily';
 import { RAID_DIFF, RAID_ROUNDS, raidForm, type RaidDiff } from '../data/raid';
 import { MYTH_SET, RAID_SET, SET_BASES, SET_DROP_CHANCE, SET_RARITY } from '../data/sets';
-import { DIFF_TUNE, MAX_FLOOR, MONSTERS, regionOf, rewardScale, zoneOf } from '../data/monsters';
+import { DIFF_TUNE, MAX_FLOOR, MONSTERS, regionOf, rewardScale, zoneOf, type MonsterDef } from '../data/monsters';
 import { gainExp, newUid } from './character';
 import { newReport, type Report } from './report';
 import { GIMMICKS, towerBossMult, TOWER_ELITES, TOWER_LEVEL_FLOOR, TOWER_POOL, isTowerBoss, towerBoss, towerGimmick, towerTune } from '../data/tower';
 import { canUseNow, endRound, fromCharacter, fromMonster, nameUnique, runBattle, runBattleSteps, snap, takeTurn, type BattleContext, type Combatant } from './combat';
 import { Rng } from './rng';
 import { TURN_SEC } from '../data/s2skills';
+import { TIER_STAT_FLOOR, tierDef, tierFloors, tierMult } from '../data/tiers';
 import { partyMods } from './stats';
 import type { BattleEvent, Character, Equip, Modifier, Rarity } from './types';
 
@@ -51,6 +52,8 @@ export interface ExpeditionSettings {
   hunt?: boolean;
   /** 시즌 2 자동 사냥: 보스에게 진 층에서 몹만 계속 잡는 중 (층 보스·지역 보스 없음, 최고 층 기록 안 올림) */
   huntFarm?: boolean;
+  /** 시즌 2 난이도 단계 (0 지옥 · 1 악몽 · 2 종말). 악몽·종말은 floor = 그 단계 층(1~70) */
+  tier?: number;
 }
 
 /** 최고 기록보다 낮은 층의 골드·경험치 배율: 5층 이상 아래 75%, 10층 이상 아래 50% */
@@ -198,12 +201,12 @@ export class Expedition {
         if (w === waves) { elite = true; enemies[0] = fromMonster(MONSTERS[dd.elite], f, tune, this.pinf); }
       } else if (zoneBoss) {
         // 시즌 2: 보스는 혼자 나온다 (단순하게)
-        enemies = [fromMonster(MONSTERS[zone.boss.id], f)];
+        enemies = [this.mon(MONSTERS[zone.boss.id], f)];
       } else if (floorBoss && w === waves) {
         // 층 보스: 그 지역 정예를 크게 키워 혼자
         // 능력치는 보스 공용 꼴(지역마다 들쭉날쭉하지 않게)로 만들고, 보상·태그는 정예 그대로
         const def = MONSTERS[zone.elite];
-        const b = fromMonster({ ...def, tags: [...(def.tags ?? []), 'boss'] }, f);
+        const b = this.mon({ ...def, tags: [...(def.tags ?? []), 'boss'] }, f);
         b.base = { ...b.base, hp: b.base.hp * FLOOR_BOSS.hp, atk: b.base.atk * FLOOR_BOSS.dmg, mag: b.base.mag * FLOOR_BOSS.dmg };
         b.maxHp = b.hp = Math.round(b.base.hp);
         b.mdef = def; b.tags = new Set([...(def.tags ?? []), 'floorBoss']);
@@ -215,21 +218,21 @@ export class Expedition {
       } else {
         const maxCount = Math.min(4, 1 + Math.ceil((f - zone.floors[0] + 1) / 2));
         const n = this.rng.int(f - zone.floors[0] < 2 ? 1 : 2, maxCount);
-        enemies = Array.from({ length: n }, () => fromMonster(MONSTERS[this.rng.weighted(zone.pool, (p) => p.weight).id], f));
+        enemies = Array.from({ length: n }, () => this.mon(MONSTERS[this.rng.weighted(zone.pool, (p) => p.weight).id], f));
         if (this.rng.chance(10)) {
           elite = true;
-          enemies[0] = fromMonster(MONSTERS[zone.elite], f);
+          enemies[0] = this.mon(MONSTERS[zone.elite], f);
         }
         // 보물 고블린: 일반 웨이브에 4% (4라운드 안에 잡아야 함)
         if (!this.settings.multi && this.rng.chance(GOBLIN_CHANCE)) {
-          enemies.push(fromMonster(MONSTERS.treasureGoblin, f));
+          enemies.push(this.mon(MONSTERS.treasureGoblin, f));
           log.push({ t: 'special', who: '보물 고블린', text: '반짝이는 자루를 멘 고블린이 나타났다! 4라운드 안에 잡아라!' });
         }
       }
       nameUnique(enemies);
       const bossWave = zoneBoss || (floorBoss && w === waves);
       log.push({ t: 'wave', floor: f, wave: w, enemies: enemies.map(snap), elite, boss: bossWave });
-      const ctx: BattleContext = { rng: this.rng, log, party: this.party, enemies, round: 0, hasBoss: bossWave, floor: f, infFloor: this.daily ? this.pinf : f, rep: this.report, pet: this.settings.pet, manual: manual ? this.manual : undefined };
+      const ctx: BattleContext = { rng: this.rng, log, party: this.party, enemies, round: 0, hasBoss: bossWave, floor: f, infFloor: this.daily || this.settings.tier ? this.pinf : f, rep: this.report, pet: this.settings.pet, manual: manual ? this.manual : undefined };
       const win = ctx.manual ? yield* runBattleSteps(ctx) : runBattle(ctx);
       if (!this.daily) this.collect(ctx.enemies.filter((e) => !e.alive), f);
       if (!win) {
@@ -259,7 +262,7 @@ export class Expedition {
   rt?: RtState;
   /** 실시간 사냥 시작 (현재 floor, settings.huntFarm = 몹만) */
   rtBegin() {
-    const ctx: BattleContext = { rng: this.rng, log: [], party: this.party, enemies: [], round: 1, hasBoss: false, floor: this.floor, pet: this.settings.pet, manual: this.manual, front: true };
+    const ctx: BattleContext = { rng: this.rng, log: [], party: this.party, enemies: [], round: 1, hasBoss: false, floor: this.floor, infFloor: this.settings.tier ? this.pinf : undefined, pet: this.settings.pet, manual: this.manual, front: true };
     this.rt = { t: 0, ctx, next: new Map(), roundAt: RT.round, spawnAt: 0.3, kills: 0, phase: 'mobs', until: 0, signal: null, cursor: 0, gone: new Map(), lamp: 0, incoming: new Map() };
     this.floorDone = false;
     for (const p of this.party) this.rt.next.set(p, 0.6);
@@ -267,16 +270,28 @@ export class Expedition {
   /** 몹 하나 (지역 풀 · 10% 정예 · 4% 보물 고블린) */
   private rtMob(): Combatant {
     const f = this.floor, zone = zoneOf(f);
-    if (!this.settings.multi && this.rng.chance(GOBLIN_CHANCE / 3)) return fromMonster(MONSTERS.treasureGoblin, f);
-    if (this.rng.chance(8)) return fromMonster(MONSTERS[zone.elite], f);
-    return fromMonster(MONSTERS[this.rng.weighted(zone.pool, (p) => p.weight).id], f);
+    if (!this.settings.multi && this.rng.chance(GOBLIN_CHANCE / 3)) return this.mon(MONSTERS.treasureGoblin, f);
+    if (this.rng.chance(8)) return this.mon(MONSTERS[zone.elite], f);
+    return this.mon(MONSTERS[this.rng.weighted(zone.pool, (p) => p.weight).id], f);
   }
+  /** 사냥 몹 하나: 지옥은 그 층 그대로, 악몽·종말은 70층 능력치 × 단계 배율 (숫자 배율은 캐릭터와 같게) */
+  private mon(def: MonsterDef, f: number): Combatant {
+    const t = this.settings.tier ?? 0;
+    if (!t) return fromMonster(def, f);
+    const m = tierMult(t, f);
+    const c = fromMonster(tierDef(def, f), TIER_STAT_FLOOR, undefined, this.pinf);
+    c.base = { ...c.base, hp: c.base.hp * m, atk: c.base.atk * m, mag: c.base.mag * m };
+    c.maxHp = c.hp = Math.round(c.base.hp);
+    return c;
+  }
+  /** 이 사냥의 마지막 층 (지옥 80, 악몽·종말 70) */
+  topFloor() { return this.settings.tier ? tierFloors(this.settings.tier) : MAX_FLOOR; }
   /** 이 층 보스 (5층마다 지역 보스, 그 밖엔 정예를 키운 층 보스) */
   private rtBoss(): Combatant {
     const f = this.floor, zone = zoneOf(f);
-    if (this.isBossFloor()) return fromMonster(MONSTERS[zone.boss.id], f);
+    if (this.isBossFloor()) return this.mon(MONSTERS[zone.boss.id], f);
     const def = MONSTERS[zone.elite];
-    const b = fromMonster({ ...def, tags: [...(def.tags ?? []), 'boss'] }, f);
+    const b = this.mon({ ...def, tags: [...(def.tags ?? []), 'boss'] }, f);
     b.base = { ...b.base, hp: b.base.hp * FLOOR_BOSS.hp, atk: b.base.atk * FLOOR_BOSS.dmg, mag: b.base.mag * FLOOR_BOSS.dmg };
     b.maxHp = b.hp = Math.round(b.base.hp);
     b.mdef = def; b.tags = new Set([...(def.tags ?? []), 'floorBoss']); b.passives = new Set();
@@ -304,7 +319,7 @@ export class Expedition {
   /** 층을 깬 뒤 (정산이 끝나면 화면이 부름): 다음 층으로 */
   rtAdvance() {
     const rt = this.rt; if (!rt) return;
-    if (this.floor < MAX_FLOOR) this.floor++;
+    if (this.floor < this.topFloor()) this.floor++;
     rt.ctx.floor = this.floor; rt.ctx.enemies = []; rt.ctx.hasBoss = false; rt.incoming.clear();
     rt.kills = 0; rt.phase = 'mobs'; rt.spawnAt = rt.t + 0.6; rt.signal = null;
     this.floorDone = false;
@@ -523,6 +538,8 @@ export class Expedition {
   }
 
   private collect(dead: Combatant[], f: number) {
+    // 악몽·종말: 보상은 지옥 마지막 층 기준 (골드는 몹 숫자 배율을 따라 커짐)
+    if (this.settings.tier) f = MAX_FLOOR;
     this.kills += dead.filter((m) => !m.flags.fled).length;
     for (const m of dead) {
       if (m.flags.fled) continue;

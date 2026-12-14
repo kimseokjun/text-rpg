@@ -26,7 +26,7 @@ export const R4_S2_HP: number[] = [7.1,6.2,4.6,4.6,4.4,4.4,4.4,5.1,4.8,3.5,3.5,3
 export const r4S2Hp = (floor: number) => R4_S2_HP[Math.min(80, Math.max(1, floor)) - 1] ?? 6;
 /** 레이드 층 = 파티원 「도전 층(최고 층+1)」 평균 (AI 동료는 방장과 같음). 최고 층 R4_S2_UNLOCK을 깨면 열림 */
 export const R4_S2_UNLOCK = 10;
-export const r4S2Floor = (floors: number[]) => Math.max(1, Math.min(80, Math.round(floors.reduce((a, f) => a + f, 0) / Math.max(1, floors.length))));
+export const r4S2Floor = (floors: number[]) => Math.max(1, Math.min(220, Math.round(floors.reduce((a, f) => a + f, 0) / Math.max(1, floors.length))));
 /** 보스 세기 (그 층 표준 캐릭터 대비 필요한 전투력 배율) */
 export const R4_S2_NEED: Record<string, number> = { normal: 1, hard: 2, hell: 4 };
 /** 하루 보상 (난이도마다 1번). 골드는 × 내 골드 배율(도전 층) · 실패는 준 피해 비율 × 40% */
@@ -36,7 +36,7 @@ export const R4_S2_REWARD: Record<string, QuestSupplies> = {
   hell: { gold: 16000, coffins: 100, skillBooks: 100, gems: 1000, petTickets: 2 },
 };
 /** 골드 표시: 1만 이상은 만·억·조·경 */
-export const r4Gold = (n: number) => { const U: [number, string][] = [[1e16, '경'], [1e12, '조'], [1e8, '억'], [1e4, '만']]; const u = U.find(([v]) => n >= v); if (!u) return Math.round(n).toLocaleString('ko-KR'); const x = n / u[0]; return `${x >= 100 ? Math.round(x).toLocaleString('ko-KR') : x.toFixed(x >= 10 ? 1 : 2).replace(/\.?0+$/, '')}${u[1]}`; };
+export const r4Gold = (n: number) => { const U: [number, string][] = [[1e32, '구'], [1e28, '양'], [1e24, '자'], [1e20, '해'], [1e16, '경'], [1e12, '조'], [1e8, '억'], [1e4, '만']]; const u = U.find(([v]) => n >= v); if (!u) return Math.round(n).toLocaleString('ko-KR'); const x = n / u[0]; return `${x >= 100 ? Math.round(x).toLocaleString('ko-KR') : x.toFixed(x >= 10 ? 1 : 2).replace(/\.?0+$/, '')}${u[1]}`; };
 export function r4S2Reward(d: R4Diff, frac: number, win: boolean, goldMult: number): QuestSupplies {
   const f = win ? 1 : 0.4 * Math.min(1, frac);
   const base = R4_S2_REWARD[d] ?? R4_S2_REWARD.normal;

@@ -10,6 +10,7 @@ import { enhance as doEnhance, enhanceCost, hire as doHire, refreshSlotCost, rol
 import { GRADE_NAME, RARITY_NAME, TARGET_NAME, type Grade, type Character, type Equip, type Modifier, type EquipSlot, EQUIP_SLOTS, wornSlots, type JobId, type BaseJob, type Rarity, type Row, type TargetPref } from '../core/types';
 import { EQUIP_BASES, EQUIP_BY_ID, OPTION_POOL, OPTION_SLOTS, POTIONS, MAX_POTIONS, RARITY_MULT, TIER_INFO, refineGoldCost, refineStoneCost, rollOption, rollLine, rollLines, convertCritLines, POT_NAME, POT_UP, POT_PITY, addRuneCost } from '../data/items';
 import { MAX_FLOOR, MONSTERS, floorName, regionOf, zoneOf } from '../data/monsters';
+import { TIERS, TIER_REWARD, TIER_UNLOCK, ladderOf, tierFloors, tierLabel, tierOk, type TierId } from '../data/tiers';
 import { R4, abyssLevel, r4Gold, r4S2Reward, r4Slot, r4Today, type R4BossId, type R4Diff } from '../data/raid4';
 import { GEM_EXCHANGES, SUPPLY_QUEST_GROUPS, REPEAT_QUESTS, supplyRewardText, type QuestSupplies, type SupplyQuest, type SupplyQuestKind } from '../data/questRewards';
 import { CHESTS, MISSIONS, dRewardText, type DReward } from '../data/missions';
@@ -151,7 +152,11 @@ export interface GameState {
   guildLevel: number;
   inventory: Equip[];
   potions: Record<string, number>;
-  maxFloor: number;              // 도달한 최고 층
+  maxFloor: number;              // 도달한 최고 층 (지옥)
+  /** 시즌 2 난이도 단계: 지금 사냥하는 단계 (0 지옥 · 1 악몽 · 2 종말) */
+  tier?: number;
+  /** 단계별 깬 최고 층 (0번은 쓰지 않음 → maxFloor) */
+  tierBest?: number[];
   bossesKilled: string[];
   settings: ExpeditionSettings;
   news: string[];
@@ -333,11 +338,30 @@ export const leadLevel = (s: GameState) => Math.max(1, ...s.roster.map((c) => c.
 export const byUid = (s: GameState, uid: string) => s.roster.find((c) => c.uid === uid);
 /** 시즌 2 숫자 배율: 캐릭터 기준 층 = 최고 층 + 1 (최전선에서 몹과 같은 배율) */
 export function syncInf(s: GameState) {
-  const f = Math.min(MAX_FLOOR, (s.maxFloor ?? 0) + 1);
+  const f = infFloorOf(s);
   for (const c of s.roster) c.inf = f;
 }
+/** 단계 진행: 단계마다 깬 최고 층 (지옥 = maxFloor) */
+export const tierBest = (s: GameState, t: number) => (t === 0 ? s.maxFloor ?? 0 : s.tierBest?.[t] ?? 0);
+/** 그 단계가 열렸나: 앞 단계 70층을 깨면 */
+export const tierOpen = (s: GameState, t: number) => tierOk(t) && (t === 0 || tierBest(s, t - 1) >= TIER_UNLOCK);
+/** 지금 사냥하는 단계 (안 열렸으면 지옥) */
+export const curTier = (s: GameState): TierId => { const t = s.tier ?? 0; return tierOk(t) && tierOpen(s, t) ? t : 0; };
+/** 가장 높이 올라간 단계와 그 층 (표시용: 「악몽 3층」) */
+export function topProgress(s: GameState): { t: TierId; n: number } {
+  for (let t = TIERS.length - 1; t > 0; t--) if (tierBest(s, t) > 0) return { t: t as TierId, n: tierBest(s, t) };
+  return { t: 0, n: s.maxFloor ?? 0 };
+}
+/** 최고 기록 이름: 지옥은 예전처럼 지역 이름, 악몽·종말은 「악몽 3층」 */
+export const bestName = (s: Pick<GameState, 'maxFloor' | 'tierBest'>) => { const p = topProgress(s as GameState); return p.t ? tierLabel(p.t, p.n) : floorName(Math.max(1, p.n)); };
+/** 숫자 배율 기준 층: 지옥 최고 층 + 1 (최대 80) + 악몽·종말에서 깬 층 수 → 단계를 올라도 숫자는 계속 커짐 */
+export const infFloorOf = (s: GameState) => Math.min(MAX_FLOOR, (s.maxFloor ?? 0) + 1) + (s.tierBest ?? []).slice(1).reduce((a, n) => a + (n || 0), 0);
+/** 다음에 도전할 층 (지금 단계 기준) */
+export const huntNext = (s: GameState) => { const t = curTier(s); return t ? Math.min(tierFloors(t), tierBest(s, t) + 1) : maxStartFloor(s); };
+/** 레이드 세기 기준: 지금 도전 중인 단계·층을 한 줄 사다리로 (지옥 1~80, 악몽 81~150, 종말 151~220) */
+export const ladderNow = (s: GameState) => { const p = topProgress(s); return p.t ? ladderOf(p.t, Math.min(tierFloors(p.t), p.n + 1)) : maxStartFloor(s); };
 /** 골드 값 배율 (성장·강화·강화석): 캐릭터 배율과 같게 → 몹 골드와 함께 커짐 */
-export const priceMult = (s: GameState) => inf(Math.min(MAX_FLOOR, (s.maxFloor ?? 0) + 1));
+export const priceMult = (s: GameState) => inf(infFloorOf(s));
 export const partyChars = (s: GameState) => s.party.map((u) => byUid(s, u)).filter(Boolean) as Character[];
 /** 시작 가능한 층: 1 ~ (클리어한 최고 층 + 1) */
 export const maxStartFloor = (s: GameState) => Math.min(MAX_FLOOR, s.maxFloor + 1);
@@ -1245,9 +1269,10 @@ export function startExpedition(s: GameState, settings: ExpeditionSettings): Exp
   const potions = settings.potions.filter((id) => (s.potions[id] ?? 0) > 0).slice(0, MAX_POTIONS);
   for (const id of potions) s.potions[id]--;
   s.settings = { ...settings, potions: [] };
-  if (settings.startFloor > maxStartFloor(s)) settings.startFloor = maxStartFloor(s);
-  // 낮은 층 보상 감소는 같은 지역 기록 기준
-  return new Expedition(withGuest(s), { ...settings, potions, bestFloor: Math.min(s.maxFloor, regionEnd), petMods: petPartyMods(s), pet: petStrike(s), coreBossDone: coreBossToday(s) }, rngOf(s));
+  const cap = settings.tier ? huntNext(s) : maxStartFloor(s);
+  if (settings.startFloor > cap) settings.startFloor = cap;
+  // 낮은 층 보상 감소는 같은 지역 기록 기준 (악몽·종말은 감소 없음)
+  return new Expedition(withGuest(s), { ...settings, potions, bestFloor: settings.tier ? 0 : Math.min(s.maxFloor, regionEnd), petMods: petPartyMods(s), pet: petStrike(s), coreBossDone: coreBossToday(s) }, rngOf(s));
 }
 
 export interface ExpeditionSummary {
@@ -1289,6 +1314,21 @@ export function floorClearReward(f: number): QuestSupplies {
   if (f % 10 === 0) { r.gems = 100; r.coffins! += 8; r.petTickets = 2; }
   return r;
 }
+/** 악몽·종말 n층 첫 클리어: 지옥 보상 × 단계 배율 (골드는 지금 숫자 배율 기준) */
+export function tierFloorReward(t: number, n: number, s: GameState): QuestSupplies {
+  const r = floorClearReward(n), k = TIER_REWARD[t] ?? 1;
+  const out: QuestSupplies = {};
+  for (const key of Object.keys(r) as (keyof QuestSupplies)[]) out[key] = (r[key] ?? 0) * k;
+  out.gold = Math.round(1500 * priceMult(s) * k);
+  return out;
+}
+/** 지금 단계 바꾸기 (열린 단계만) */
+export function setTier(s: GameState, t: number): Result {
+  if (!tierOk(t) || !tierOpen(s, t)) return { ok: false, msg: `${TIERS[t - 1]?.name ?? '앞 단계'} ${TIER_UNLOCK}층을 깨면 열려요` };
+  s.tier = t;
+  const h = huntState(s); h.drop = 0;
+  return { ok: true };
+}
 export function huntState(s: GameState) {
   const h = (s.hunt ??= { on: true, autoBoss: true, farmLeft: 0 });
   // 예전 형식(farm) → 보스 자동 도전 체크로
@@ -1301,19 +1341,20 @@ export function startHunt(s: GameState, bossNow = false): Expedition | string {
   const h = huntState(s);
   if (bossNow) { h.autoBoss = true; h.drop = 0; }
   const base: ExpeditionSettings = { ...DEFAULT_SETTINGS, potions: [], auto: true, retreatHpPct: 0, retreatOnDown: false, insured: true, hunt: true, stopBeforeBoss: false };
-  const next = maxStartFloor(s);
+  const tier = curTier(s);
+  const next = huntNext(s);
   if (!h.autoBoss) {
     const ff = Math.max(1, next - (h.drop ?? 0));
-    return startExpedition(s, { ...base, mode: 'repeat', huntFarm: true, startFloor: ff, targetFloor: ff, repeatCount: MAX_REPEAT });
+    return startExpedition(s, { ...base, tier, mode: 'repeat', huntFarm: true, startFloor: ff, targetFloor: ff, repeatCount: MAX_REPEAT });
   }
-  return startExpedition(s, { ...base, mode: 'advance', startFloor: next, targetFloor: MAX_FLOOR });
+  return startExpedition(s, { ...base, tier, mode: 'advance', startFloor: next, targetFloor: tier ? tierFloors(tier) : MAX_FLOOR });
 }
 /** 사냥 한 판이 끝난 뒤: 전진하다 지면 자동 도전 해제, 사냥터에서도 몹에게 지면 한 층씩 내려감 */
 export function afterHunt(s: GameState, stop: string | null, wasFarm: boolean, runs: number) {
   const h = huntState(s);
   const lost = stop === 'wipe' || stop === 'timeout';
   if (wasFarm) {
-    if (lost && runs === 0) h.drop = Math.min(Math.max(0, maxStartFloor(s) - 1), (h.drop ?? 0) + 1);
+    if (lost && runs === 0) h.drop = Math.min(Math.max(0, huntNext(s) - 1), (h.drop ?? 0) + 1);
     return;
   }
   if (lost) { h.autoBoss = false; h.drop = 0; }
@@ -1362,20 +1403,25 @@ export function finishExpedition(s: GameState, ex: Expedition): ExpeditionSummar
   }
   const towerLines = ex.settings.tower ? applyTower(s, ex) : undefined;
   const reached = dly || ex.settings.raid || ex.settings.tower || ex.settings.rift ? 0 : ex.reachedFloor();
-  const newMax = reached > s.maxFloor;
+  // 악몽·종말은 단계 기록을, 지옥은 maxFloor를 올린다
+  const tier = ex.settings.hunt && tierOk(ex.settings.tier ?? 0) ? (ex.settings.tier ?? 0) : 0;
+  const prevBest = tier ? tierBest(s, tier) : s.maxFloor;
+  const newMax = reached > prevBest;
+  const rm = TIER_REWARD[tier] ?? 1;
   // 시즌 2: 처음 깬 층마다 보석 (5층마다 지역 보스는 더 많이)
-  if (ex.settings.hunt) for (let f = s.maxFloor + 1; f <= reached; f++) s.gems = (s.gems ?? 0) + (zoneOf(f).boss.floor === f ? GEM_GAIN.zoneBoss : GEM_GAIN.floorBoss);
+  if (ex.settings.hunt) for (let f = prevBest + 1; f <= reached; f++) s.gems = (s.gems ?? 0) + (zoneOf(f).boss.floor === f ? GEM_GAIN.zoneBoss : GEM_GAIN.floorBoss) * rm;
   let floorReward: QuestSupplies | undefined;
-  if (ex.settings.hunt && reached > s.maxFloor) {
+  if (ex.settings.hunt && reached > prevBest) {
     floorReward = {};
-    for (let f = s.maxFloor + 1; f <= reached; f++) {
-      const r = floorClearReward(f);
+    for (let f = prevBest + 1; f <= reached; f++) {
+      const r = tier ? tierFloorReward(tier, f, s) : floorClearReward(f);
       for (const k of Object.keys(r) as (keyof QuestSupplies)[]) floorReward[k] = (floorReward[k] ?? 0) + (r[k] ?? 0);
     }
     grantSupplies(s, floorReward);
   }
   if (dly && ex.floorsCleared > 0) s.gems = (s.gems ?? 0) + GEM_GAIN.daily;
-  s.maxFloor = Math.max(s.maxFloor, reached);
+  if (tier) (s.tierBest ??= [0, 0, 0])[tier] = Math.max(tierBest(s, tier), reached);
+  else s.maxFloor = Math.max(s.maxFloor, reached);
   syncInf(s);
   const bosses = ex.bossesKilled.filter((b) => !s.bossesKilled.includes(b));
   for (const b of bosses) {
@@ -1838,7 +1884,7 @@ export const IDLE_CAP_H = 12;
 export function idleRate(s: GameState) {
   const f = Math.max(1, Math.min(50, s.maxFloor || 1));
   const sc = rewardScale(f);
-  return { floor: f, gold: Math.round(800 * sc * inf(Math.min(MAX_FLOOR, s.maxFloor || 1))), exp: Math.round(900 * sc), stones: 2 + Math.floor(f / 8) };
+  return { floor: f, gold: Math.round(800 * sc * inf(Math.min(MAX_FLOOR, s.maxFloor || 1) + infFloorOf(s) - Math.min(MAX_FLOOR, (s.maxFloor ?? 0) + 1))), exp: Math.round(900 * sc), stones: 2 + Math.floor(f / 8) };
 }
 export function idlePending(s: GameState, now = Date.now(), season2 = false) {
   if (!s.idleAt) return { hours: 0, gold: 0, exp: 0, stones: 0 };

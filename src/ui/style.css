@@ -1290,6 +1290,7 @@ canvas.pxa{display:inline-block;vertical-align:middle;background:none}
 .bossbtn{display:grid;place-items:center;width:42px;height:38px;padding:0;border:2px solid #5a4070;background:#241830;color:#8a7a90;cursor:pointer;line-height:1}
 .bossbtn i{font-style:normal;font-size:10px;font-weight:700}.bossbtn small{font-size:9px}
 .bossbtn.on{border-color:#d8443a;background:#5a0a14;color:#ffd0c0}
+.bossbtn.tierbtn{border-color:#8a5ac8;background:#2c1a44;color:#e0ccff}
 .skside{display:flex;flex-direction:column;gap:4px}
 .skspd{width:34px;height:28px;border:2px solid #8a6a2a;background:#140c1c;color:#ffe08a;font-size:12px;cursor:pointer}
 .skside .skset{height:28px}

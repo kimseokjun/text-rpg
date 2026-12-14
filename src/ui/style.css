@@ -2193,3 +2193,18 @@ button.summon-option:not(:disabled) { cursor:pointer; }
 .relic { padding:6px 8px; background:var(--panel); border:1px solid var(--line); display:flex; flex-direction:column; gap:2px; }
 .relic .row { justify-content:space-between; }
 .relic-off { opacity:.55; }
+
+.hunt-idle { flex-direction:column; gap:8px; }
+.dctl.rtc .stmid b { white-space:normal; }
+.hunt-map { width:min(100%, 430px); }
+.hunt-map h2, .hunt-map h3 { margin:0; }
+.hunt-map h3 { margin-top:14px; }
+.hunt-map-location { display:grid; gap:3px; margin-top:10px; padding:9px 10px; border-left:3px solid var(--gold); background:#1a1220; }
+.hunt-map-location span, .hunt-map-location small { color:#d2bdab; font-size:.8rem; }
+.hunt-map-tiers, .hunt-map-regions { list-style:none; padding:0; margin:6px 0; display:grid; gap:4px; }
+.hunt-map-tier, .hunt-map-regions li { display:flex; justify-content:space-between; align-items:center; gap:8px; text-align:left; }
+.hunt-map-tier { width:100%; padding:6px 9px; }
+.hunt-map-tier small { display:block; margin-top:2px; font-size:.75rem; }
+.hunt-map [aria-current] { opacity:1; color:#ffe4a9; background:#48352a; }
+.hunt-map-regions li { padding:6px 9px; }
+.hunt-map-regions span { font-size:.8rem; }

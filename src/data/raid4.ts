@@ -31,9 +31,9 @@ export const r4S2Floor = (floors: number[]) => Math.max(1, Math.min(80, Math.rou
 export const R4_S2_NEED: Record<string, number> = { normal: 1, hard: 2, hell: 4 };
 /** 하루 보상 (난이도마다 1번). 골드는 × 내 골드 배율(도전 층) · 실패는 준 피해 비율 × 40% */
 export const R4_S2_REWARD: Record<string, QuestSupplies> = {
-  normal: { gold: 3000, coffins: 3, skillBooks: 1, gems: 10 },
-  hard: { gold: 5000, coffins: 6, skillBooks: 2, gems: 20 },
-  hell: { gold: 8000, coffins: 10, skillBooks: 3, gems: 30, petTickets: 1 },
+  normal: { gold: 6000, coffins: 6, skillBooks: 10, gems: 20 },
+  hard: { gold: 10000, coffins: 12, skillBooks: 30, gems: 40, petTickets: 1 },
+  hell: { gold: 16000, coffins: 20, skillBooks: 50, gems: 60, petTickets: 2 },
 };
 /** 골드 표시: 1만 이상은 만·억·조·경 */
 export const r4Gold = (n: number) => { const U: [number, string][] = [[1e16, '경'], [1e12, '조'], [1e8, '억'], [1e4, '만']]; const u = U.find(([v]) => n >= v); if (!u) return Math.round(n).toLocaleString('ko-KR'); const x = n / u[0]; return `${x >= 100 ? Math.round(x).toLocaleString('ko-KR') : x.toFixed(x >= 10 ? 1 : 2).replace(/\.?0+$/, '')}${u[1]}`; };

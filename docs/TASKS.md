@@ -59,3 +59,4 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 방치 보상 조정 | Codex | 방치 골드·경험치·강화석 | 검토 대기 | `codex/s2-offline-rewards` |
 | 시즌 2 모바일 사냥 HUD 겹침 | Codex | 목표 안내·스킬 줄·석관 배치 | 검토 대기 | `codex/s2-mobile-hud` |
 | 시즌 2 사냥 바로가기 | Codex | 전투 화면 바로가기·업적·퀘스트 | 검토 대기 | `codex/s2-hunt-shortcuts` |
+| 시즌 2 일일 보스 표기 정리 | Codex | 사냥 바로가기·던전·보스 전투 화면 | 검토 대기 | `codex/s2-daily-boss-label` |

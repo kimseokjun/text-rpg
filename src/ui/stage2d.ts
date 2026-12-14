@@ -201,18 +201,24 @@ export function fxLunge(actor: string, fast: boolean) {
 /** 기본 공격 이펙트: 전사 베기 · 궁수 화살 · 마법사 마력탄 · 성직자 빛 구슬 · 몹 할퀴기 */
 export type BasicFx = 'warrior' | 'mage' | 'archer' | 'priest' | 'mob';
 export function fxBasic(from: string, to: string, kind: BasicFx, crit: boolean, fast: boolean) {
-  const a = el(from), t = el(to), L = fxLayer(); if (!a || !t || !L) return;
+  const a = el(from), t = el(to), L = fxLayer();
+  if (!a || !t || !L || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   const pa = at(a), pt = at(t);
   const lift = (e: HTMLElement) => (e.classList.contains('boss') ? 16 : 7);
   const ax = pa.x, ay = pa.y - lift(a), tx = pt.x + (Math.random() * 3 - 1.5), ty = pt.y - lift(t) + (Math.random() * 3 - 1.5);
   const k = fast ? 0.6 : 1;
   const put = (cls: string, x: number, y: number) => { const d = document.createElement('div'); d.className = `bfx ${cls}${crit ? ' crit' : ''}`; d.style.left = `${x}%`; d.style.top = `${y}%`; L.appendChild(d); return d; };
-  const burst = (cls: string, delay: number) => setTimeout(() => { const b = put(cls, tx, ty); setTimeout(() => b.remove(), 420 * k); }, delay);
+  const burst = (cls: string, delay: number) => setTimeout(() => {
+    if (!L.isConnected) return;
+    const impact = put(cls, tx, ty);
+    const sparks = put(`sparks ${kind}`, tx, ty);
+    setTimeout(() => { impact.remove(); sparks.remove(); }, 420 * k);
+  }, delay);
   if (kind === 'warrior' || kind === 'mob') {
     const d = put(kind === 'mob' ? 'claw' : 'slash', tx, ty);
     d.style.setProperty('--r', `${kind === 'mob' ? 200 + Math.random() * 30 : -30 + Math.random() * 40}deg`);
     setTimeout(() => d.remove(), 380 * k);
-    if (crit) burst('spark', 60 * k);
+    burst(kind === 'mob' ? 'scratch-hit' : 'spark', 42 * k);
     return;
   }
   const L2 = L.getBoundingClientRect();
@@ -287,6 +293,7 @@ export async function fxSkill(skill: string, actor: string, targets: string[], o
   const signature = mine && signatureSkill(skill, layer, a, ts, side(a), spec, !!o.fast);
   if (signature) {
     await signature;
+    if (layer.isConnected) fxImpact(layer, spec, ts, !!o.crit);
     return;
   }
   // 표식과 시간 정지는 피해 로그 없이도 대상 쪽에 표시한다.
@@ -332,6 +339,7 @@ function signatureSkill(skill: string, layer: HTMLElement, actor: HTMLElement, t
       for (const target of targets) {
         const p = point(target);
         put('lightning', p.x, p.y, ms);
+        if (!reduced) put('thunder-ring', p.x, p.y, duration(290), ms * .35);
       }
       return sleep(targets.length ? ms * .55 : 0);
     }
@@ -354,6 +362,7 @@ function signatureSkill(skill: string, layer: HTMLElement, actor: HTMLElement, t
       for (const ally of allies) {
         const p = point(ally);
         put('shield', p.x, p.y + 4, duration(820));
+        if (!reduced) put('shield-ring', p.x, p.y + 16, duration(530));
       }
       return Promise.resolve();
     }

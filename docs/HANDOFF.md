@@ -4,9 +4,9 @@
 
 ## 2026-12-14 · 시즌 2 채팅 말풍선 세로 깨짐 (Claude Code)
 
-- 기준 `origin/claude/season2` `5a61a80`, 브랜치 `claude/s2-chat-bubble-179722159331155`. 사용자 제보: 모바일 /s2/ 전체 채팅에서 내 메시지가 한 글자씩 세로로 쌓이고, 채팅창 뒤 성장 화면이 비쳐 보임.
+- 기준 `origin/claude/season2` `5a61a80`, 브랜치 `claude/s2-chat-bubble-179722159331155`. 사용자 제보: 모바일 /s2/ 전체 채팅에서 내 메시지가 한 글자씩 세로로 쌓임.
 - 원인: 램프 자동 열기 체크 버튼 스타일이 전역 `.cb{width:30px;height:30px;...}`라서 채팅 말풍선 `.cmsg .cb`에도 폭 30px가 걸렸다(다른 사람 메시지도 같은 증상). 시즌 1(main)에는 이 전역 규칙이 없어 영향 없음.
-- `src/ui/style.css`: 체크 버튼 규칙을 `.lchk .cb`로 한정. `.shellon .chatbox` 배경을 불투명 `#1b1622`로(기존 `#1b1622f5`).
+- `src/ui/style.css`: 체크 버튼 규칙을 `.lchk .cb`로 한정. 채팅창 배경 투명도는 사용자 요청으로 그대로 둠.
 - 검증: `npm run typecheck`, `npm run smoke`, `VITE_S2=1 npm run build`, `git diff --check` 통과. 빌드 CSS에 전역 `.cb{` 규칙이 없는 것 확인. 헤드리스 브라우저가 없어 화면 캡처 확인은 못 함. 배포 안 함.
 
 ## 2026-12-14 · 시즌 2 업적 정리 (Claude Code)

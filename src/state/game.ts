@@ -1376,6 +1376,13 @@ export function huntState(s: GameState) {
   if (!h.ab2) { h.autoBoss = !h.farm; delete h.farm; h.ab2 = true; }
   return h;
 }
+/** 자동 도전을 끄고 사냥할 때는 패배로 내려간 층에서 재개한다. */
+export function huntStartFloor(s: GameState) {
+  const next = huntNext(s);
+  const h = huntState(s);
+  return h.autoBoss ? next : Math.max(1, next - (h.drop ?? 0));
+}
+
 /** 다음 사냥: 「보스 자동 도전」이 켜져 있으면 아직 못 깬 층부터 전진(층마다 몹 3웨이브 → 층 보스).
  *  꺼져 있으면 그 층에서 몹만 계속 잡는다. 보스에게 지면 체크가 저절로 풀려 그 층 사냥으로 바뀐다. */
 export function startHunt(s: GameState, bossNow = false): Expedition | string {
@@ -1383,12 +1390,11 @@ export function startHunt(s: GameState, bossNow = false): Expedition | string {
   if (bossNow) { h.autoBoss = true; h.drop = 0; }
   const base: ExpeditionSettings = { ...DEFAULT_SETTINGS, potions: [], auto: true, retreatHpPct: 0, retreatOnDown: false, insured: true, hunt: true, stopBeforeBoss: false };
   const tier = curTier(s);
-  const next = huntNext(s);
+  const floor = huntStartFloor(s);
   if (!h.autoBoss) {
-    const ff = Math.max(1, next - (h.drop ?? 0));
-    return startExpedition(s, { ...base, tier, mode: 'repeat', huntFarm: true, startFloor: ff, targetFloor: ff, repeatCount: MAX_REPEAT });
+    return startExpedition(s, { ...base, tier, mode: 'repeat', huntFarm: true, startFloor: floor, targetFloor: floor, repeatCount: MAX_REPEAT });
   }
-  return startExpedition(s, { ...base, tier, mode: 'advance', startFloor: next, targetFloor: tier ? tierFloors(tier) : MAX_FLOOR });
+  return startExpedition(s, { ...base, tier, mode: 'advance', startFloor: floor, targetFloor: tier ? tierFloors(tier) : MAX_FLOOR });
 }
 /** 사냥 한 판이 끝난 뒤: 전진하다 지면 자동 도전 해제, 사냥터에서도 몹에게 지면 한 층씩 내려감 */
 export function afterHunt(s: GameState, stop: string | null, wasFarm: boolean, runs: number) {

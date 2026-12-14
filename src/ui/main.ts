@@ -1052,7 +1052,7 @@ function viewPets() {
       : `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${itemSprite('egg', { size: 40 })}<b style="flex:1">펫 알 ${fmt(EGG_PRICE)}G</b>
         <button class="btn" data-a="buyEgg" data-n="1" ${s.gold < EGG_PRICE ? 'disabled' : ''}>1개</button>
         <button class="btn ghost" data-a="buyEgg" data-n="10" ${s.gold < EGG_PRICE * 10 ? 'disabled' : ''}>10개 · ${fmt(EGG_PRICE * 10)}G</button></div>`}
-      ${Cloud.S2TEST ? legendMeter(LEGEND_DRAW_LIMIT - (s.petLegendMisses ?? 0)) : ''}
+      ${Cloud.S2TEST ? summonLevelMeter(s, 'pet') + legendMeter(LEGEND_DRAW_LIMIT - (s.petLegendMisses ?? 0)) : ''}
       ${recent}
       <button class="linkbtn small" data-a="petOdds">${petOdds ? '▴ 접기' : '▾ 확률·규칙 보기'}</button>
       ${petOdds ? `<p class="small mute" style="margin:4px 0 0">부화 확률: 일반 ${EGG_ODDS[1]}% · 고급 ${EGG_ODDS[2]}% · 희귀 ${EGG_ODDS[3]}% · 영웅 ${EGG_ODDS[4]}% · 전설 ${EGG_ODDS[5]}%<br>등급별 효과 ${Object.values(PET_GRADE_PCT).join('/')}% + ★ 하나당 1%p (최대 ★${PET_MAX_STARS}). 같은 종류·등급이 나오면 자동 합성돼요. 보스 첫 처치·무한 탑·월드보스에서도 알이 나와요.${Cloud.S2TEST ? ' 천장은 소환권 사용 시 누적되고 전설 펫이 나오면 초기화돼요.' : ''}</p>` : ''}
@@ -3564,10 +3564,10 @@ function viewSummonHub(s: G.GameState) {
   return `<div class="wrap summon-hub">${backBtn()}<h2>뽑기</h2>
     <div class="summon-options">
       <button class="panel summon-option" data-a="go" data-to="skillSummon">
-        ${uiIco('skill')}<span><b>스킬 뽑기</b><small>스킬 소환권 ${fmt(s.skillBooks ?? 0)}권</small></span><span aria-hidden="true">›</span>
+        ${uiIco('skill')}<span><b>스킬 뽑기 · Lv.${G.summonLevel(s, 'skill').level}</b><small>스킬 소환권 ${fmt(s.skillBooks ?? 0)}권</small></span><span aria-hidden="true">›</span>
       </button>
       <button class="panel summon-option" data-a="go" data-to="pets" ${petUnlocked ? '' : 'disabled'}>
-        ${itemSprite('egg', { size: 28 })}<span><b>펫 뽑기</b><small>${petUnlocked ? `펫 소환권 ${fmt(s.petTickets ?? 0)}장` : '초반 가이드 완료 후 개방'}</small></span><span aria-hidden="true">${petUnlocked ? '›' : ''}</span>
+        ${itemSprite('egg', { size: 28 })}<span><b>펫 뽑기 · Lv.${G.summonLevel(s, 'pet').level}</b><small>${petUnlocked ? `펫 소환권 ${fmt(s.petTickets ?? 0)}장` : '초반 가이드 완료 후 개방'}</small></span><span aria-hidden="true">${petUnlocked ? '›' : ''}</span>
       </button>
       <div class="panel summon-option summon-locked">
         ${uiIco('coffin')}<span><b>유물 뽑기</b><small>차후 공개</small></span>
@@ -3587,6 +3587,7 @@ function viewSkillSummon(s: G.GameState, c: Character) {
   return `<div class="wrap"><div class="row" style="gap:6px"><button class="btn ghost sm" data-a="go" data-to="summon">← 뽑기</button><button class="btn ghost sm" data-a="go" data-to="skills">스킬 관리</button></div><section class="panel skill-altar" aria-label="스킬 소환">
     <div class="skill-altar-head"><h3>스킬 소환</h3><span class="tag">${uiIco('book', 's')} ${fmt(books)}권</span></div>
     <div class="skill-altar-head"><span class="small mute">소환 가능 ${pool.length}종</span><button class="btn ghost sm" data-a="go" data-to="skillCodex">스킬 도감</button></div>
+    ${summonLevelMeter(s, 'skill')}
     ${legendMeter(untilLegend)}
     <div class="skill-draw-actions">${[1, 10].map((n) => `<button class="btn sm" data-a="skillDraw" data-uid="${uid}" data-v="${n}" ${books >= n ? '' : 'disabled'}>${n}회 소환 <small>${n}권</small></button>`).join('')}</div>
     ${G.supplyQuestsUnlocked(s) ? '<button class="linkb small" data-a="supplyExchangeOpen">다이아 교환</button>' : ''}
@@ -3623,6 +3624,13 @@ function viewSkillCodex(c: Character) {
         }).join('')}</div>
       </details>`;
     }).join('')}
+  </div>`;
+}
+
+function summonLevelMeter(s: G.GameState, kind: 'skill' | 'pet') {
+  const { level, progress, goal } = G.summonLevel(s, kind);
+  return `<div class="legend-meter summon-level"><b>뽑기 Lv.${level}</b>
+    ${goal ? `<progress max="${goal}" value="${progress}" aria-label="다음 뽑기 레벨까지 진행도"></progress><span class="small">${fmt(progress)}/${fmt(goal)}회</span>` : '<span class="small">최대 레벨</span>'}
   </div>`;
 }
 

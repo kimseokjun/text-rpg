@@ -1270,6 +1270,8 @@ export interface ExpeditionSummary {
   /** 시즌 2 스킬 책 (보스 처치마다 1권) */
   books?: number;
   coffins?: number;
+  /** 시즌 2: 이번에 처음 깬 층들의 돌파 보상 합계 */
+  floorReward?: QuestSupplies;
 }
 
 const REASON: Record<string, string> = {
@@ -1278,6 +1280,13 @@ const REASON: Record<string, string> = {
 };
 
 // ───────── 시즌 2 자동 사냥 ─────────
+/** 시즌 2 층 첫 돌파 보상 (보석과 별도): 매 층 골드·석관, 5층(지역 보스)마다 스킬·펫 소환권, 10층마다 다이아·석관 더 */
+export function floorClearReward(f: number): QuestSupplies {
+  const r: QuestSupplies = { gold: Math.round(1500 * inf(f)), coffins: 2 };
+  if (f % 5 === 0) { r.skillBooks = 5; r.petTickets = 1; }
+  if (f % 10 === 0) { r.gems = 100; r.coffins! += 8; r.petTickets = 2; }
+  return r;
+}
 export function huntState(s: GameState) {
   const h = (s.hunt ??= { on: true, autoBoss: true, farmLeft: 0 });
   // 예전 형식(farm) → 보스 자동 도전 체크로
@@ -1354,6 +1363,15 @@ export function finishExpedition(s: GameState, ex: Expedition): ExpeditionSummar
   const newMax = reached > s.maxFloor;
   // 시즌 2: 처음 깬 층마다 보석 (5층마다 지역 보스는 더 많이)
   if (ex.settings.hunt) for (let f = s.maxFloor + 1; f <= reached; f++) s.gems = (s.gems ?? 0) + (zoneOf(f).boss.floor === f ? GEM_GAIN.zoneBoss : GEM_GAIN.floorBoss);
+  let floorReward: QuestSupplies | undefined;
+  if (ex.settings.hunt && reached > s.maxFloor) {
+    floorReward = {};
+    for (let f = s.maxFloor + 1; f <= reached; f++) {
+      const r = floorClearReward(f);
+      for (const k of Object.keys(r) as (keyof QuestSupplies)[]) floorReward[k] = (floorReward[k] ?? 0) + (r[k] ?? 0);
+    }
+    grantSupplies(s, floorReward);
+  }
   if (dly && ex.floorsCleared > 0) s.gems = (s.gems ?? 0) + GEM_GAIN.daily;
   s.maxFloor = Math.max(s.maxFloor, reached);
   syncInf(s);
@@ -1392,7 +1410,7 @@ export function finishExpedition(s: GameState, ex: Expedition): ExpeditionSummar
     insured: !!ex.settings.insured,
     floor: ex.floor, repeat: ex.repeating, runs: ex.floorsCleared, gold: ex.loot.gold, exp: ex.loot.exp,
     stones: ex.loot.stones, blessings: ex.loot.blessings, refineStones: ex.loot.refineStones, runes: ex.loot.runes ?? 0, ess: ex.loot.ess ?? 0, cardPacks: ex.settings.multi ? 0 : ex.loot.cardPacks ?? 0, goblins: ex.goblins, shards: ex.loot.shards, cores: ex.loot.cores, equips: ex.loot.equips, levelUps,
-    bosses: ex.bossesKilled, newMaxFloor: newMax, books: grantBooks(s, ex.bossesKilled.length + (dailyBonus?.books ?? 0)), coffins,
+    bosses: ex.bossesKilled, newMaxFloor: newMax, floorReward, books: grantBooks(s, ex.bossesKilled.length + (dailyBonus?.books ?? 0)), coffins,
   };
 }
 

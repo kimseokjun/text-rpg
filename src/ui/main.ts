@@ -3438,6 +3438,15 @@ async function playSeg(seg: BattleEvent[], token: number) {
   const labels = h.t === 'skill' && fast ? skillDamageLabels(rest, h.actor) : undefined;
   for (const e of rest) applyEvent(e, labels?.get(e));
 }
+/** 층 돌파 알림: 전투 화면 위쪽에 잠깐 떠오르고 사라진다 (터치를 막지 않음) */
+function floorPop(title: string, sub: string) {
+  const host = document.getElementById('bstage')?.parentElement;
+  if (!host) return;
+  host.querySelector('.s2floorpop')?.remove();
+  host.insertAdjacentHTML('beforeend', `<div class="s2floorpop" aria-live="polite"><b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>`);
+  const el = host.querySelector<HTMLElement>('.s2floorpop')!;
+  window.setTimeout(() => el.remove(), 3200);
+}
 /** 사냥 정산: 모인 전리품·경험치를 바로 넣고 이어간다 (층을 깼으면 최고 층도) */
 function bankHunt(ex: Expedition, clear: boolean) {
   const s = S!;
@@ -3456,7 +3465,9 @@ function bankHunt(ex: Expedition, clear: boolean) {
   ex.rtRefresh(ex.chars, G.petPartyMods(s));
   if (sum.levelUps.length) toast(`🎉 레벨 업! Lv.${sum.levelUps[sum.levelUps.length - 1].to}`);
   if (clear && s.maxFloor > before) {
-    toast(`${ex.floor}층 돌파!${sum.books ? ` · 스킬 책 +${sum.books}` : ''}`);
+    const fr = sum.floorReward, books = (fr?.skillBooks ?? 0) + (sum.books ?? 0);
+    const parts = [fr?.gold ? `골드 ${fmt(fr.gold)}` : '', books ? `스킬 소환권 ${books}장` : '', fr && supplyRewardText({ ...fr, gold: 0, skillBooks: 0 })].filter(Boolean);
+    floorPop(`${floorName(s.maxFloor)} 돌파!`, parts.join(' · '));
     if (Cloud.S2TEST) Cloud.logEvent('huntProgress', `${s.maxFloor}층 · Lv.${G.hero(s)?.level ?? 0} · 전투력 ${G.statePower(s)} · 누적 처치 ${s.cnt?.huntKill ?? 0}`);
   }
   saveGame(s); achCheck();
@@ -3645,6 +3656,9 @@ function viewSkillCollection(s: G.GameState, c: Character) {
     const enabled = index <= activeSlots.length;
     return `<button class="skill-portrait ${chosen === index ? 'on' : ''} ${skillId ? '' : 'slot-placeholder'}" data-a="skillSel" data-i="${index}" ${enabled ? '' : 'disabled'} aria-pressed="${chosen === index}" aria-label="${index + 1}번 칸 ${skillId ? esc(SKILLS[skillId].name) : '비어 있음'}">${skillId ? `${skillIcon(skillId)}<small>Lv.${c.skillLv?.[skillId] ?? 1}</small>` : '<span aria-hidden="true">＋</span><small>빈 칸</small>'}</button>`;
   }).join('');
+  const selId = activeSlots[chosen]?.skillId;
+  const selInfo = selId && SKILLS[selId] ? `<p class="skill-sel-desc"><b>${esc(SKILLS[selId].name)}</b> <span class="small mute">Lv.${c.skillLv?.[selId] ?? 1}</span><br><span class="small">${esc(describeSkill(SKILLS[selId]))}</span></p>`
+    : `<p class="skill-sel-desc small mute">${chosen + 1}번 칸이 비어 있어요. 아래에서 스킬을 골라 장착하세요.</p>`;
   const job = JOBS[c.jobId];
   const collection = pool.filter(({ kind, id }) => kind === skillCollectionKind && (showUnownedSkills || owned[id] !== undefined));
   const cards = collection.map((card) => {
@@ -3658,14 +3672,14 @@ function viewSkillCollection(s: G.GameState, c: Character) {
     return `<article class="skill-card r${grade}b ${ready ? '' : 'locked'} ${active ? 'equipped' : ''}" title="${esc(effect)}">
       <div class="skill-card-art">${skillIcon(id)}<span class="small g${grade}">${PET_GRADE_NAME[grade]}${copies !== undefined ? ` · Lv.${lv}` : ''}</span></div>
       <b>${esc(card.name)}</b>
-      ${card.kind === 'passive' ? `<small>${esc(effect)}</small>` : ''}
+      <small class="skdesc">${esc(effect)}</small>
       <small class="mute">${job.tier < card.tier ? `${card.tier}차 전직 후 사용` : level > c.level ? `Lv.${level}부터 사용` : copies === undefined ? '미보유' : lv >= G.SKILL_LV_MAX ? '최대 레벨' : `중복 ${fmt(copies)}/${cost}장`}</small>
       ${ready ? `<div class="skill-card-buttons"><button class="btn sm" data-a="skillLv" data-uid="${uid}" data-v="${esc(id)}" ${G.canLevelSkill(s, c, id) ? '' : 'disabled'}>강화</button>
         ${kind === 'passive' ? '<span class="small mute">상시 적용</span>' : active ? '<span class="small mute">장착 중</span>' : `<button class="btn ghost sm" data-a="skillEquip" data-uid="${uid}" data-v="${esc(id)}" data-i="${chosen}">장착</button>`}</div>` : ''}
     </article>`;
   }).join('');
   return `<div class="skill-altar-head"><b>스킬 관리</b><button class="btn sm" data-a="go" data-to="skillSummon">스킬 소환 · ${fmt(s.skillBooks ?? 0)}권</button></div>
-  <section class="skill-equipped"><h3>장착 스킬 ${activeSlots.length}/${unlocked} <span class="small mute">· 해금 ${unlocked}/${SKILL_SLOTS}칸</span></h3><div class="skill-portraits">${slots}</div></section>
+  <section class="skill-equipped"><h3>장착 스킬 ${activeSlots.length}/${unlocked} <span class="small mute">· 해금 ${unlocked}/${SKILL_SLOTS}칸</span></h3><div class="skill-portraits">${slots}</div>${selInfo}</section>
   <section><div class="skill-altar-head"><h3>스킬 보관함</h3><button class="btn sm ghost" data-a="skillLevelAll" data-uid="${uid}" ${canUpgrade ? '' : 'disabled'}>일괄 강화</button></div>
     <div class="tabs skill-kind-tabs" role="group" aria-label="스킬 종류">${(['active', 'passive'] as const).map((kind) => `<button class="${skillCollectionKind === kind ? 'on' : ''}" data-a="skillCollectionKind" data-v="${kind}" aria-pressed="${skillCollectionKind === kind}">${kind === 'active' ? '액티브' : '패시브'} ${pool.filter((card) => card.kind === kind && (showUnownedSkills || owned[card.id] !== undefined)).length}</button>`).join('')}</div>
     ${skillCollectionKind === 'passive' ? '<p class="small mute">습득하고 사용 조건을 충족하면 자동으로 적용돼요.</p>' : ''}

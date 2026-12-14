@@ -5,7 +5,7 @@ import { activeSkillSlots, canAdvance, levelCap, skillSlotLimit, syncSkillSlots,
 import { S2_OPEN, screenOpen, contentOf, CONTENT_NAME } from '../data/s2open';
 import { LEGEND_DRAW_LIMIT, SKILL_CARD_BY_ID, SKILL_CARD_ODDS, SKILL_GRADES, passiveCardValue } from '../data/skillCards';
 import { S2_SKILLS, SKILL_KIND_NAME, SKILL_SLOTS, SKILL_SLOT_LEVELS, cdSec } from '../data/s2skills';
-import { GROWTH, growthBandLimit, growthBuy, growthCost, type GrowthKey } from '../data/growth';
+import { GROWTH, GROWTH_MAX, growthBandLimit, growthBuy, growthCost, growthDone, type GrowthKey } from '../data/growth';
 import { mitigation, rowOf, SKILL_LV_STEP } from '../core/combat';
 import { charPower, floorPower, hasHealer, noHealerFactor, partyPower, powerLevel } from '../core/power';
 import type { ExpeditionSettings, FloorResult } from '../core/dungeon';
@@ -16,8 +16,9 @@ import { GRADE_NAME, RARITY_NAME, TARGET_NAME, type Grade, type Row, type Target
 import { raidWeek, MILESTONE_SCALES, RAID_DIFF, RAID_DIFFS, RAID_DIFF_NAME, RAID_LIMIT, RAID_ROUNDS, nextResetText, raidForm, raidMaxHp, type RaidDiff } from '../data/raid';
 import { DAILIES, DAILY_BY_ID, DAILY_LIMIT, DAILY_STAGES, type DailyLoot, dailyAvailable, dailyReward, kstDate } from '../data/daily';
 import { CRAFT_COST, MYTH_CRAFT_COST, MYTH_SET, RAID_CRAFT_COST, RAID_SET, SETS, SET_BASES, SET_BY_ID, SET_DROP_CHANCE, SET_RARITY } from '../data/sets';
+import { RELICS, RELIC_BY_ID, RELIC_MAX_LV, RELIC_ODDS, RELIC_REFUND, relicEffectText } from '../data/relics';
 import { PET_KINDS, EGG_ODDS, EGG_PRICE, PET_BY_ID, PET_GRADE_NAME, PET_GRADE_PCT, PET_MAX_STARS, PET_EVO_GOLD, petName, petEffectText, petSellPrice, type Pet } from '../data/pets';
-import { EQUIP_BASES, EQUIP_BY_ID, MAX_POTIONS, OPTION_SLOTS, POTIONS, REFINE_CHANCE, tierOfFloor, POT_NAME, POT_UP, POT_PITY, POT_POOLS, potSlot, potValue, type PotSlot } from '../data/items';
+import { EQUIP_BASES, EQUIP_BY_ID, MAX_POTIONS, OPTION_SLOTS, POTIONS, REFINE_CHANCE, tierOfFloor, POT_NAME, POT_UP, POT_PITY, POT_POOLS, potSlot, potValue, ENHANCE_MAX, enhancePity, type PotSlot } from '../data/items';
 import { ADVANCE_AT, JOBS, advanceOptions, jobAtLevel } from '../data/jobs';
 import { MERCENARIES, MERC_BY_ID } from '../data/mercenaries';
 import { floorLevel, rewardScale } from '../data/monsters';
@@ -57,7 +58,7 @@ import { PX_OPTIONS, type Layer } from './pxAvatar';
 import { charSprite, avatarSprite, AVATAR_HAIRS, AVATAR_PARTS, AVATAR_SKINS, PART_KO } from './pixel';
 import { equipKind, equipSprite, itemSprite, monsterSprite, petSprite } from './sprites';
 
-type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'weekly' | 'quests' | 'multi' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun' | 'feedback' | 'more' | 'hero' | 'skills' | 'summon' | 'skillSummon' | 'skillCodex' | 'events' | 'giftMail' | 'coop';
+type Screen = 'title' | 'town' | 'smith' | 'refinery' | 'pets' | 'forge' | 'daily' | 'raid' | 'shop' | 'storage' | 'training' | 'gate' | 'dungeon' | 'result' | 'tower' | 'rank' | 'world' | 'weekly' | 'quests' | 'multi' | 'admin' | 'notice' | 'cards' | 'duel' | 'profile' | 'raid4' | 'ach' | 'avatar' | 'plaza' | 'carddun' | 'feedback' | 'more' | 'hero' | 'skills' | 'summon' | 'skillSummon' | 'skillCodex' | 'events' | 'giftMail' | 'coop' | 'relics';
 
 let S: G.GameState | null = null;
 let screen: Screen = 'title';
@@ -66,6 +67,7 @@ let toastMsg: { text: string; bad: boolean; equipment: boolean } | null = null;
 let toastTimer = 0;
 let lastSave: G.GameState | null = null;
 let useBlessing = false;
+let sfProtect = false;
 let confirmDismiss: string | null = null;
 let boardConfirm: { kind: 'one'; i: number } | { kind: 'all' } | null = null;
 let summary: G.ExpeditionSummary | null = null;
@@ -316,7 +318,7 @@ async function logout() {
       return;
     }
     stopSocial();
-    hourlyHall = null; hourlyHallAt = 0; skillPulls = [];
+    hourlyHall = null; hourlyHallAt = 0; skillPulls = []; relicPulls = [];
     S = null; lastSave = null; modal = null; screen = 'title';
     entryFailed = false; authMode = 'login'; authErr = '';
     lampAuto = false; lampResume = false; clearTimeout(lampT);
@@ -411,7 +413,8 @@ const equipIcon = (e: Equip, size = 34) => { const b = EQUIP_BY_ID[e.baseId]; re
 const POTION_COLOR: Record<string, string> = { p_str: '#d8443a', p_str2: '#ff3a2a', p_iron: '#8a94a4', p_iron2: '#c8d0dc', p_sage: '#3f7fd8', p_sage2: '#6a5aff', p_wind: '#6fcf97', p_luck: '#e8c84a', p_life: '#ff70a0', p_greed: '#d8a030' };
 const potionIcon = (id: string, size = 30) => itemSprite('potion', { size, color: POTION_COLOR[id] ?? '#d8443a' });
 /** 승급 별 */
-const starTag = (e: Equip) => (e.star ? `<b class="stars" aria-label="승급 ${e.star}">${'★'.repeat(e.star)}</b>` : '');
+const starStr = (n: number) => (n > 5 ? `★${n}` : '★'.repeat(n));
+const starTag = (e: Equip) => (e.star ? `<b class="stars" aria-label="승급 ${e.star}">${starStr(e.star)}</b>` : '');
 function equipLine(e: Equip, opts: { pot?: boolean } = {}) {
   const b = EQUIP_BY_ID[e.baseId];
   const pm = S ? G.priceMult(S) : 1, big = new Set(['hp', 'atk', 'mag', 'def', 'res']);
@@ -722,15 +725,25 @@ function refineCtl(e: Equip) {
 }
 /** 강화 정보 한 줄 + 버튼 */
 function enhanceCtl(e: Equip) {
-  if (e.enhance >= 15) return `<div class="ectl"><span class="small mute">최대 강화</span>${upgradeRow(e)}</div>`;
+  if (e.enhance >= ENHANCE_MAX) return `<div class="ectl"><span class="small mute">최대 강화</span>${upgradeRow(e)}</div>`;
   const cost = enhanceCost(e.enhance + 1, G.priceMult(S!));
   const rate = enhanceRate(e, useBlessing);
-  return `<div class="ectl"><span class="small mute">+${e.enhance}→+${e.enhance + 1} · 성공 <b class="${rate >= 50 ? 'okt' : rate >= 25 ? 'closet' : 'lowt'}">${rate}%</b> · 강화석 ${cost.stone} · ${fmt(cost.gold)}G${e.failStack ? ` · 천장 +${e.failStack * 5}%p` : ''}</span>
-    <span class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-a="enhance" data-e="${esc(e.uid)}">강화</button>${[5, 10, 15].filter((t) => e.enhance < t).slice(0, 2).map((t) => `<button class="btn ghost sm" data-a="autoEnh" data-e="${esc(e.uid)}" data-v="${t}" title="성공할 때까지 자동으로 강화 (재료가 떨어지면 멈춤)">+${t}까지</button>`).join('')}</span>${upgradeRow(e)}</div>`;
+  return `<div class="ectl"><span class="small mute">+${e.enhance}→+${e.enhance + 1} · 성공 <b class="${rate >= 50 ? 'okt' : rate >= 25 ? 'closet' : 'lowt'}">${rate}%</b> · 강화석 ${cost.stone} · ${fmt(cost.gold)}G${e.failStack ? ` · 천장 +${e.failStack * enhancePity(e.enhance)}%p` : ''}</span>
+    <span class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-a="enhance" data-e="${esc(e.uid)}">강화</button>${[5, 10, 15, 20].filter((t) => e.enhance < t).slice(0, 2).map((t) => `<button class="btn ghost sm" data-a="autoEnh" data-e="${esc(e.uid)}" data-v="${t}" title="성공할 때까지 자동으로 강화 (재료가 떨어지면 멈춤)">+${t}까지</button>`).join('')}</span>${upgradeRow(e)}</div>`;
 }
 function upgradeRow(e: Equip) {
   const n = G.upgradeTarget(e), c = G.upgradeCost(e, S ?? undefined);
   if (!n || !c || !S) return '';
+  if (n.sf) {
+    const owner = S.roster.find((x) => Object.values(x.equipment).includes(e));
+    const info = G.sfInfo(e, owner);
+    if (!owner || !info) return `<span class="small mute" style="display:block;margin-top:4px">스타포스는 끼고 있는 장비에서 할 수 있어요</span>`;
+    const ess = S.mythEss ?? 0;
+    const guard = sfProtect && info.reset > 0;
+    const can = S.refineStones >= c.refine && S.gold >= c.gold && (!guard || ess >= G.SF_PROTECT_ESS);
+    const risk = info.chance ? '찬스 타임: 이번엔 무조건 성공' : `${info.drop ? '실패 시 ★1 하락' : '실패해도 유지'}${info.reset ? ` · ${info.reset}% 확률로 ★5 초기화` : ''}`;
+    return `<span class="small mute" style="display:block;margin-top:4px">스타포스 ★${info.star - 1}→<b class="stars">★${info.star}</b> · 성공 <b class="${info.rate >= 50 ? 'okt' : info.rate >= 25 ? 'closet' : 'lowt'}">${info.rate}%</b> · 제련석 ${c.refine} (보유 ${fmt(S.refineStones)}) · ${fmt(c.gold)}G<br>${risk} · 능력치 +10% <button class="btn ghost sm" data-a="upgrade" data-e="${esc(e.uid)}" ${can ? '' : 'disabled'}>스타포스</button>${info.reset ? `<label class="chk"><input type="checkbox" data-a="toggleSfProtect" ${sfProtect ? 'checked' : ''} ${ess >= G.SF_PROTECT_ESS ? '' : 'disabled'}> 신화의 정수 ${G.SF_PROTECT_ESS}개로 초기화 막기 (보유 ${fmt(ess)})</label>` : ''}</span>`;
+  }
   const can = S.stones >= c.stones && S.gold >= c.gold;
   return `<span class="small mute" style="display:block;margin-top:4px">승급 → <b class="stars">${'★'.repeat(n.star)}</b> 능력치 +${n.star * 20}% · 강화석 ${c.stones} · ${fmt(c.gold)}G <button class="btn ghost sm" data-a="upgrade" data-e="${esc(e.uid)}" ${can ? '' : 'disabled'} title="장비는 그대로, 별이 하나 늘어요">승급</button></span>`;
 }
@@ -1234,11 +1247,12 @@ function viewTraining() {
   return `<div class="wrap growwrap">${backBtn()}
     <div class="ghead"><h2>성장</h2><span class="ggold">${uiIco('gold')}<b>${fmt(s.gold)}</b></span></div>
     <div class="gstep" role="group" aria-label="한 번에 올릴 양">${([1, 10, 100, 0] as const).map((n) => `<button class="${growthStep === n ? 'on' : ''}" data-a="growStep" data-v="${n}" aria-pressed="${growthStep === n}">${n ? `×${n}` : '최대'}</button>`).join('')}</div>
-    <div class="panel growth-band"><div class="row"><b>Lv.${fmt(bandLimit)} 구간</b><span>${finished}/${GROWTH.length} 달성</span></div>
+    ${growthDone(s.growth) ? `<div class="panel growth-band"><div class="row"><b>성장 완료</b><span>${GROWTH.length}/${GROWTH.length}</span></div>
+      <div class="small mute">모든 성장 스탯이 최대 Lv.${GROWTH_MAX}이에요. 이제 유물이 열렸어요.</div><button class="btn sm" data-a="go" data-to="relics">유물 뽑기</button></div>` : `<div class="panel growth-band"><div class="row"><b>Lv.${fmt(bandLimit)} 구간</b><span>${finished}/${GROWTH.length} 달성</span></div>
       <progress max="${GROWTH.length}" value="${finished}" aria-label="성장 구간 달성 스탯 수"></progress>
-      <div class="small mute">남은 레벨 · ${pending.join(' · ')}</div></div>
+      <div class="small mute">남은 레벨 · ${pending.join(' · ')} · 최대 Lv.${GROWTH_MAX}</div></div>`}
     <div class="gcards">${cards}</div>
-    <p class="small mute gtip">꾹 누르면 계속 올라가요 · 올린 스탯은 영원히 남아요</p>
+    <p class="small mute gtip">꾹 누르면 계속 올라가요 · 올린 스탯은 영원히 남아요 · 스탯마다 최대 Lv.${GROWTH_MAX}</p>
   </div>`;
 }
 
@@ -3883,11 +3897,34 @@ function viewSummonHub(s: G.GameState) {
       <button class="panel summon-option" data-a="go" data-to="pets" ${petUnlocked ? '' : 'disabled'}>
         ${itemSprite('egg', { size: 28 })}<span><b>펫 뽑기 · Lv.${G.summonLevel(s, 'pet').level}</b><small>${petUnlocked ? `펫 소환권 ${fmt(s.petTickets ?? 0)}장` : '초반 가이드 완료 후 개방'}</small></span><span aria-hidden="true">${petUnlocked ? '›' : ''}</span>
       </button>
-      <div class="panel summon-option summon-locked">
-        ${uiIco('coffin')}<span><b>유물 뽑기</b><small>차후 공개</small></span>
-      </div>
+      <button class="panel summon-option ${G.relicsOpen(s) ? '' : 'summon-locked'}" data-a="go" data-to="relics" ${G.relicsOpen(s) ? '' : 'disabled'}>
+        ${uiIco('coffin')}<span><b>유물 뽑기</b><small>${G.relicsOpen(s) ? `보유 ${Object.keys(s.relics ?? {}).length}/${RELICS.length}종` : '성장 스탯 6종 Lv.600 달성 시 개방'}</small></span><span aria-hidden="true">${G.relicsOpen(s) ? '›' : ''}</span>
+      </button>
     </div>
   </div>`;
+}
+
+let relicPulls: G.RelicPull[] = [];
+function viewRelics(s: G.GameState) {
+  const open = G.relicsOpen(s);
+  const own = s.relics ?? {};
+  const one = G.relicDrawCost(s), ten = G.relicDrawCost(s, 10);
+  const total = RELICS.reduce((a, r) => a + (own[r.id] ?? 0), 0);
+  const cards = RELICS.map((r) => {
+    const lv = own[r.id] ?? 0;
+    return `<div class="relic r${r.grade}b ${lv ? '' : 'relic-off'}"><div class="row"><b class="g${r.grade}">${esc(r.name)}</b><span class="small">${lv ? `Lv.${lv}${lv >= RELIC_MAX_LV ? ' 최대' : ''}` : '미보유'}</span></div>
+      <div class="small mute">${PET_GRADE_NAME[r.grade]} · ${esc(r.desc)}</div><div class="small">${relicEffectText(r, Math.max(1, lv))}${lv ? '' : ' (Lv.1)'}</div></div>`;
+  }).join('');
+  return `<div class="wrap"><div class="row" style="gap:6px"><button class="btn ghost sm" data-a="go" data-to="summon">← 뽑기</button></div><section class="panel" aria-label="유물">
+    <div class="skill-altar-head"><h3>유물</h3><span class="tag">${uiIco('gold', 's')} ${fmt(s.gold)}</span></div>
+    ${open ? `<p class="small mute">가진 유물은 모두 출전 파티 전원에게 효과를 줘요. 같은 유물이 또 나오면 레벨이 올라요 (최대 Lv.${RELIC_MAX_LV}). 최대 레벨 유물이 또 나오면 뽑기 골드의 ${Math.round(RELIC_REFUND * 100)}%를 돌려받아요.</p>
+    <div class="skill-draw-actions"><button class="btn sm" data-a="relicDraw" data-v="1" ${s.gold >= one ? '' : 'disabled'}>1회 뽑기 <small>${fmt(one)}G</small></button><button class="btn sm" data-a="relicDraw" data-v="10" ${s.gold >= ten ? '' : 'disabled'}>10회 뽑기 <small>${fmt(ten)}G</small></button></div>
+    <details><summary class="small mute">뽑기 확률</summary><p class="small mute">${([1, 2, 3, 4, 5] as const).map((g) => `${PET_GRADE_NAME[g]} ${RELIC_ODDS[g]}%`).join(' · ')}. 같은 등급 안에서는 똑같은 확률이에요.</p></details>
+    ${relicPulls.length ? `<div class="skill-pulls" role="status" aria-label="뽑기 결과">${relicPulls.map((p) => { const r = RELIC_BY_ID[p.id]; return `<span class="r${r.grade}b"><b class="g${r.grade}">${esc(r.name)}</b><small>${p.refund ? `최대 · +${fmt(p.refund)}G` : p.isNew ? '신규' : `Lv.${p.lv}`}</small></span>`; }).join('')}</div>` : ''}`
+    : `<p class="small mute">성장 스탯 6종을 모두 Lv.${GROWTH_MAX}까지 올리면 열려요.</p>`}
+    <div class="row"><b class="small">도감 ${Object.keys(own).length}/${RELICS.length}종 · 레벨 합 ${total}</b></div>
+    <div class="relic-grid">${cards}</div>
+  </section></div>`;
 }
 
 function viewSkillSummon(s: G.GameState, c: Character) {
@@ -4267,7 +4304,7 @@ const SLOT_SHORT: Record<EquipSlot, string> = { weapon: '무기', hat: '모자',
 function gearGrid(c: Character, sel: EquipSlot | null) {
   const cell = (sl: EquipSlot) => {
     const e = c.equipment[sl], lv = c.slotEnh?.[sl]?.lv ?? 0;
-    return `<button class="gslot ${e ? `r${e.rarity}` : 'gnone'} ${sel === sl ? 'on' : ''}" data-a="charSlot" data-v="${sl}" aria-pressed="${sel === sl}" aria-label="${SLOT_SHORT[sl]}${e ? ` ${esc(EQUIP_BY_ID[e.baseId].name)}` : ' 비어 있음'}">${e ? equipIcon(e, 34) : `<span>${SLOT_SHORT[sl]}</span>`}${e?.ilv ? `<em>Lv.${e.ilv}</em>` : ''}${lv ? `<b>+${lv}</b>` : ''}${e?.star ? `<i class="gstar">${'★'.repeat(e.star)}</i>` : ''}</button>`;
+    return `<button class="gslot ${e ? `r${e.rarity}` : 'gnone'} ${sel === sl ? 'on' : ''}" data-a="charSlot" data-v="${sl}" aria-pressed="${sel === sl}" aria-label="${SLOT_SHORT[sl]}${e ? ` ${esc(EQUIP_BY_ID[e.baseId].name)}` : ' 비어 있음'}">${e ? equipIcon(e, 34) : `<span>${SLOT_SHORT[sl]}</span>`}${e?.ilv ? `<em>Lv.${e.ilv}</em>` : ''}${lv ? `<b>+${lv}</b>` : ''}${e?.star ? `<i class="gstar">${starStr(e.star)}</i>` : ''}</button>`;
   };
   const pet = S ? G.activePet(S) : null;
   return `<div class="ggrid">${EQUIP_SLOTS.map(cell).join('')}<button class="gslot pet" data-a="go" data-to="pets"><span>${pet ? esc(PET_BY_ID[pet.kind].name) : '펫'}</span></button></div>`;
@@ -4502,7 +4539,7 @@ function renderNow() {
   const petQuestsOpen = screen === 'pets' && Cloud.S2TEST && G.supplyQuestsUnlocked(S);
   const body = home ? homeBits()
     : !screenOpen(screen) && !petQuestsOpen ? viewClosed(screen)
-    : screen === 'events' ? viewEvents() : screen === 'giftMail' ? viewGiftMail() : screen === 'summon' ? viewSummonHub(S) : screen === 'skillCodex' && me ? viewSkillCodex(me) : screen === 'skillSummon' && me ? viewSkillSummon(S, me) : screen === 'quests' ? viewSupplyQuests() : screen === 'more' ? viewTown() : screen === 'hero' && me ? viewCharModal(me.uid, 'hero') : screen === 'skills' && me ? viewCharModal(me.uid, 'skills') : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
+    : screen === 'events' ? viewEvents() : screen === 'giftMail' ? viewGiftMail() : screen === 'summon' ? viewSummonHub(S) : screen === 'relics' ? viewRelics(S) : screen === 'skillCodex' && me ? viewSkillCodex(me) : screen === 'skillSummon' && me ? viewSkillSummon(S, me) : screen === 'quests' ? viewSupplyQuests() : screen === 'more' ? viewTown() : screen === 'hero' && me ? viewCharModal(me.uid, 'hero') : screen === 'skills' && me ? viewCharModal(me.uid, 'skills') : screen === 'smith' ? viewSmith() : screen === 'refinery' ? viewRefinery() : screen === 'pets' ? viewPets() : screen === 'ach' ? viewAch() : screen === 'avatar' ? viewAvatar() : screen === 'plaza' ? viewPlaza() : screen === 'forge' ? viewForge() : screen === 'daily' ? viewDaily() : screen === 'raid' ? viewRaid()
     : screen === 'shop' ? viewShop() : screen === 'storage' ? viewStorage() : screen === 'training' ? viewTraining() : screen === 'gate' ? viewGate() : screen === 'tower' ? viewTower() : screen === 'admin' ? viewAdmin() : screen === 'notice' ? viewNotice() : screen === 'cards' ? viewCards() : screen === 'rank' ? viewRank() : screen === 'weekly' ? viewWeekly() : screen === 'coop' ? viewCoop() : screen === 'world' ? viewWorld() : screen === 'multi' ? viewMulti() : screen === 'carddun' ? viewCardDun() : screen === 'duel' ? viewDuel() : screen === 'profile' ? viewProfile() : screen === 'raid4' ? viewRaid4() : screen === 'feedback' ? viewFeedback() : viewResult();
     const sh = document.getElementById('shell')!;
     sh.classList.toggle('open', !home); sh.classList.toggle('full', FULL.has(screen));
@@ -4616,6 +4653,12 @@ app.addEventListener('click', (ev) => {
     case 'advance': commit(G.advance(s!, d.uid!, d.job as any)); break;
     case 'showUnownedSkills': showUnownedSkills = !showUnownedSkills; rr(); break;
     case 'skillCollectionKind': if (d.v === 'active' || d.v === 'passive') { skillCollectionKind = d.v; rr(); } break;
+    case 'relicDraw': {
+      const result = G.drawRelics(s!, Number(d.v));
+      if (result.pulls) relicPulls = result.pulls;
+      commit(result);
+      break;
+    }
     case 'skillDraw': {
       const result = G.drawSkills(s!, d.uid!, Number(d.v));
       if (result.pulls) {
@@ -4693,7 +4736,8 @@ app.addEventListener('click', (ev) => {
     case 'achCat': achCat = d.v as typeof achCat; render(); break;
     case 'setTitle': commit(G.setTitle(s!, d.v || null)); break;
     case 'petEvolve': commit(G.evolvePet(s!, d.id!)); break;
-    case 'upgrade': commit(G.upgradeEquip(s!, d.e!)); break;
+    case 'upgrade': commit(G.upgradeEquip(s!, d.e!, sfProtect)); if (s && (s.mythEss ?? 0) < G.SF_PROTECT_ESS) sfProtect = false; break;
+    case 'toggleSfProtect': sfProtect = (el as HTMLInputElement).checked; render(); break;
     case 'petUse': petSel = null; commit(G.setActivePet(s!, d.id!)); break;
     case 'petSel': petSel = petSel === d.id ? null : d.id!; render(); break;
     case 'petOdds': petOdds = !petOdds; render(); break;

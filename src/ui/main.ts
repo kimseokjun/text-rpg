@@ -21,6 +21,7 @@ import { EQUIP_BASES, EQUIP_BY_ID, MAX_POTIONS, OPTION_SLOTS, POTIONS, REFINE_CH
 import { ADVANCE_AT, JOBS, advanceOptions, jobAtLevel } from '../data/jobs';
 import { MERCENARIES, MERC_BY_ID } from '../data/mercenaries';
 import { floorLevel, rewardScale } from '../data/monsters';
+import { LADDER_TOP, TIERS, fromLadder, tierLabel } from '../data/tiers';
 import { MAX_FLOOR, MONSTERS, PART1_FLOOR, REGIONS, ZONES, floorName, floorTip, localFloor, regionOf, zoneOf } from '../data/monsters';
 import { BLESS_CHANCE, DROP_CHANCE, MAX_REPEAT, STONE_CHANCE, rarityWeights } from '../core/dungeon';
 import { SKILLS, describeSkill } from '../data/skills';
@@ -82,7 +83,7 @@ const esc = (v: unknown) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;'
 const fmt = (n: number) => {
   const a = Math.abs(n);
   if (a < 1e4) return Math.round(n).toLocaleString('ko-KR');
-  const U: [number, string][] = [[1e20, '해'], [1e16, '경'], [1e12, '조'], [1e8, '억'], [1e4, '만']];
+  const U: [number, string][] = [[1e32, '구'], [1e28, '양'], [1e24, '자'], [1e20, '해'], [1e16, '경'], [1e12, '조'], [1e8, '억'], [1e4, '만']];
   const [v, u] = U.find(([v]) => a >= v)!;
   const x = n / v;
   return `${x >= 100 ? Math.round(x).toLocaleString('ko-KR') : x.toFixed(x >= 10 ? 1 : 2).replace(/\.?0+$/, '')}${u}`;
@@ -633,7 +634,7 @@ function viewTown() {
   const raidTxt = s.maxFloor >= 50 ? `탑 ${G.towerState(s).best}층 · 레이드 ${G.raidLeft(s)}/${RAID_LIMIT}` : '';
   const dailyLeft = DAILIES.filter((d) => G.dailyOpen(s, d)).reduce((a, d) => a + G.dailyLeft(s, d.id), 0);
   const signs: [string, string, string, string?][] = [
-    ['gate', '모험', `${s.maxFloor ? `최고 ${esc(floorName(s.maxFloor))}` : '마왕숲 1층부터'} · 일일 ${dailyLeft}회${raidTxt ? ` · ${raidTxt}` : ''}`, 'gate'],
+    ['gate', '모험', `${s.maxFloor ? `최고 ${esc(G.bestName(s))}` : '마왕숲 1층부터'} · 일일 ${dailyLeft}회${raidTxt ? ` · ${raidTxt}` : ''}`, 'gate'],
     ['training', '성장', `골드로 스탯 올리기 · 공격 Lv.${fmt(s.growth?.atk ?? 0)}`],
     ['smith', '대장간', `강화·제련·제작 · 강화석 ${s.stones} · 제련석 ${s.refineStones} · 룬석 ${s.runes ?? 0}`],
     ['cards', '카드 보관함', `신비 카드 ${Object.keys(s.cards ?? {}).length}/${CARDS.length}${s.cardPacks ? ` · 팩 ${s.cardPacks}개` : ''}`],
@@ -1305,7 +1306,7 @@ function runLabel(f: number) {
   const rd = EX?.settings.raid;
   if (rd) return `레이드 · ${RAID_DIFF_NAME[rd.diff]}`;
   const d = EX?.settings.daily;
-  return d ? `${DAILY_BY_ID[d.id].name} ${d.stage}단계` : `${localFloor(f)}층`;
+  return d ? `${DAILY_BY_ID[d.id].name} ${d.stage}단계` : EX?.settings.tier ? tierLabel(EX.settings.tier, f) : `${localFloor(f)}층`;
 }
 const dailyStage: Record<string, number> = {};
 const REWARD_ICON: Record<string, () => string> = {
@@ -1484,12 +1485,14 @@ const myId = () => Cloud.session?.user.id ?? '';
 function r4Track() {
   if (!r4) return;
   const c = r4.pick ? G.byUid(S!, r4.pick) : null;
-  r4.ch.track({ id: myId(), name: Cloud.username, host: r4.host, ready: r4.ready, diff: r4.host ? r4.diff : undefined, pick: c ? { uid: c.uid, name: c.name, jobId: c.jobId, level: c.level, power: charPower(c, G.petPartyMods(S!)), floor: c.inf ?? 1 } : undefined });
+  r4.ch.track({ id: myId(), name: Cloud.username, host: r4.host, ready: r4.ready, diff: r4.host ? r4.diff : undefined, pick: c ? { uid: c.uid, name: c.name, jobId: c.jobId, level: c.level, power: charPower(c, G.petPartyMods(S!)), floor: G.ladderNow(S!) } : undefined });
 }
 /** 시즌 2: 최고 층 R4_S2_UNLOCK을 깨야 4인 레이드가 열림 */
 const r4Locked = () => (S?.maxFloor ?? 0) < R4_S2_UNLOCK;
 /** 레이드 층: 파티원 도전 층 평균 (아직 캐릭터 정보가 없으면 내 도전 층) */
-const r4RoomFloor = (room: R4Room) => (room.phase === 'battle' && room.floor) || r4S2Floor(room.members.map((m) => m.pick?.floor ?? 0).filter((f) => f > 0).concat(room.members.some((m) => m.pick?.floor) ? [] : [G.maxStartFloor(S!)]));
+const r4RoomFloor = (room: R4Room) => (room.phase === 'battle' && room.floor) || r4S2Floor(room.members.map((m) => m.pick?.floor ?? 0).filter((f) => f > 0).concat(room.members.some((m) => m.pick?.floor) ? [] : [G.ladderNow(S!)]));
+/** 레이드 층 이름: 지옥은 「27층」, 악몽·종말은 「악몽 3층」 */
+const r4FloorName = (l: number) => { const p = fromLadder(l); return p.t ? tierLabel(p.t, p.n) : `${p.n}층`; };
 /** 내가 받을 보상 (골드는 내 골드 배율) */
 const r4MyReward = (d: R4Diff, frac = 1, win = true) => G.r4RewardText(r4S2Reward(d, frac, win, G.priceMult(S!)));
 function r4Open(code: string, host: boolean, diff: R4Diff = 'normal') {
@@ -1643,7 +1646,7 @@ function r4Msg(ev: string, p: any) {
   if (ev === 'qc') { if (typeof p?.text === 'string' && R4_QC.includes(p.text)) r4ShowQc({ from: String(p.from ?? ''), name: String(p.name ?? '').slice(0, 20), text: p.text }); return; }
   if (ev === 'char' && r4.host) { r4.chars[p.owner] = p as R4Member; if (screen === 'raid4') render(); }
   else if (ev === 'diff' && !r4.host && R4[p.diff]) { r4.diff = p.diff; if (screen === 'raid4') render(); }
-  else if (ev === 'begin') { r4.phase = 'battle'; r4.log = []; r4.result = undefined; r4.inBattle = p.members; r4.diff = p.diff; if (R4_BOSSES[p.boss as R4BossId]) r4.boss = p.boss; r4.floor = Number.isFinite(p.floor) ? Math.max(1, Math.min(80, Math.round(p.floor))) : undefined; screen = 'raid4'; render(); }
+  else if (ev === 'begin') { r4.phase = 'battle'; r4.log = []; r4.result = undefined; r4.inBattle = p.members; r4.diff = p.diff; if (R4_BOSSES[p.boss as R4BossId]) r4.boss = p.boss; r4.floor = Number.isFinite(p.floor) ? Math.max(1, Math.min(LADDER_TOP, Math.round(p.floor))) : undefined; screen = 'raid4'; render(); }
   else if (ev === 'dodge') r4RunDodge(p);
   else if (ev === 'dpos') r4.dodge?.run?.ghost(String(p.from), p);
   else if (ev === 'dres' && r4.host) r4DodgeResult(String(p.from), Number(p.hits));
@@ -1670,8 +1673,9 @@ function r4Start() {
   r4.quick = undefined; lobby?.track(null);
   r4.boss = r4BossOfWeek();
   // 레이드 층 = 사람 파티원 도전 층 평균 (AI 동료는 방장과 같음)
-  r4.floor = r4S2Floor(humans.map((m) => m.char.inf ?? 1));
-  r4.battle = new Raid4Battle(mems, r4.diff, (Date.now() % 1e9) | 0, undefined, r4.boss, r4.floor);
+  r4.floor = r4RoomFloor({ ...r4, phase: 'lobby' });
+  const infF = Math.max(1, Math.round(humans.reduce((a, m) => a + (m.char.inf ?? 1), 0) / Math.max(1, humans.length)));
+  r4.battle = new Raid4Battle(mems, r4.diff, (Date.now() % 1e9) | 0, undefined, r4.boss, r4.floor, infF);
   r4.phase = 'battle'; r4.log = []; r4.result = undefined; r4.inBattle = ids;
   r4.ch.send('begin', { diff: r4.diff, members: ids, boss: r4.boss, floor: r4.floor });
   Cloud.logEvent('raid4', `${R4[r4.diff].name} 시작 · ${r4.members.map((m) => m.name).join(', ')}`);
@@ -1808,11 +1812,11 @@ function viewRaid4() {
   if (!r4) {
     const boss = R4_BOSSES[r4BossOfWeek()];
     if (r4Locked()) return `<div class="wrap">${backBtn()}<h2>4인 레이드 · ${esc(boss.name)}</h2><div class="panel"><p>🔒 <b>${R4_S2_UNLOCK}층</b>을 깨면 열려요. 지금 최고 ${s.maxFloor}층이에요.</p><p class="small mute">최대 4명이 함께 싸우는 보스예요. 빈자리는 AI 동료가 채워서 혼자서도 할 수 있어요.</p></div></div>`;
-    const myFloor = G.maxStartFloor(s);
+    const myFloor = G.ladderNow(s);
     return `<div class="wrap">${backBtn()}
       <h2>4인 레이드 · ${esc(boss.name)}</h2>
       <p class="small mute">이번 주 보스예요 (매주 월요일 오전 4시 교체 · 다음 주: <b>${esc(R4_BOSSES[r4NextBoss()].name)}</b>). 최대 4명이 함께 싸우고, 빈자리는 AI 동료가 채워서 <b>혼자서도</b> 할 수 있어요. 전투는 <b>전원 자동</b>이에요 (각자 쿨타임마다 스킬). ${R4_ROUNDS}라운드 안에 쓰러뜨려야 해요. 방장 화면이 전투를 진행하니 방장은 끝까지 창을 켜 두세요.</p>
-      <div class="panel small">보스 세기는 <b>레이드 층</b>을 따라가요. 레이드 층 = 파티원 도전 층(최고 층+1) 평균 · 내 도전 층 <b>${myFloor}층</b></div>
+      <div class="panel small">보스 세기는 <b>레이드 층</b>을 따라가요. 레이드 층 = 파티원 도전 층(최고 층+1) 평균 · 내 도전 층 <b>${esc(r4FloorName(myFloor))}</b></div>
       <div class="r4diffs">${R4_DIFFS.map((d) => `<div class="panel r4d ${d}"><h3 style="margin:0">${R4[d].name}</h3><div class="small">${r4NeedText(d)}</div>
         <div class="small mute">처치: ${esc(r4MyReward(d))}</div>
         <div class="small ${G.r4Claimed(s, d) ? 'mute' : ''}">${G.r4Claimed(s, d) ? '오늘 보상 받음' : '오늘 보상 가능'}</div>
@@ -1835,7 +1839,7 @@ function viewRaid4() {
         <div class="small mute">받으면 오늘 ${esc(R4[room.diff].name)} 기회를 써요. 안 받으면 기회가 남아서 다시 도전할 수 있어요.</div>
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="btn sm" data-a="r4ClaimNow">보상 받기 (오늘 기회 사용)</button><button class="btn ghost sm" data-a="r4ClaimSkip">안 받고 다시 도전</button></div></div>`; })() : ''}</div>` : ''}
       ${room.host ? `<div class="tabs" role="group" aria-label="난이도" style="margin:10px 0">${R4_DIFFS.map((d) => `<button class="${room.diff === d ? 'on' : ''}" data-a="r4Diff" data-v="${d}">${R4[d].name}${(R4_S2_NEED[d] ?? 1) > 1 ? ` · 표준 ×${R4_S2_NEED[d]}` : ''}</button>`).join('')}</div>` : `<p class="small mute">난이도는 방장이 정해요</p>`}
-      <p class="small">레이드 층 <b>${r4RoomFloor(room)}층</b> · ${r4NeedText(room.diff)} <span class="mute">(파티원 도전 층 평균 · 처치하면 ${esc(r4MyReward(room.diff))})</span></p>
+      <p class="small">레이드 층 <b>${esc(r4FloorName(r4RoomFloor(room)))}</b> · ${r4NeedText(room.diff)} <span class="mute">(파티원 도전 층 평균 · 처치하면 ${esc(r4MyReward(room.diff))})</span></p>
       <div class="r4slots">${slots}</div>
       ${room.ai?.length ? `<div class="r4ai small">🤖 AI 동료: ${room.ai.map((a) => esc(a.char.name)).join(', ')}</div>` : ''}
       ${room.host && room.phase === 'lobby' ? `<div class="row small" style="gap:8px;margin-top:6px;align-items:center;flex-wrap:wrap"><button class="btn ghost sm" data-a="r4Ai" ${room.members.length >= 4 ? 'disabled' : ''}>🤖 빈자리 AI로 채우기</button>${room.quick ? `<span class="mute">빠른 매칭 중 · ${Math.max(0, Math.ceil((room.quick - Date.now()) / 1000))}초 뒤 안 차면 AI로 채워 출발</span>` : ''}</div>` : ''}
@@ -2519,14 +2523,14 @@ function adProfile(sel: Cloud.AdminUser) {
       <div class="adava">${lead ? avatar(lead, 64) : ''}</div>
       <div style="flex:1;min-width:0"><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><span class="dot ${on ? 'on' : ''}"></span><h3 style="margin:0">${esc(sel.username)}</h3>${sel.is_admin ? '<span class="tag">관리자</span>' : ''}${sel.muted ? '<span class="tag mute">채팅 금지</span>' : ''}</div>
         <div class="small mute">${on ? '접속 중' : `마지막 접속 ${ago(sel.last_seen)}`} · 가입 ${ymd(sel.created_at).slice(0, 10)} · 접속 ${sel.login_count}회</div>
-        <div class="small">${gs ? `${esc(gs.heroName)} · ${gs.day}일차 · ${esc(floorName(Math.max(1, gs.maxFloor)))} · 전투력 <b class="cp">${fmt(G.statePower(gs))}</b>` : '세이브 불러오는 중…'}</div></div>
+        <div class="small">${gs ? `${esc(gs.heroName)} · ${gs.day}일차 · ${esc(G.bestName(gs))} · 전투력 <b class="cp">${fmt(G.statePower(gs))}</b>` : '세이브 불러오는 중…'}</div></div>
       <button class="btn ghost sm xbtn" data-a="adClose" aria-label="닫기">✕</button></div>`;
   const utabs: [typeof adUTab, string][] = [['sum', '요약'], ['chars', `단원 ${gs?.roster.length ?? ''}`], ['bag', `가방 ${gs?.inventory.length ?? ''}`], ['pets', `펫 ${gs?.pets.length ?? ''}`], ['log', '활동'], ['manage', '관리']];
   let body = '';
   if (!gs && adUTab !== 'log' && adUTab !== 'manage') body = '<p class="mute">세이브를 불러오는 중이거나 서버 세이브가 없어요.</p>';
   else if (adUTab === 'sum') {
     body = `${tiles([['골드', gs!.gold], ['강화석', gs!.stones], ['축복', gs!.blessings], ['제련석', gs!.refineStones], ['군단장의 핵', gs!.cores], ['벨리알 파편', gs!.scales], ['고대 룬석', gs!.runes ?? 0], ['신화의 정수', gs!.mythEss ?? 0], ['카드 팩', gs!.cardPacks ?? 0], ['물약', Object.values(gs!.potions).reduce((x, y) => x + y, 0)], ['길드', `Lv.${gs!.guildLevel}`]])}
-      <h4>진행</h4>${tiles([['최고 층', floorName(Math.max(1, gs!.maxFloor))], ['무한 탑', `${gs!.tower?.best ?? 0}층`], ['이번 주 레이드 최고', gs!.raid?.best ?? 0], ['보스 처치', gs!.bossesKilled.length], ['가이드 목표', `${gs!.questIdx ?? 0}/${QUESTS.length}`], ['용병 도감', `${(gs!.codex ?? []).length}/${MERCENARIES.length}`], ['전직 가능', G.advanceable(gs!).length], ['일차', gs!.day]])}
+      <h4>진행</h4>${tiles([['최고 층', G.bestName(gs!)], ['무한 탑', `${gs!.tower?.best ?? 0}층`], ['이번 주 레이드 최고', gs!.raid?.best ?? 0], ['보스 처치', gs!.bossesKilled.length], ['가이드 목표', `${gs!.questIdx ?? 0}/${QUESTS.length}`], ['용병 도감', `${(gs!.codex ?? []).length}/${MERCENARIES.length}`], ['전직 가능', G.advanceable(gs!).length], ['일차', gs!.day]])}
       <h4>출전 파티</h4><div class="cards">${party.map((c) => charCard(c, { act: 'noop', inParty: true })).join('') || '<p class="small mute">없음</p>'}</div>`;
   } else if (adUTab === 'chars') {
     const order = [...gs!.roster].sort((x, y) => Number(gs!.party.includes(y.uid)) - Number(gs!.party.includes(x.uid)) || charPower(y) - charPower(x));
@@ -3625,7 +3629,9 @@ function floorPop(title: string, sub: string) {
 /** 사냥 정산: 모인 전리품·경험치를 바로 넣고 이어간다 (층을 깼으면 최고 층도) */
 function bankHunt(ex: Expedition, clear: boolean) {
   const s = S!;
-  const before = s.maxFloor;
+  const tier = ex.settings.tier ?? 0;
+  const before = G.tierBest(s, tier);
+  const opensBefore = TIERS.map((_, t) => G.tierOpen(s, t));
   const killsBefore = s.cnt?.huntKill ?? 0;
   const sum = G.finishExpedition(s, ex);
   const kills = s.cnt?.huntKill ?? 0;
@@ -3639,11 +3645,13 @@ function bankHunt(ex: Expedition, clear: boolean) {
   liveGold = 0;
   ex.rtRefresh(ex.chars, G.petPartyMods(s));
   if (sum.levelUps.length) toast(`🎉 레벨 업! Lv.${sum.levelUps[sum.levelUps.length - 1].to}`);
-  if (clear && s.maxFloor > before) {
+  const after = G.tierBest(s, tier);
+  if (clear && after > before) {
     const fr = sum.floorReward, books = (fr?.skillBooks ?? 0) + (sum.books ?? 0);
-    const parts = [fr?.gold ? `골드 ${fmt(fr.gold)}` : '', books ? `스킬 소환권 ${books}장` : '', fr && supplyRewardText({ ...fr, gold: 0, skillBooks: 0 })].filter(Boolean);
-    floorPop(`${floorName(s.maxFloor)} 돌파!`, parts.join(' · '));
-    if (Cloud.S2TEST) Cloud.logEvent('huntProgress', `${s.maxFloor}층 · Lv.${G.hero(s)?.level ?? 0} · 전투력 ${G.statePower(s)} · 누적 처치 ${s.cnt?.huntKill ?? 0}`);
+    const opened = TIERS.map((d, t) => (!opensBefore[t] && G.tierOpen(s, t) ? `${d.name} 단계가 열렸어요` : '')).filter(Boolean);
+    const parts = [...opened, fr?.gold ? `골드 ${fmt(fr.gold)}` : '', books ? `스킬 소환권 ${books}장` : '', fr && supplyRewardText({ ...fr, gold: 0, skillBooks: 0 })].filter(Boolean);
+    floorPop(`${tier ? tierLabel(tier, after) : floorName(after)} 돌파!`, parts.join(' · '));
+    if (Cloud.S2TEST) Cloud.logEvent('huntProgress', `${tier ? tierLabel(tier, after) : `${after}층`} · Lv.${G.hero(s)?.level ?? 0} · 전투력 ${G.statePower(s)} · 누적 처치 ${s.cnt?.huntKill ?? 0}`);
   }
   saveGame(s); achCheck();
   softRender();
@@ -3655,19 +3663,22 @@ function rtDctl(ex: Expedition) {
   if (!el || !rt || !S) return;
   const h = G.huntState(S);
   const farm = !!ex.settings.huntFarm;
-  const floor = floorName(ex.floor);
+  const tier = ex.settings.tier ?? 0;
+  const floor = tier ? tierLabel(tier, ex.floor) : floorName(ex.floor);
   const remaining = Math.max(0, Math.ceil(rt.until - rt.t));
+  // 난이도 단계 버튼: 악몽이 열리면 보인다 (누르면 다음 열린 단계로)
+  const tierBtn = G.tierOpen(S, 1) ? `<button class="bossbtn tierbtn" data-a="tierNext" title="난이도 단계 바꾸기"><i>${esc(TIERS[tier].name)}</i><small>단계</small></button>` : '';
   const state = rt.phase === 'dead' ? '부활 중' : farm ? '자동 사냥 · 반복'
     : rt.phase === 'boss' ? `보스 전투 · ${remaining}초` : `자동 사냥 · ${rt.kills}/${RT.kills}`;
   const pct = farm || rt.phase === 'dead' ? 0 : rt.phase === 'boss'
     ? Math.max(0, (rt.until - rt.t) / RT.bossTime) * 100 : (rt.kills / RT.kills) * 100;
-  const key = `${floor}|${state}|${Math.round(pct)}|${h.autoBoss}`;
+  const key = `${floor}|${state}|${Math.round(pct)}|${h.autoBoss}|${tierBtn}`;
   if (key === rtKey && el.childElementCount) return;
   rtKey = key;
   el.classList.add('hunt', 'rtc');
   el.innerHTML = `<div class="stmid"><b>${esc(floor)}</b><small>${state}</small>
     ${farm || rt.phase === 'dead' ? '' : `<span class="rtbar ${rt.phase === 'boss' ? 'boss' : ''}"><i style="width:${Math.min(100, pct)}%"></i></span>`}</div>
-    <button class="bossbtn ${h.autoBoss ? 'on' : ''}" data-a="huntAutoBoss" aria-pressed="${h.autoBoss}" title="보스 자동 도전 ${h.autoBoss ? '켜짐' : '꺼짐'}"><i>보스</i><small>${h.autoBoss ? '자동' : '끔'}</small></button>`;
+    <button class="bossbtn ${h.autoBoss ? 'on' : ''}" data-a="huntAutoBoss" aria-pressed="${h.autoBoss}" title="보스 자동 도전 ${h.autoBoss ? '켜짐' : '꺼짐'}"><i>보스</i><small>${h.autoBoss ? '자동' : '끔'}</small></button>${tierBtn}`;
 }
 
 function endRun() {
@@ -4138,7 +4149,7 @@ function renderBattle() {
 }
 function viewIdle() {
   const s = S!;
-  return `<div class="wrap">${stageShell(s.maxFloor < 5 ? 'crypt' : 'forest')}<div class="idlebox"><button class="btn huntbtn" data-a="huntStart"><b>사냥 시작</b><span>${s.maxFloor ? `${esc(floorName(Math.min(MAX_FLOOR, s.maxFloor + 1)))}부터` : '1층부터'}</span></button></div></div>`;
+  return `<div class="wrap">${stageShell(s.maxFloor < 5 ? 'crypt' : 'forest')}<div class="idlebox"><button class="btn huntbtn" data-a="huntStart"><b>사냥 시작</b><span>${G.curTier(s) ? `${esc(tierLabel(G.curTier(s), G.huntNext(s)))}부터` : s.maxFloor ? `${esc(floorName(Math.min(MAX_FLOOR, s.maxFloor + 1)))}부터` : '1층부터'}</span></button></div></div>`;
 }
 /** 사냥이 켜져 있고 다른 전투가 없으면 다시 사냥을 이어간다 */
 let resumeT = 0;
@@ -4868,7 +4879,7 @@ app.addEventListener('click', (ev) => {
       break;
     case 'endRun': endRun(); break;
     case 'resultRetry': modal = null; if (d.v === 'tower') startTowerRun(); else startDailyRun(d.id!, Number(d.v)); break;
-    case 'huntStart': if (Cloud.S2TEST && s) Cloud.logEvent('huntStart', `${G.maxStartFloor(s)}층`); startHuntRun(); break;
+    case 'huntStart': if (Cloud.S2TEST && s) Cloud.logEvent('huntStart', G.curTier(s) ? tierLabel(G.curTier(s), G.huntNext(s)) : `${G.maxStartFloor(s)}층`); startHuntRun(); break;
     case 'lampRub': lampRub(); break;
     case 'lampOdds': modal = { kind: 'odds' }; renderModal(); break;
     case 'lampCompare': if (s?.lampPending) { modal = { kind: 'lamp' }; renderModal(); } break;
@@ -4905,13 +4916,23 @@ app.addEventListener('click', (ev) => {
       const h = G.huntState(s!); h.autoBoss = !h.autoBoss; if (h.autoBoss) h.drop = 0; saveGame(s!);
       // 실시간 사냥: 켜면 바로 다음 층 보스 소환, 끄면 그 층 몹 사냥
       if (EX?.rt) {
-        if (h.autoBoss) { EX.settings.huntFarm = false; const nf = G.maxStartFloor(s!); if (EX.floor !== nf) { EX.floor = nf; EX.rt.ctx.floor = nf; } EX.rtSummonBoss(); }
+        if (h.autoBoss) { EX.settings.huntFarm = false; const nf = G.huntNext(s!); if (EX.floor !== nf) { EX.floor = nf; EX.rt.ctx.floor = nf; } EX.rtSummonBoss(); }
         else EX.rtToFarm();
         rtKey = ''; rtDctl(EX); break;
       }
       // 켜면 바로 보스 층 도전, 끄면 바로 그 층 사냥으로
       if (EX?.settings.hunt && !!EX.settings.huntFarm === h.autoBoss) { playToken++; EX.finish('manual'); const ex = EX; G.finishExpedition(s!, ex); liveGold = 0; EX = null; startHuntRun(); }
       else renderDctl();
+      break;
+    }
+    case 'tierNext': {
+      const cur = G.curTier(s!);
+      const next = [1, 2, 3].map((k) => (cur + k) % TIERS.length).find((t) => G.tierOpen(s!, t)) ?? 0;
+      const r = G.setTier(s!, next);
+      if (!r.ok) { toast(r.msg, true); break; }
+      if (EX?.settings.hunt) { playToken++; EX.finish('manual'); const ex = EX; G.finishExpedition(s!, ex); liveGold = 0; EX = null; startHuntRun(); }
+      else { saveGame(s!); render(); }
+      floorPop(`${TIERS[next].name} 단계`, `${tierLabel(next, G.huntNext(s!))}부터 · ${next ? `보상 ${['', '2', '3'][next]}배` : '처음 단계'}`);
       break;
     }
     case 'huntBoss': if (EX?.settings.hunt) { if (Cloud.S2TEST) Cloud.logEvent('huntBoss', `${EX.floor}층`); playToken++; EX.finish('manual'); const ex = EX; G.finishExpedition(s!, ex); liveGold = 0; EX = null; startHuntRun(true); } break;

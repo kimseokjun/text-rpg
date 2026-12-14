@@ -1,4 +1,4 @@
-import { migrate, statePower, type GameState } from './game';
+import { migrate, statePower, topProgress, type GameState } from './game';
 import { CLOUD, S2TEST, claimS2Gift, S2_GIFT_FIELDS, initSession, loadCloud, pushRank, saveCloud, session } from '../net/cloud';
 
 /**
@@ -97,7 +97,9 @@ let cloudWrite = Promise.resolve(true);
 function queueCloudSave(s: GameState, json: string, owner: string, rank = false) {
   const power = statePower(s);
   const day = s.day;
-  const scores = { power, tower_best: s.tower?.best ?? 0, raid_best: s.raid?.best ?? 0, raid_week: s.raid?.week ?? 0, max_floor: s.maxFloor };
+  // 시즌 2: 가장 높이 올라간 난이도 단계와 그 층도 같이 (지옥이면 0 · 0)
+  const top = topProgress(s);
+  const scores = { power, tower_best: s.tower?.best ?? 0, raid_best: s.raid?.best ?? 0, raid_week: s.raid?.week ?? 0, max_floor: s.maxFloor, ...(S2TEST ? { tier: top.t, tier_floor: top.t ? top.n : 0 } : {}) };
   cloudWrite = cloudWrite.then(async () => {
     if (session?.user.id !== owner) return false;
     const saved = await saveCloud(JSON.parse(json), day, power);

@@ -128,9 +128,9 @@ export async function claimS2Gift(id: number): Promise<{ gift?: S2Gift; error?: 
 }
 
 /** 랭킹 */
-export interface RankRow { username: string; power: number; tower_best: number; raid_best: number; max_floor: number }
+export interface RankRow { username: string; power: number; tower_best: number; raid_best: number; max_floor: number; tier?: number; tier_floor?: number }
 export type RankKind = 'tower_best' | 'power' | 'raid_best';
-export async function pushRank(r: { power: number; tower_best: number; raid_best: number; raid_week: number; max_floor: number }) {
+export async function pushRank(r: { power: number; tower_best: number; raid_best: number; raid_week: number; max_floor: number; tier?: number; tier_floor?: number }) {
   if (!sb || !session) return;
   await sb.from(S2TEST ? 's2_ranks_v2' : 'ranks').upsert({ user_id: session.user.id, ...r });
 }

@@ -99,21 +99,28 @@ export const ACHS: AchDef[] = ALL_ACHS.filter((d) => !d.needs || (d.needs !== 'o
 export const ACH_CAT: [AchCat, string][] = ALL_ACH_CAT.filter(([k]) => ACHS.some((d) => d.cat === k));
 export const ACH_BY_ID: Record<string, AchDef> = Object.fromEntries(ACHS.map((a) => [a.id, a]));
 
+/** 업적 보상 (시즌 2 재화만, 고정값). coffins 석관 · skillBooks 스킬 소환권 · refine 제련석 · petTickets 펫 소환권 · ess 신화의 정수 */
+export interface AchReward { stones?: number; coffins?: number; skillBooks?: number; refine?: number; petTickets?: number; gems?: number; ess?: number }
 /** 단계(0부터)별 보상·점수 */
-export const ACH_REWARD = [
-  { pts: 10, gold: 20000, stones: 5, runes: 0, packs: 0 },
-  { pts: 20, gold: 80000, stones: 15, runes: 1, packs: 0 },
-  { pts: 30, gold: 250000, stones: 30, runes: 3, packs: 1 },
-  { pts: 40, gold: 600000, stones: 50, runes: 5, packs: 1 },
-  { pts: 50, gold: 1500000, stones: 80, runes: 10, packs: 2 },
+export const ACH_REWARD: (AchReward & { pts: number })[] = [
+  { pts: 10, stones: 5, coffins: 5, skillBooks: 3 },
+  { pts: 20, stones: 15, coffins: 10, skillBooks: 5 },
+  { pts: 30, stones: 30, coffins: 20, skillBooks: 10, refine: 5 },
+  { pts: 40, stones: 50, coffins: 30, skillBooks: 15, refine: 10, petTickets: 1 },
+  { pts: 50, stones: 80, coffins: 50, skillBooks: 20, refine: 20, petTickets: 2 },
 ];
 /** 업적 점수 마일스톤 */
-export const ACH_MS = [
-  { pts: 100, gold: 300000, packs: 2, ess: 0 },
-  { pts: 250, gold: 1000000, packs: 3, ess: 10 },
-  { pts: 450, gold: 2000000, packs: 5, ess: 25 },
-  { pts: 700, gold: 4000000, packs: 8, ess: 50, title: 'achiever' },
+export const ACH_MS: (AchReward & { pts: number; title?: string })[] = [
+  { pts: 100, coffins: 20, skillBooks: 10, gems: 200 },
+  { pts: 250, coffins: 40, skillBooks: 20, gems: 300, ess: 10 },
+  { pts: 450, coffins: 60, skillBooks: 30, petTickets: 2, gems: 500, ess: 25 },
+  { pts: 700, coffins: 100, skillBooks: 50, petTickets: 3, gems: 1000, ess: 50, title: 'achiever' },
 ];
+/** 보상 글 */
+export const achRewardText = (r: AchReward) => [
+  r.stones && `강화석 ${r.stones}`, r.coffins && `석관 ${r.coffins}개`, r.skillBooks && `스킬 소환권 ${r.skillBooks}장`, r.refine && `제련석 ${r.refine}`,
+  r.petTickets && `펫 소환권 ${r.petTickets}장`, r.gems && `다이아 ${r.gems}`, r.ess && `신화의 정수 ${r.ess}`,
+].filter(Boolean).join(' · ');
 
 export const achPoints = (s: AchState) => ACHS.reduce((a, d) => a + ACH_REWARD.slice(0, s.ach?.[d.id] ?? 0).reduce((x, r) => x + r.pts, 0), 0);
 export const ACH_MAX_PTS = ACHS.reduce((a, d) => a + ACH_REWARD.slice(0, d.goals.length).reduce((x, r) => x + r.pts, 0), 0);

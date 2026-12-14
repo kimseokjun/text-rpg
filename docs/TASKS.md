@@ -79,6 +79,6 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 이벤트·운영자 우편 | Codex | 사냥 바로가기·우편 발송과 수령 | 검토 대기 | `codex/s2-events-mail` |
 | 시즌 2 메뉴 정리(퀘스트·업적·펫 밖으로, 창고 유지) | Claude Code | `src/ui/main.ts`, `src/ui/style.css` | 완료 | `claude/s2-menu-179722501026817` |
 | 시즌 2 성장 활동 기록 | Codex | 성장·사냥·경제 로그 및 관리자 조회 | 검토 대기 | `codex/s2-activity` |
-| 시즌 2 정보·보상 알림 끄기 | Claude Code | `src/ui/main.ts`, `src/ui/style.css` | 검토 대기 | `claude/s2-no-toast-1797225480` |
-| 시즌 2 층 돌파 보상·스킬 설명 표시 | Claude Code | `src/state/game.ts`, `src/ui/main.ts`, `src/ui/style.css` | 검토 대기 | `claude/s2-floor-reward-skilldesc-1797226158` |
-| 시즌 2 협동 월드보스 | Claude Code | `src/data/coopBoss.ts`, `src/net/cloud.ts`, `src/state/game.ts`, `src/ui/main.ts`, `supabase/migrations/20261214081640_s2_coop_boss.sql` | 진행 중 (사용자 확인 대기, 미배포) | `claude/s2-coop-boss-1797226684` |
+| 시즌 2 정보·보상 알림 끄기 | Claude Code | `src/ui/main.ts`, `src/ui/style.css` | 완료 | `claude/s2-no-toast-1797225480` |
+| 시즌 2 층 돌파 보상·스킬 설명 표시 | Claude Code | `src/state/game.ts`, `src/ui/main.ts`, `src/ui/style.css` | 완료 | `claude/s2-floor-reward-skilldesc-1797226158` |
+| 시즌 2 협동 월드보스 | Claude Code | `src/data/coopBoss.ts`, `src/net/cloud.ts`, `src/state/game.ts`, `src/ui/main.ts`, main의 `supabase/migrations/…_s2_coop_boss.sql` | 완료 | `claude/s2-coop-boss-1797226684` |

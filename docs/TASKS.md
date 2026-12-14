@@ -60,3 +60,4 @@ Claude Code의 작업은 배정 시 행을 추가하고 `claude/<작업명>` 브
 | 시즌 2 모바일 사냥 HUD 겹침 | Codex | 목표 안내·스킬 줄·석관 배치 | 검토 대기 | `codex/s2-mobile-hud` |
 | 시즌 2 사냥 바로가기 | Codex | 전투 화면 바로가기·업적·퀘스트 | 검토 대기 | `codex/s2-hunt-shortcuts` |
 | 시즌 2 일일 보스 표기 정리 | Codex | 사냥 바로가기·던전·보스 전투 화면 | 검토 대기 | `codex/s2-daily-boss-label` |
+| 시즌 2 진행 초기화 | Codex | 세이브·랭킹·이전 저장본 차단 | 검토 대기 | `codex/s2-progress-reset` |

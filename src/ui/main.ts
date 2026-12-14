@@ -534,7 +534,12 @@ let supplyTab: SupplyQuestKind | 'exchange' = 'repeat';
 function viewSupplyQuests() {
   const s = S!;
   const gem = s.gems ?? 0;
-  if (!G.supplyQuestsUnlocked(s)) return `<div class="wrap">${backBtn()}<h2>퀘스트</h2><p class="mute">초반 가이드를 끝내면 반복·일일·주간 퀘스트가 열려요.</p></div>`;
+  if (!G.supplyQuestsUnlocked(s)) {
+    const { n, total } = G.questProgress(s, true);
+    return `<div class="wrap">${backBtn()}<h2>퀘스트</h2>
+      <p class="mute">초반 가이드 ${n}/${total} · 마지막 목표 보상을 받으면 반복·일일·주간 퀘스트가 열려요.</p>
+      ${questPanel()}</div>`;
+  }
   const daily = G.supplyQuestList(s, 'daily');
   const weekly = G.supplyQuestList(s, 'weekly');
   const repeat = G.supplyQuestList(s, 'repeat');
@@ -3903,9 +3908,20 @@ function lampPanel() {
       <button class="lxp" data-a="lampOdds" title="석관 레벨별 등급 확률 보기">${g.lv < G.GACHA_MAX ? `<span>석관 Lv.${g.lv}</span><i><i style="width:${pctW(g.exp, need)}"></i></i><small>${g.exp}/${need} · 확률 ▸</small>` : '<span>최대 · 확률 ▸</span>'}</button>
     </div></section>`;
 }
+function huntShortcuts(s: G.GameState) {
+  const ready = (['repeat', 'daily', 'weekly'] as const).some((kind) =>
+    G.supplyQuestList(s, kind).some((quest) => quest.ready));
+  const button = (to: Screen, label: string, icon: string, reward = false, shortLabel = label) =>
+    `<button class="hunt-shortcut" data-a="go" data-to="${to}" aria-label="${label}${reward ? ', 받을 보상 있음' : ''}">
+      ${uiIco(icon)}<span>${shortLabel}</span>${reward ? '<i class="sdot" aria-hidden="true"></i>' : ''}</button>`;
+  return `<nav class="hunt-shortcuts" aria-label="사냥 바로가기">
+    <div>${button('quests', '퀘스트', 'quest', ready)}${button('ach', '업적', 'hero', G.achReadyCount(s) > 0)}${button('notice', '공지', 'book')}</div>
+    <div>${button('rank', '명예의 전당', 'growth', false, '명예 전당')}${button('weekly', '주간 보스', 'power')}${button('daily', '던전', 'dungeon')}</div>
+  </nav>`;
+}
 function homeBits() {
   const quest = questPanel();
-  return `${quest ? `<div class="homeq">${quest}</div>` : ''}${lampPanel()}`;
+  return `${Cloud.S2TEST ? huntShortcuts(S!) : ''}${quest ? `<div class="homeq">${quest}</div>` : ''}${lampPanel()}`;
 }
 /** 램프 문지르기: 장비 1개 → 비교 창 (자동이면 알아서 장착·분해) */
 let lampAuto = false, lampT = 0, lampResume = false; // lampResume: 좋은 장비로 잠깐 멈춘 자동 → 고르면 다시

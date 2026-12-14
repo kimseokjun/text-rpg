@@ -4,6 +4,7 @@
 
 | 작업 | 담당 | 범위 | 상태 | 브랜치 또는 PR |
 | --- | --- | --- | --- | --- |
+| 시즌 2 전투 이펙트 강화 | Codex | 일반 전투·레이드 스킬과 평타 연출 | 검토 대기 | `codex/s2-combat-effects` |
 | 시즌 2 유물 뽑기권·다이아 채우기 | Claude Code | 유물 뽑기권·유물의 성소·뽑기 다이아 확인·다이아 교환 삭제·상단 다이아 | 완료 | #155 (season2), #156 공지 |
 | 시즌 2 사냥 지도 | Codex | 난이도 순서·해금 조건·현재 위치·지역 경로 | 검토 대기 | `codex/s2-hunt-map` |
 | 공동 개발 문서 설정 | Codex | `AGENTS.md`, `CLAUDE.md`, `docs/HANDOFF.md`, `docs/TASKS.md` | 완료 | `codex/ai-collaboration` (#1) |
